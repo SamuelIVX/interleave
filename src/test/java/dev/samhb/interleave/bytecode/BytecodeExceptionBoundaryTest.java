@@ -73,7 +73,7 @@ class BytecodeExceptionBoundaryTest {
         var program=BytecodeProgramLoader.load(classes,"Fixture");var data=InterleaveRunner.builder().build().runBytecode(program).completedTraces().getFirst().bytecodeEvidence();
         var id=data.identity();var legacy=new BytecodeEvidence.Identity(id.artifactDigest(),"BYTECODE-SC-2",id.modelClass(),id.actors(),id.checks(),id.limits(),id.mode(),id.requestedStrategy(),id.effectiveStrategy(),id.fallbackReason());
         assertThrows(IllegalArgumentException.class,()->new BytecodeEvidence(1,legacy,data.transitions(),data.snapshots(),data.terminal(),null));
-        assertDoesNotThrow(()->new BytecodeEvidence(2,id,data.transitions(),data.snapshots(),data.terminal(),null));
+        assertDoesNotThrow(()->new BytecodeEvidence(data.version(),id,data.transitions(),data.snapshots(),data.terminal(),null));
     }
 
     /** An explicit NPE null message takes its JDK26 receiver monitor, unlike a nonnull detail message.

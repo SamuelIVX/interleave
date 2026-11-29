@@ -50,9 +50,12 @@ final class BytecodeAccessVerifier {
                 if(write)pop(stack);if(code==Opcode.GETFIELD || code==Opcode.PUTFIELD)pop(stack);
                 if(!write)stack.add(type(field.type().stringValue()));continue;
             }
+            if(instruction instanceof InvokeDynamicInstruction invoke) {
+                for(int i=0;i<invoke.typeSymbol().parameterCount();i++)pop(stack);stack.add("java/lang/String");continue;
+            }
             if(instruction instanceof InvokeInstruction call) {
                 int parameters=call.typeSymbol().parameterCount();boolean isStatic=code==Opcode.INVOKESTATIC;
-                if(!isStatic && !call.owner().asInternalName().equals("java/lang/Object")) {
+                if(!isStatic && !call.owner().asInternalName().equals("java/lang/Object") && !call.owner().asInternalName().startsWith("[")) {
                     var id=hierarchy.method(call.owner().asInternalName(),call.name().stringValue(),call.type().stringValue());
                     String actual=stack.get(stack.size()-parameters-1);
                     receiver(method,op,hierarchy,id.owner(),hierarchy.flags(id),actual);
@@ -119,7 +122,7 @@ final class BytecodeAccessVerifier {
         if(NULL.equals(receiver) || receiver.startsWith("!"))return true;
         for(String fault:List.of("java/lang/NullPointerException","java/lang/ArithmeticException","java/lang/IllegalMonitorStateException",
             "java/lang/ClassCastException","java/lang/NegativeArraySizeException","java/lang/ArrayIndexOutOfBoundsException",
-            "java/lang/ArrayStoreException","java/lang/IncompatibleClassChangeError"))
+            "java/lang/ArrayStoreException","java/lang/StringIndexOutOfBoundsException","java/lang/IncompatibleClassChangeError"))
             if(hierarchy.assignable(fault,receiver))return false;
         return true;
     }

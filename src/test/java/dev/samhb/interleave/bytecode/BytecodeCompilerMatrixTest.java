@@ -14,9 +14,7 @@ class BytecodeCompilerMatrixTest {
      * @throws Exception for fixture failures */
     @Test void unsupportedCompilerConstructsStayRejected(@TempDir Path directory) throws Exception {
         var rejected=Map.of(
-            "string-switch","@Model public class Fixture {public int x;public Fixture(){} @Actor(id=0)public void actor(){String s=\"x\";x=switch(s){case \"x\"->1;default->2;};}}",
             "enum","enum Kind {A,B} @Model public class Fixture {public Fixture(){} @Actor(id=0)public void actor(){Kind k=Kind.A;}}",
-            "array-clone","@Model public class Fixture {public Fixture(){} @Actor(id=0)public void actor(){int[] a=new int[1];Object b=a.clone();}}",
             "assertions","@Model public class Fixture {public Fixture(){} @Actor(id=0)public void actor(){assert false;}}",
             "record","record Item(int x){} @Model public class Fixture {public Fixture(){} @Actor(id=0)public void actor(){Item i=new Item(1);}}");
         for(int release:new int[]{17,21,26}) {

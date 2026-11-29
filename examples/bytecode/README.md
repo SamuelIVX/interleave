@@ -31,15 +31,14 @@ line tables; replay remains based on exact artifact bytes and real BCIs.
 Use fixture-constructor fields for locks. A declaration such as `static final Object LOCK=new Object()`
 requires executable `<clinit>` and rejects, as do ordinary static arrays, enum initialization and
 compiler-generated assertion-status setup. Use declared `@Check` methods instead of Java `assert`.
-Core-library computation,
 CBS/DPOR/bitstate and atomics belong to later selected phases. Weak memory remains unselected. Compiler-generated synchronized
 cleanup is supported; runtime null/division faults remain modeled behavior rather than loader errors.
 
-The current profile (`BYTECODE-SC-4`) also interprets actor-created application objects, inherited/hidden
+The current profile (`BYTECODE-SC-5`) also interprets actor-created application objects, inherited/hidden
 fields, constructor chaining, closed virtual/interface dispatch and private nest access. Arrays retain
 exact rank/component types, reference aliases and per-dimension allocation charges; all primitive and reference array loads/stores are supported. Long and double occupy two local slots
 and one logical operand. Long/double shared accesses are single SC accesses in this profile; no
-Java Memory Model tearing or weak-memory behavior is claimed. Array cloning remains in97 library work.
+Java Memory Model tearing or weak-memory behavior is claimed. Array cloning is admitted only for sources proven actor-exclusive or free of actor writes after setup.
 Null, bounds, negative-size, array-store and cast faults are modeled, including monitor cleanup.
 
 `WidePrimitives.java` exercises wide arguments/arrays, a long overflow result, negative zero and
@@ -50,8 +49,7 @@ floating division produces IEEE values. Primitive field/return narrowing follows
 invocation arguments retain their computational values. Raw constant-pool floating bits survive
 transport without conversion through potentially NaN-collapsing Class-File API numeric accessors.
 Arithmetic/FP-width conversion NaNs use profile-canonical positive quiet bits for replay across
-hosts; FNEG/DNEG flip sign bits directly. Transport never canonicalizes payloads. General String/wrapper/Math/builder/concat
-operations remain rejected until the next97 PR completes their descriptors, costs and proofs.
+hosts; FNEG/DNEG flip sign bits directly. Transport never canonicalizes payloads. The exact finite library descriptors in [Spec97](../../docs/specs/active/97-bytecode-core-library.md#descriptor-registry-and-intrinsic-cost-model) are now supported; unsupported overloads still reject before exploration.
 
 `HeapPublication.java` demonstrates a published cycle with an aliased array and interface check:
 
@@ -73,7 +71,7 @@ The exception profile also supports ordered typed/catch-all handlers, rethrow, c
 try-with-resources using interpreted application `AutoCloseable.close` callbacks. Throwable,
 Exception, RuntimeException and selected VM exception constructors retain message/cause/suppression
 state. String literals and String ConstantValue fields are interned immutable UTF-16 payloads;
-message identity is preserved, but String computation and general JDK execution remain unsupported.
+message identity is preserved, but String operations outside Spec97’s finite registry and general JDK execution remain unsupported.
 Unknown implicit VM message inspection rejects before exploration. In particular, a catch block
 calling `getMessage` on an implicit null/division fault is unsupported. Conservative joins can also
 reject an explicit message whose receiver origin is unknown; a statically typed application exception
@@ -104,7 +102,7 @@ Throwable `initCause`, cause-only platform constructors and application `fillInS
 reject because they can invoke callbacks outside this narrow intrinsic contract. Error/LinkageError
 metadata supports VM-fault ancestry and catches; it does not admit their arbitrary construction.
 
-Current evidence uses schema2/profileSC4/canonical state4. SC1/SC2 schema1 and SC3 schema2 evidence remain displayable,
+Current evidence uses schema3/profileSC5/canonical state5. SC1/SC2 schema1 and SC3/SC4 schema2 JSON evidence remain displayable,
 but current strict replay rejects older semantic identities. New cutoffs record the executing actor
 and the charged budget owner separately; legacy absent ownership is never guessed. The source/JSON
 model routes retain their existing semantics. [The96 ledger](../../docs/measurements/96-bytecode-exceptions.md)
@@ -114,6 +112,35 @@ retains the historical heap-profile evidence.
 [The shared contract](../../docs/plans/bytecode-contract.md) defines the complete supported profile.
 The [94B ledger](../../docs/measurements/94B-bytecode-concurrency.md) contains real reference/batched
 measurements and the preservation argument. These examples establish no Java Memory Model coverage.
+
+## Finite library profile
+
+`CoreLibrary.java` clones a local array, appends to a local builder, publishes its immutable String
+result and a cached Integer, then checks them through pure descriptors. Compile it with the same
+explicit annotation classpath and select `--bytecode examples.bytecode.CoreLibrary`.
+
+String payloads retain exact UTF-16 units. String copies are fresh; `toString` returns the receiver;
+`concat("")` returns the receiver; boolean `String.valueOf` returns setup-interned `"true"`/`"false"`.
+Integer caches are exactly−128..127; Byte/Short/Long/Character/Boolean use the fixed ranges in Spec97,
+and Float/Double always allocate. Cache payloads cost setup cells, never actor allocations or sequences.
+Object hashes use the specified stable identity encoding, while application equals/hashCode overrides
+execute interpreted bytecode. No target callback is executed on the host.
+
+A builder must remain local, including through every helper/dispatch path. Retaining one in the fixture,
+a static or an array rejects during loading. Only immutable String results may publish. Clone is shallow
+and preserves exact array type; a possibly concurrently written source rejects rather than pretending
+its copy is an atomic snapshot. Conservative analysis may reject safe programs it cannot prove local.
+StringConcatFactory recipes admit only the exact selected bootstrap, primitive/String operands and
+primitive/String constants, with at most200 JVM argument slots; long/double each occupy two.
+Object conversions, lambdas and other bootstraps remain unsupported.
+
+Every intrinsic checks its complete invoke-plus-work fuel before selection. An omitted call preserves
+operands, BCI, payloads, allocation sequence and counters. Result length/cell/allocation checks precede
+result materialization. Concat preflight counts units without constructing a potentially huge result.
+Schema3 widens `cutoff.required` to a long, still bounded to JSON's exact safe-integer range; class-file
+and arity bounds keep real work well below it. Canonical state5 writes that field as64 bits. Native
+object streams remain build-specific; older native cutoff records require their matching producer.
+JSON legacy display/import remains supported, and strict replay requires current profile/artifact identity.
 
 ## Replay and transport
 
@@ -136,9 +163,9 @@ BYTECODE schema and does not authenticate target execution; strict replay perfor
 It rejects duplicate keys, conflicting fields, unknown schemas and scalar coercions, with limits of
 16 Mi UTF-16 code units of JSON text, 64 nesting levels and one million JSON nodes. Tagged wide numeric values
 are decimal strings or fixed-width lowercase raw-bit hex, including noncanonical NaNs and signed zero. Native Java streams are build-specific:
-the current BYTECODE payload is versioned. The previous cutoff record remains readable with an absent
-legacy budget owner; strict replay still requires the current artifact/profile/limits. Incompatible
-older record shapes reject.
+the current BYTECODE payload is versioned. Legacy JSON may omit budget ownership; older native records with an int `required` field
+reject and require their matching producing build. Strict replay still requires the current
+artifact/profile/limits.
 Streams produced before the 94C field additions (including merged 94B at `6eb939e`) are outside the
 compatible native shape. Export JSON using the producing build before upgrading; a source/declarative
 record must continue through its existing consumer route. This importer accepts BYTECODE only.

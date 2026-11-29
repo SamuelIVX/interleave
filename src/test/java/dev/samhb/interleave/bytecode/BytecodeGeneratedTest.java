@@ -130,6 +130,31 @@ class BytecodeGeneratedTest {
         }
     }
 
+    /** Finite library programs reuse the JVM oracle, independent enumerator and deletion shrinker.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test void generatedLibraryMatchesJvmWithShrinking(@TempDir Path directory) throws Exception {
+        long seed=0x97B2026L;var random=new Random(seed);
+        for(int sample=0;sample<12;sample++) {
+            int initial=random.nextInt(41)-20;var operations=new ArrayList<String>();
+            for(int index=0;index<5;index++)operations.add(switch(random.nextInt(6)) {
+                case 0->"x=Math.max(-9,Math.min(9,x));";
+                case 1->"{String s=String.valueOf(x);x=s.hashCode();}";
+                case 2->"{StringBuilder b=new StringBuilder(0);b.append(x);x=b.toString().length();}";
+                case 3->"{Integer b=Integer.valueOf(x);x=b.intValue();}";
+                case 4->"{int[] a=new int[1];a[0]=x;int[] b=a.clone();a[0]=0;x=b[0];}";
+                default->"{String s=\"[\"+x+\"]\";x=s.charAt(0)+s.length();}";
+            });
+            int release=new int[]{17,21,26}[sample%3];
+            if(!primitiveMatches(directory.resolve("library"+sample),release,source(initial,operations))) {
+                int selected=sample;int[] attempt={0};Path regression=Path.of("build/bytecode-regressions/library-seed-"+seed+"-case-"+sample+"/Fixture.java");
+                savePrimitiveRegression(regression,initial,operations,candidate->{try{return !primitiveMatches(directory.resolve("library-shrink"+selected+"-"+attempt[0]++),release,source(initial,candidate));}
+                    catch(Exception failure){throw new IllegalStateException(failure);}});
+                fail("Library differential mismatch; saved "+regression);
+            }
+        }
+    }
+
     /** Checks sequential JVM results and both scheduling modes against the instruction enumerator.
      * @param directory isolated compiler workspace
      * @param release target class-file release
@@ -188,10 +213,10 @@ class BytecodeGeneratedTest {
      * @param directory compiler workspace
      * @throws Exception for resource/compiler/oracle failures */
     @Test void savedRegressionSourcesMatchJvm(@TempDir Path directory) throws Exception {
-        for(String name:List.of("arithmetic","cleanup")) for(int release:new int[]{17,21,26}) {
+        for(String name:List.of("arithmetic","cleanup","library-sharing")) for(int release:new int[]{17,21,26}) {
             try(var input=getClass().getResourceAsStream("/bytecode/foundation/regressions/"+name+"/Fixture.java")) {
                 assertNotNull(input); String source=new String(input.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
-                assertTrue(matches(directory.resolve(name+release),release,source));
+                assertTrue(name.equals("library-sharing") ? primitiveMatches(directory.resolve(name+release),release,source) : matches(directory.resolve(name+release),release,source));
             }
         }
     }

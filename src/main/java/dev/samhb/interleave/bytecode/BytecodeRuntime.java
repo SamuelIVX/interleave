@@ -81,7 +81,7 @@ public final class BytecodeRuntime {
      * @return public immutable trace */
     private static TraceRecord record(BytecodeProgram program,BytecodeExplorer.Witness witness) {
         var transitions=witness.schedule().stream().map(selection->transition(program,selection)).toList();
-        var terminal=terminal(witness.outcome());var evidence=new BytecodeEvidence(2,identity(program),transitions,witness.snapshots(),terminal,null);
+        var terminal=terminal(witness.outcome());var evidence=new BytecodeEvidence(3,identity(program),transitions,witness.snapshots(),terminal,null);
         var choices=witness.schedule().stream().map(BytecodeExplorer.Selection::actor).toList();
         var outcomes=witness.schedule().stream().map(BytecodeRuntime::stepOutcome).toList();
         return new TraceRecord(choices,outcomes,traceOutcome(terminal),program.artifactDigest(),

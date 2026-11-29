@@ -210,7 +210,10 @@ class BytecodePrimitiveTest {
         assertEquals(trace.states(),new TraceReplayer().replayBytecode(program,TraceRecord.fromJson(trace.toJson())).states());
         var changed=TraceRecord.fromJson(trace.toJson().replace("7fc12345","7fc12346"));
         assertThrows(dev.samhb.interleave.search.CorruptedTraceException.class,()->new TraceReplayer().replayBytecode(program,changed));
-        var older=TraceRecord.fromJson(trace.toJson().replace("BYTECODE-SC-4","BYTECODE-SC-3"));
+        var legacy=com.google.gson.JsonParser.parseString(trace.toJson()).getAsJsonObject();
+        legacy.getAsJsonObject("bytecodeEvidence").addProperty("version",2);
+        legacy.getAsJsonObject("bytecodeEvidence").getAsJsonObject("identity").addProperty("profileVersion","BYTECODE-SC-4");
+        var older=TraceRecord.fromJson(legacy.toString());
         assertThrows(dev.samhb.interleave.search.CorruptedTraceException.class,()->new TraceReplayer().replayBytecode(program,older));
         var output=new java.io.ByteArrayOutputStream();try(var stream=new java.io.ObjectOutputStream(output)){stream.writeObject(trace);}
         try(var stream=new java.io.ObjectInputStream(new java.io.ByteArrayInputStream(output.toByteArray()))) {

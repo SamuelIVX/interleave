@@ -218,6 +218,7 @@ final class BytecodeLoader {
             .thenComparing(c->c.method().name()).thenComparing(c->c.method().descriptor()));
         var program=new BytecodeProgram(model,methods,fields,new ArrayList<>(actors.values()),checks,
             new ArrayList<>(classes.keySet()),limits,digest(),null,hierarchy(),intrinsics);
+        BytecodeLibraryAnalysis.validate(program);
         var state=BytecodeState.beforeSetup(program); state.start(BytecodeState.SETUP,methods.get(constructor),List.of(BytecodeState.FIXTURE));
         while (state.executions.get(BytecodeState.SETUP).phase!=BytecodeState.Phase.TERMINATED) {
             state=OpcodeExecutor.step(program,state,BytecodeState.SETUP).state();
@@ -264,6 +265,10 @@ final class BytecodeLoader {
         if(instruction instanceof NewReferenceArrayInstruction array) typeAccess(array.componentType().asSymbol(),method.id.owner(),location);
         if(instruction instanceof NewMultiArrayInstruction array) typeAccess(array.arrayType().asSymbol(),method.id.owner(),location);
         if(instruction instanceof TypeCheckInstruction check) typeAccess(check.type().asSymbol(),method.id.owner(),location);
+        if(instruction instanceof InvokeDynamicInstruction invoke) {
+            BytecodeConcat.validate(invoke,location);
+            if(role==Role.CHECK)throw problem("PURITY","Checks cannot allocate concat results",location);
+        }
         if (instruction instanceof InvokeInstruction call) validateCall(method,call,role,location);
     }
 
@@ -287,7 +292,11 @@ final class BytecodeLoader {
      * @throws IOException for unavailable application metadata */
     private void validateCall(BytecodeMethod caller,InvokeInstruction call,Role role,BytecodeLocation location) throws IOException {
         String owner=call.owner().asInternalName(),name=call.name().stringValue(),descriptor=call.type().stringValue();
-        if(owner.startsWith("["))throw problem("UNSUPPORTED","Array library operations are outside the current profile",location);
+        if(owner.startsWith("[")) {
+            var target=new BytecodeMethod.Id(owner,name,descriptor);
+            if(!BytecodeIntrinsics.handles(target) || call.opcode()!=Opcode.INVOKEVIRTUAL || call.isInterface())throw problem("UNSUPPORTED","Unsupported array operation "+target,location);
+            typeAccess(ClassDesc.ofDescriptor(owner),caller.id.owner(),location);admitTarget(target,role,location);return;
+        }
         if(owner.equals("java/lang/Object") && name.equals("<init>") && descriptor.equals("()V")
             && call.opcode()==Opcode.INVOKESPECIAL && !call.isInterface())return;
         read(owner);classAccess(caller.id.owner(),owner,location);signature(call.typeSymbol());validateHierarchy();var hierarchy=hierarchy();
@@ -317,7 +326,7 @@ final class BytecodeLoader {
         // Fixed-point rescans include classes reached by later constructors, signatures or dispatch bodies.
         for(var entry:hierarchy.types.entrySet()) {
             String runtime=entry.getKey();
-            if(!classes.containsKey(runtime) && !BytecodePlatform.constructible(runtime) && !runtime.equals("java/lang/String"))continue;
+            if(!classes.containsKey(runtime) && !BytecodePlatform.constructible(runtime) && !runtime.equals("java/lang/String") && BytecodeWrappers.kind(runtime)==null)continue;
             if((entry.getValue().flags().flagsMask() & (ACC_INTERFACE|ACC_ABSTRACT))!=0 || !hierarchy.assignable(runtime,owner))continue;
             var target=hierarchy.dispatch(entry.getKey(),resolved);
             if(target==null || (hierarchy.flags(target) & (ACC_ABSTRACT|ACC_STATIC))!=0
@@ -334,7 +343,7 @@ final class BytecodeLoader {
      * @throws BytecodeLoadException for unsupported platform execution or impure observers */
     private void admitTarget(BytecodeMethod.Id target,Role role,BytecodeLocation location) {
         if(BytecodePlatform.intrinsic(target)) {
-            if(role==Role.CHECK && (!target.name().equals("getMessage") || target.owner().equals("java/lang/NullPointerException")))throw problem("PURITY","Checks cannot allocate or synchronize through Throwable operations",location);
+            if(role==Role.CHECK && !(BytecodeIntrinsics.pure(target) || target.name().equals("getMessage") && !target.owner().equals("java/lang/NullPointerException")))throw problem("PURITY","Checks cannot allocate, mutate or synchronize through library operations",location);
             intrinsics.add(target);return;
         }
         if(target.owner().startsWith("java/"))throw problem("UNSUPPORTED","Unsupported platform operation "+target,location);

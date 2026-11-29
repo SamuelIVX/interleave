@@ -68,7 +68,8 @@ final class BytecodeInstructionOracle {
                             && (field.opcode()==java.lang.classfile.Opcode.PUTFIELD || field.opcode()==java.lang.classfile.Opcode.PUTSTATIC))
                             changed=field.type().stringValue().startsWith("L") || field.type().stringValue().startsWith("[");
                         if(instruction instanceof java.lang.classfile.instruction.InvokeInstruction)changed|=state.heap.entrySet().stream()
-                            .anyMatch(entry->!entry.getValue().fields.equals(next.state().heap.get(entry.getKey()).fields));
+                            .anyMatch(entry->!referenceFields(entry.getValue()).equals(referenceFields(next.state().heap.get(entry.getKey()))));
+                        changed|=next.state().heap.size()!=state.heap.size();
                         if(changed && (next.state().executions.get(actor).phase==Phase.RUNNING || next.state().heap.size()!=state.heap.size()))promote(next.state());
                     }
                     if(next.state().heap.size()!=state.heap.size() && before.phase!=Phase.RUNNING)promote(next.state());
@@ -82,6 +83,14 @@ final class BytecodeInstructionOracle {
             if(choices==0)outcomes.add(observation(state,"DEADLOCK",-1,null,null,null,List.copyOf(waits)));
         }
         return Set.copyOf(outcomes);
+    }
+
+    /** Selects only reference edges; primitive builder payload writes do not publish references.
+     * @param object modeled object
+     * @return exact outgoing field-reference map */
+    private static Map<BytecodeProgram.FieldId,Value> referenceFields(ObjectValue object) {
+        var references=new HashMap<BytecodeProgram.FieldId,Value>();
+        object.fields.forEach((field,value)->{if(value instanceof Ref)references.put(field,value);});return references;
     }
 
     /** Derives blocked enabledness from fuel, decoded operation and monitor state, never probe.
@@ -120,7 +129,7 @@ final class BytecodeInstructionOracle {
     private static Intrinsic intrinsic(BytecodeProgram program,BytecodeState state,int actor) {
         var frame=state.frame(actor);var instruction=frame.method.ops.get(frame.bci).instruction();
         if(!(instruction instanceof java.lang.classfile.instruction.InvokeInstruction call)
-            || call.opcode()==java.lang.classfile.Opcode.INVOKESTATIC || call.owner().asInternalName().equals("java/lang/Object"))return null;
+            || call.opcode()==java.lang.classfile.Opcode.INVOKESTATIC || call.owner().asInternalName().equals("java/lang/Object") || call.owner().asInternalName().startsWith("["))return null;
         var declaration=program.hierarchy.method(call.owner().asInternalName(),call.name().stringValue(),call.type().stringValue());
         if(declaration==null)return null;
         int count=call.typeSymbol().parameterCount();Ref receiver=(Ref)frame.stack.get(frame.stack.size()-count-1);
