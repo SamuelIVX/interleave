@@ -333,6 +333,14 @@ limits and timeout gates stay unchanged. Merge the harness correction into main 
 fresh baseline/candidate runs under that same new harness. Failed old-profile calibration and a
 timing-sensitive inherited kill remain visible; they cannot be waived as acceptance.
 
+PR #152 exposed the corresponding prerequisite for finite-library analysis and builder payload loops;
+see [library mutation progress](../../measurements/library-mutation-progress.md). Its PIT-only assertions
+require each requested analysis pass and frame enqueue to add monotone facts, and bound builder writes
+by 2 + 2 times the selected String length ceiling. Validate original outcomes, each fact family, real
+library definitions and the actual nonprogress/payload mutant shapes. Merge this protocol correction
+into main before fresh paired 97B acceptance. Retain timeout/memory statuses as non-kills, the current
+job limit and all existing production semantics; do not accept old/new-harness comparisons.
+
 Perform one unsharded reference and two fresh sharded executions on one exact revision using the same
 protocol and no PIT history. Compare semantic identities/statuses exactly. Record elapsed time,
 aggregate runner time, peak resident memory where supported, runner/JDK conditions, shard duration
