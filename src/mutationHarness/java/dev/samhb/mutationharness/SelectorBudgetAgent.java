@@ -31,6 +31,7 @@ public final class SelectorBudgetAgent {
         CompilerWorkBudget.install(instrumentation);
         ParserWorkBudget.install(instrumentation);
         BytecodeWorkBudget.install(instrumentation);
+        LibraryWorkBudget.install(instrumentation);
     }
 
     /** Instruments one expected selector definition with an invocation-local expansion counter.
