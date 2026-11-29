@@ -5,9 +5,48 @@ import dev.samhb.interleave.format.BytecodeProgramLoader;
 import java.nio.file.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BytecodeLibraryAdmissionTest {
+    /** Computed long arguments preserve the following builder's local slot and escape origin.
+     * The constant0L case is the existing category-two control; the other expressions execute opcodes.
+     * @param expression long-valued helper argument
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @ParameterizedTest
+    @ValueSource(strings={"0L","(long)seed","base+1L","base-1L","base*2L","base/2L","base%2L","-base","base<<1","base>>>1","base&1L","(long)single","(long)dual"})
+    void computedLongHelperArgumentsRetainBuilderOrigins(String expression,@TempDir Path directory) throws Exception {
+        for(boolean publish:new boolean[]{false,true}) {
+            var classes=BytecodeFixtures.compile(directory.resolve(Boolean.toString(publish)),26,
+                "@Model public class Fixture {static StringBuilder shared;public String result;int seed;long base;float single;double dual;public Fixture(){}"+
+                "static String helper(long ignored,StringBuilder builder){"+(publish ? "shared=builder;" : "")+"return builder.append('x').toString();}"+
+                "@Actor(id=0)public void actor(){result=helper("+expression+",new StringBuilder(1));}}");
+            if(publish)assertEquals("UNSUPPORTED",assertThrows(BytecodeLoadException.class,()->BytecodeProgramLoader.load(classes,"Fixture"),expression).category);
+            else {
+                var program=BytecodeProgramLoader.load(classes,"Fixture");var state=BytecodeFixtures.run(program,program.initialState(),0);
+                assertEquals(BytecodeState.Phase.TERMINATED,state.executions.get(0).phase);
+                assertEquals("x",BytecodeStrings.text(state,(BytecodeState.Ref)state.fixtureField("result")));
+            }
+        }
+    }
+
+    /** The same category-two transport must retain array writer origins used by clone admission.
+     * @param expression long-valued helper argument
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @ParameterizedTest
+    @ValueSource(strings={"0L","(long)seed","base+1L"})
+    void computedLongHelperArgumentsRetainCloneWriterOrigins(String expression,@TempDir Path directory) throws Exception {
+        var classes=BytecodeFixtures.compile(directory,26,
+            "@Model public class Fixture {int[] shared;int seed;long base;public Fixture(){shared=new int[1];}"+
+            "static void write(long ignored,int[] array){array[0]=1;}"+
+            "@Actor(id=0)public void writer(){write("+expression+",shared);}"+
+            "@Actor(id=1)public void cloner(){int[] copy=shared.clone();}}");
+        var failure=assertThrows(BytecodeLoadException.class,()->BytecodeProgramLoader.load(classes,"Fixture"));
+        assertEquals("UNSUPPORTED",failure.category);assertTrue(failure.getMessage().contains("concurrent mutation"));
+    }
     /** Protected Object.clone cannot hide a public inherited interface declaration.
      * @param directory workspace
      * @throws Exception for fixture failures */

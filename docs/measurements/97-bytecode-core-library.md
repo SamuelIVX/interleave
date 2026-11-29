@@ -183,6 +183,27 @@ is claimed, and no interpreter batching/sharedness benchmark was fabricated for 
 Fresh complete paired CI mutation acceptance remains a post-publication gate supplied by Sam; no97B
 full mutation score or preservation of inherited kills is claimed here.
 
+### PR152 review follow-up
+
+Both posted comments were independently validated. String intrinsic planning now uses stored UTF-16
+lengths; execution decodes contents only for operations that need them. Results, null faults,
+identity and literal full-cost fuel rules are unchanged; no elapsed-time improvement is claimed.
+
+The major finding exposed a missing condition in the allocation-flow proof: computed long operands
+used opcode marker `L` where `type` expects descriptor `J`. Their incorrect one-slot abstract width
+seeded a following builder/array parameter at the wrong local slot, losing its escape/writer origin.
+The result marker is now normalized before width lookup. Before the fix, the0L control rejected its
+escaping builder, while all12 computed-long cases incorrectly admitted it. The13 builder cases now
+retain both escaping rejection and successful local use; three clone-writer cases independently
+protect the same transport invariant for no-concurrent-write admission. This corrects the original
+analysis rather than widening the admitted library profile.
+
+The single final `build javadoc` passes2243 Java tests without failures/errors/skips in1m21s
+(`pr152-feedback-integrated.log`, `pr152-feedback-test-counts.json`). Focused admission/scalar/fuel
+checks also pass. No local full PIT, browser rerun or new CLI review was performed for this narrow
+feedback patch; the existing actual feature reviews remain recorded above. Fresh complete paired
+mutation acceptance remains CI's responsibility for the changed test inputs.
+
 ## Historical97A status and reproduction
 
 Original implementation began from freshly fetched merged main `cccd74197530689df6cd58a2883d90b1b90af983`

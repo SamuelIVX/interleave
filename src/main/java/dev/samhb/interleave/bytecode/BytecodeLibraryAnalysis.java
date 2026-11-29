@@ -164,7 +164,9 @@ final class BytecodeLibraryAnalysis {
             else if(instruction instanceof LookupSwitchInstruction || instruction instanceof TableSwitchInstruction)frame.pop();
             else if(BytecodePrimitives.OPCODES.contains(code)) {
                 frame.pop();if(!code.name().endsWith("NEG") && !code.name().contains("2"))frame.pop();
-                frame.stack.add(code.name().endsWith("CMP") || code.name().endsWith("CMPL") || code.name().endsWith("CMPG") ? ONE : type(code.name().contains("2") ? code.name().substring(2) : code.name().substring(0,1)));
+                // Opcode names use L for long results; JVM type descriptors use J.
+                String result=code.name().contains("2") ? code.name().substring(2) : code.name().substring(0,1);
+                frame.stack.add(code.name().endsWith("CMP") || code.name().endsWith("CMPL") || code.name().endsWith("CMPG") ? ONE : type(result.equals("L") ? "J" : result));
             } else if(code==Opcode.ARRAYLENGTH){frame.pop();frame.stack.add(ONE);}
             else if(code==Opcode.MONITORENTER || code==Opcode.MONITOREXIT)frame.pop();
             else if(code!=Opcode.NOP)BytecodeStack.apply(frame.stack,code,Value::width);

@@ -78,13 +78,13 @@ final class BytecodeIntrinsics {
             if(isStatic)additional=Math.max(1,converted(id.descriptor().charAt(1),arguments.getFirst()).length());
             else if(!receiver.equals(NULL)) {
                 if(id.name().equals("<init>")) {
-                    if(!arguments.isEmpty() && !arguments.getFirst().equals(NULL))additional=Math.max(1,BytecodeStrings.text(state,(Ref)arguments.getFirst()).length());
+                    if(!arguments.isEmpty() && !arguments.getFirst().equals(NULL))additional=Math.max(1,BytecodeStrings.length(state,(Ref)arguments.getFirst()));
                 } else {
-                    int length=BytecodeStrings.text(state,receiver).length();
+                    int length=BytecodeStrings.length(state,receiver);
                     if(id.name().equals("hashCode"))additional=Math.max(1,length);
                     if(id.name().equals("equals") && arguments.getFirst() instanceof Ref other && !other.equals(NULL)
-                        && state.heap.get(other).type.equals("java/lang/String"))additional=Math.max(1,Math.max(length,BytecodeStrings.text(state,other).length()));
-                    if(id.name().equals("concat") && !arguments.getFirst().equals(NULL))additional=Math.max(1,length+BytecodeStrings.text(state,(Ref)arguments.getFirst()).length());
+                        && state.heap.get(other).type.equals("java/lang/String"))additional=Math.max(1,Math.max(length,BytecodeStrings.length(state,other)));
+                    if(id.name().equals("concat") && !arguments.getFirst().equals(NULL))additional=Math.max(1,length+BytecodeStrings.length(state,(Ref)arguments.getFirst()));
                 }
             }
         }
@@ -154,15 +154,16 @@ final class BytecodeIntrinsics {
             String text=args.isEmpty() ? "" : BytecodeStrings.text(state,(Ref)args.getFirst());
             BytecodeStrings.initialize(program,state,execution,call.receiver(),text);return null;
         }
-        String text=BytecodeStrings.text(state,call.receiver());
         return switch(name) {
-            case "length"->new Int(text.length());case "isEmpty"->new Int(text.isEmpty() ? 1 : 0);
-            case "charAt"->{int index=((Int)args.getFirst()).value();if(index<0 || index>=text.length())throw new OpcodeExecutor.Trap("java/lang/StringIndexOutOfBoundsException",null);yield new Int(text.charAt(index));}
-            case "equals"->{var other=(Ref)args.getFirst();yield new Int(!other.equals(NULL) && state.heap.get(other).type.equals("java/lang/String") && text.equals(BytecodeStrings.text(state,other)) ? 1 : 0);}
-            case "hashCode"->new Int(text.hashCode());case "toString"->call.receiver();
+            case "length"->new Int(BytecodeStrings.length(state,call.receiver()));
+            case "isEmpty"->new Int(BytecodeStrings.length(state,call.receiver())==0 ? 1 : 0);
+            case "charAt"->{String text=BytecodeStrings.text(state,call.receiver());int index=((Int)args.getFirst()).value();if(index<0 || index>=text.length())throw new OpcodeExecutor.Trap("java/lang/StringIndexOutOfBoundsException",null);yield new Int(text.charAt(index));}
+            case "equals"->{var other=(Ref)args.getFirst();yield new Int(!other.equals(NULL) && state.heap.get(other).type.equals("java/lang/String") && BytecodeStrings.text(state,call.receiver()).equals(BytecodeStrings.text(state,other)) ? 1 : 0);}
+            case "hashCode"->new Int(BytecodeStrings.text(state,call.receiver()).hashCode());case "toString"->call.receiver();
             case "concat"->{
                 String suffix=BytecodeStrings.text(state,(Ref)args.getFirst());
                 if(suffix.isEmpty())yield call.receiver();
+                String text=BytecodeStrings.text(state,call.receiver());
                 if(!BytecodeStrings.reserve(program,execution,owner,text.length()+suffix.length()))yield null;
                 yield BytecodeStrings.allocate(program,state,execution,owner,text+suffix);
             }
