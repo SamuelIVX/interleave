@@ -19,6 +19,19 @@ final class BytecodeStrings {
         return ((Int)OpcodeExecutor.object(state,reference).fields.get(slot("length"))).value();
     }
 
+    /** Reads one immutable UTF-16 unit without materializing the remaining payload.
+     * @param state modeled heap
+     * @param reference String identity
+     * @param index zero-based UTF-16 unit index
+     * @return unsigned character unit
+     * @throws OpcodeExecutor.Trap for null or an out-of-range index */
+    static int unit(BytecodeState state,Ref reference,int index) {
+        var object=OpcodeExecutor.object(state,reference);
+        int length=((Int)object.fields.get(slot("length"))).value();
+        if(index<0 || index>=length)throw new OpcodeExecutor.Trap("java/lang/StringIndexOutOfBoundsException",null);
+        return ((Int)object.fields.get(slot("unit"+index))).value();
+    }
+
     /** Reads a modeled immutable UTF-16 payload, without target conversion callbacks.
      * @param state committed or owned heap
      * @param reference String identity

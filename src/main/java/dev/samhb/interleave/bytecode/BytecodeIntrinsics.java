@@ -74,6 +74,9 @@ final class BytecodeIntrinsics {
             id=program.hierarchy.dispatch(state.heap.get(receiver).type,id);
         if(!handles(id))return null;
         var arguments=frame.stack.subList(frame.stack.size()-count,frame.stack.size());int additional=1;
+        // Receiver validation faults before any selected intrinsic body executes.
+        if(receiver!=null && !receiver.equals(NULL) && !program.hierarchy.assignable(state.heap.get(receiver).type,invoke.owner().asInternalName()))
+            return new Call(id,receiver,arguments,2);
         if(id.owner().equals("java/lang/String")) {
             if(isStatic)additional=Math.max(1,converted(id.descriptor().charAt(1),arguments.getFirst()).length());
             else if(!receiver.equals(NULL)) {
@@ -157,7 +160,7 @@ final class BytecodeIntrinsics {
         return switch(name) {
             case "length"->new Int(BytecodeStrings.length(state,call.receiver()));
             case "isEmpty"->new Int(BytecodeStrings.length(state,call.receiver())==0 ? 1 : 0);
-            case "charAt"->{String text=BytecodeStrings.text(state,call.receiver());int index=((Int)args.getFirst()).value();if(index<0 || index>=text.length())throw new OpcodeExecutor.Trap("java/lang/StringIndexOutOfBoundsException",null);yield new Int(text.charAt(index));}
+            case "charAt"->new Int(BytecodeStrings.unit(state,call.receiver(),((Int)args.getFirst()).value()));
             case "equals"->{var other=(Ref)args.getFirst();yield new Int(!other.equals(NULL) && state.heap.get(other).type.equals("java/lang/String") && BytecodeStrings.text(state,call.receiver()).equals(BytecodeStrings.text(state,other)) ? 1 : 0);}
             case "hashCode"->new Int(BytecodeStrings.text(state,call.receiver()).hashCode());case "toString"->call.receiver();
             case "concat"->{

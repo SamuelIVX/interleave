@@ -10,6 +10,25 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BytecodeLibraryAdmissionTest {
+    /** Explicit private array initializers retain local rows; publishing the parent exposes them.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test void explicitPrivateArrayInitializerRetainsCloneOwnership(@TempDir Path directory) throws Exception {
+        for(boolean publish:new boolean[]{false,true}) {
+            var classes=BytecodeFixtures.compile(directory.resolve(Boolean.toString(publish)),26,
+                "@Model public class Fixture {int[][] shared;public boolean correct;public Fixture(){}"+
+                "@Actor(id=0)public void first(){int[][] a={new int[1]};"+(publish ? "shared=a;" : "")+
+                "a[0][0]=1;int[] copy=a[0].clone();copy[0]=2;correct=a[0][0]==1 && copy[0]==2;}"+
+                "@Actor(id=1)public void second(){if(shared!=null)shared[0][0]=3;}}");
+            if(publish)assertEquals("UNSUPPORTED",assertThrows(BytecodeLoadException.class,()->BytecodeProgramLoader.load(classes,"Fixture")).category);
+            else {
+                assertEquals("true",BytecodeFixtures.oracle(directory,classes,"Fixture f=new Fixture();f.first();System.out.print(f.correct);"));
+                var program=BytecodeProgramLoader.load(classes,"Fixture");
+                assertEquals(new BytecodeState.Int(1),BytecodeFixtures.run(program,program.initialState(),0).fixtureField("correct"));
+            }
+        }
+    }
+
     /** Computed long arguments preserve the following builder's local slot and escape origin.
      * The constant0L case is the existing category-two control; the other expressions execute opcodes.
      * @param expression long-valued helper argument
@@ -91,14 +110,20 @@ class BytecodeLibraryAdmissionTest {
      * @throws Exception for fixture failures */
     @Test void arraysUseObjectIdentityMethods(@TempDir Path directory) throws Exception {
         var classes=BytecodeFixtures.compile(directory,26,"""
-            @Model public class Fixture {public boolean correct;public Fixture(){}
+            @Model public class Fixture {public boolean correct;public int firstHash,thirdHash;public Fixture(){}
               @Actor(id=0)public void actor(){Object a=new int[1],b=new int[1];int[] typed=new int[1];
+                firstHash=a.hashCode();thirdHash=typed.hashCode();
                 correct=a.equals(a)&&!a.equals(b)&&a.hashCode()==a.hashCode() && typed.equals(typed) && typed.hashCode()==typed.hashCode();}
               @Check public boolean check(){return correct;}}
             """);
         assertEquals("true",BytecodeFixtures.oracle(directory,classes,"Fixture f=new Fixture();f.actor();System.out.print(f.correct);"));
         var program=BytecodeProgramLoader.load(classes,"Fixture");
-        assertEquals(new BytecodeState.Int(1),BytecodeFixtures.run(program,program.initialState(),0).fixtureField("correct"));
+        var state=BytecodeFixtures.run(program,program.initialState(),0);
+        assertEquals(new BytecodeState.Int(1),state.fixtureField("correct"));
+        // Spec 97 actor-0 sequences 0 and 2, derived independently in Python with multiplication
+        // and cross-checked by shift/add decomposition of the FNV prime over the 13-byte encoding.
+        assertEquals(new BytecodeState.Int(-1560623668),state.fixtureField("firstHash"));
+        assertEquals(new BytecodeState.Int(-1527068430),state.fixtureField("thirdHash"));
     }
 
     /** ACC_SUPER selects an intervening application override before considering Object intrinsics.

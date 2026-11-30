@@ -152,7 +152,11 @@ final class BytecodeLibraryAnalysis {
                 if(code==Opcode.PUTFIELD || code==Opcode.GETFIELD)frame.pop();
                 if(!write)frame.stack.add(fields.getOrDefault(id,type(field.type().stringValue())));
             } else if(instruction instanceof ArrayStoreInstruction) {
-                var value=frame.pop();frame.pop();var array=frame.pop();if(escaped.addAll(value.origins()))changed=true;
+                var value=frame.pop();frame.pop();var array=frame.pop();
+                // Tracked arrays expose elements transitively when their parent escapes. Unknown
+                // destinations still publish conservatively; a private initializer alone does not.
+                if((array.origins().isEmpty() || array.origins().stream().anyMatch(origin->!origin.type().startsWith("[")))
+                    && escaped.addAll(value.origins()))changed=true;
                 for(var origin:array.origins()){if(writers.computeIfAbsent(origin,ignored->new HashSet<>()).add(work.owner()))changed=true;element(origin,value);}
             } else if(instruction instanceof ArrayLoadInstruction array) {
                 frame.pop();var source=frame.pop();var result=type(array.typeKind().upperBound().descriptorString());

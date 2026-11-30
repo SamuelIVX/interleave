@@ -162,7 +162,7 @@ corrections and completed/pending evidence distinction without further material 
 | Completed97B check | Result/evidence |
 |---|---|
 | Fresh baseline build/Javadoc |2194 Java tests, zero failures/errors/skips;1m22s, baseline-build.log/json |
-| Final integrated build + strict public Javadoc |2227 Java tests, zero failures/errors/skips;1m20s, final-build.log/final-test-counts.json; final-class-sha256.json |
+| Earlier integrated build checkpoint + strict public Javadoc |2227 Java tests, zero failures/errors/skips;1m20s, final-build.log/final-test-counts.json; final-class-sha256.json |
 | Python verification tooling |46 tests passed in7.628s at the corrected integrated checkpoint; unchanged tooling/check task retained |
 | Focused boundaries/JVM/generated/enumerator checks | Passed; library-generated-green.log, review-boundaries.log, review-followup.log and saved library-sharing regression |
 | Affected private Javadoc | All doclint groups, warnings as errors; private-final.log, zero warnings |
@@ -203,6 +203,75 @@ The single final `build javadoc` passes2243 Java tests without failures/errors/s
 checks also pass. No local full PIT, browser rerun or new CLI review was performed for this narrow
 feedback patch; the existing actual feature reviews remain recorded above. Fresh complete paired
 mutation acceptance remains CI's responsibility for the changed test inputs.
+
+
+### Subsequent PR #152 review and CI diagnosis
+
+Five later comments (four inline and one in the review body) were independently checked. The 2,227-test row above is now explicitly an
+earlier checkpoint. Intrinsic planning prices an incompatible interface receiver as invoke plus one
+fault unit before costing the selected String body. A transformed class-file fixture is accepted by
+the host verifier and independently throws IncompatibleClassChangeError on the JVM: with two units
+remaining Interleave must throw that fault; with one it must omit the invoke. A valid Object-typed
+String hash call retains its five-unit cost. The regression failed before the pricing correction.
+
+String.charAt reads the stored length and one UTF-16 cell, retaining scalar fuel and bounds/null
+fault types. Targeted checks cover each surrogate unit, the final ordinary unit, negative/end/empty
+bounds, null, exact two-unit fuel and an omitted call with one unit left. Array identity tests retain
+JVM repeatability checks and independently assert actor-0 allocation sequences 0 and 2 against
+Spec 97 hashes −1560623668 and −1527068430. Python multiplication was cross-checked with shift/add
+prime decomposition; model code does not derive the expectations.
+
+[Run 46294428969](https://github.com/SamuelIVX/interleave/actions/runs/46294428969) successfully
+planned a same-harness pair after #153 merged. Baseline affected PIT completed in 7,825.985 seconds
+(about 2h 10m). Candidate affected PIT reached its existing three-hour job limit while processing
+BenchmarkResult mutations. The dependent gate correctly failed. Its saved diagnostic log records no
+abnormal minion exits; the unfinished report establishes no candidate acceptance score or inherited
+kill preservation.
+
+The completed candidate log entries contain 7,584 processed mutations: 6,701 killed taking a summed
+1,876.782 seconds (about 31 minutes), and 883 surviving taking 7,025.646 seconds (about 117 minutes).
+These are partial per-mutation processing durations, not full-report population totals. Uncovered
+mutations do not execute tests and are absent from these entries. BytecodeLoader contributes 991
+processed mutations and 2,525.644 seconds (about 42 minutes); next are BytecodeVerifier (about 13.5
+minutes), BytecodeAccessVerifier (11.7), OpcodeExecutor (10.1) and BenchmarkHarness (9.4).
+Candidate coverage discovery was 145 seconds. Baseline processing logs show 781 survivors taking
+4,359.025 seconds (about 73 minutes). Longer surviving runs, which execute all covering tests, are
+the principal recorded cost; killed mutants stop when a test detects them.
+
+A temporary JFR profile of the generated-program and focused review tests passes in six seconds.
+It records javac samples and 96 wait events with BytecodeFixtures.oracle on the stack (about 1.8
+seconds combined). This supports repeated fixture compilation and oracle startup/waits as test-setup
+costs worth investigating; it is not a CI profiler or an interpreter performance benchmark. No exact
+CI time share is assigned to compilation from this short local sample. Raw logs, timing extraction
+and JFR evidence remain in sibling interleave-97B-evidence (`post153-ci-artifact`,
+`post153-baseline-artifact`, `post153-ci-mutation-timings.json`, `generated-fixture-profile.jfr`).
+
+The review-body finding also reproduced: an explicit private array initializer marked its row as
+escaped merely by storing it, so a later actor-local write made cloning the row reject. Tracked array
+stores now record element flow; the existing outer closure exposes those elements if the parent is
+published. Empty/untracked or non-array destination origins still escape stored references
+conservatively. In this closed profile every non-null array comes from a tracked allocation, clone or
+modeled getSuppressed result; null/unreached flows create no hidden non-null array origin. No external
+array parameters or host-created application arrays enter the roots. The regression admits a private
+initializer with a same-actor write and independent clone storage, and rejects the published-parent
+version with a competing writer. Existing alias/publication/clone controls remain required.
+
+Gemini's LPT byte-size balancing applies to calibration shards. Current make_plan still requires full
+acceptance; expected_jobs selects one unsharded population for each revision, and affected jobs use
+one minion. Routine calibration trials were removed, reducing total jobs rather than accelerating
+these full reference jobs. Fresh baselines and broad test/operator selection intentionally remain.
+No workflow/per-test timeout increase, sharded adoption, pruned tests or acceptance cache is introduced.
+The next performance change should measure reducing repeated immutable fixture/oracle preparation
+while rerunning the actual interpreter and assertions for every mutant; no such optimization or
+speedup is claimed here. Full paired acceptance remains blocked on completing the candidate run.
+
+Focused review regression/profile checks pass (`pr152-second-focused-profile.log` and
+`pr152-all-comments-focused.log`). Both the interface-fuel and private-initializer regressions failed
+before their corresponding corrections. Final integrated build and strict Javadoc pass in 1m 22s: 2,252 Java tests, zero failures/errors/skips
+(`pr152-all-comments-integrated.log`, `pr152-all-comments-test-counts.json`). Affected private-member
+Javadoc passes all doclint groups with warnings as errors (`pr152-second-private.log`). No local full PIT is invoked. A new CodeRabbit CLI review covers this patch because the additional
+review-body correction changes escape admission. It completed on all six changed files with zero findings (`pr152-second-coderabbit.ndjson`);
+existing actual feature/prerequisite reviews remain recorded above.
 
 ## Historical97A status and reproduction
 

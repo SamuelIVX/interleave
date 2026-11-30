@@ -4,6 +4,7 @@ package dev.samhb.interleave.bytecode;
 import dev.samhb.interleave.InterleaveRunner;
 import dev.samhb.interleave.format.BytecodeProgramLoader;
 import java.nio.file.Path;
+import java.nio.file.Files;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -11,6 +12,73 @@ import static org.junit.jupiter.api.Assertions.*;
 import static dev.samhb.interleave.bytecode.BytecodeState.*;
 
 class BytecodeIntrinsicBudgetTest {
+    /** Scalar character access retains surrogate units, modeled faults and exact two-unit fuel.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test void charAtReadsOneUtf16UnitAtExactFuel(@TempDir Path directory) throws Exception {
+        var classes=BytecodeFixtures.compile(directory,26,"""
+            @Model public class Fixture {public String empty="";public Fixture(){}
+              @Actor(id=0)public void actor(){"\\ud83d\\ude00z".charAt(0);}}
+            """);
+        var program=BytecodeLoader.load(classes,"Fixture",BytecodeLimits.defaults());
+        var state=OpcodeExecutor.step(program,program.initialState(),0).state();
+        state=OpcodeExecutor.step(program,state,0).state(); // ldc and iconst_0 precede charAt.
+        for(int index:new int[]{-1,0,1,2,3}) {
+            var selected=state.copy();selected.frame(0).stack.set(selected.frame(0).stack.size()-1,new Int(index));
+            selected.executions.get(0).instructions=254;byte[] before=selected.canonicalBytes();
+            assertFalse(OpcodeExecutor.probe(program,selected,0).exhausted());assertArrayEquals(before,selected.canonicalBytes());
+            var result=OpcodeExecutor.step(program,selected,0).state();assertEquals(256,result.executions.get(0).instructions);
+            if(index<0 || index>=3)assertEquals("java/lang/StringIndexOutOfBoundsException",result.executions.get(0).fault.type());
+            else assertEquals(new Int(new int[]{55357,56832,122}[index]),result.frame(0).stack.getLast());
+            selected.executions.get(0).instructions=255;
+            var omitted=OpcodeExecutor.step(program,selected,0).state();assertEquals("INSTRUCTION_FUEL",omitted.executions.get(0).cutoff.reason());
+            assertEquals(2,omitted.executions.get(0).cutoff.required());assertEquals(selected.frame(0).stack,omitted.frame(0).stack);
+        }
+        assertEquals("java/lang/StringIndexOutOfBoundsException",assertThrows(OpcodeExecutor.Trap.class,
+            ()->BytecodeStrings.unit(program.initialState(),program.strings.get(""),0)).getMessage());
+        assertEquals("java/lang/NullPointerException",assertThrows(OpcodeExecutor.Trap.class,
+            ()->BytecodeStrings.unit(program.initialState(),NULL,0)).getMessage());
+    }
+
+    /** Invalid interface receivers are priced as faults before selecting a costly String body.
+     * @param directory compiler/transform workspace
+     * @throws Exception for fixture or independent JVM failures */
+    @Test void incompatibleInterfaceReceiverHasFaultFuelCost(@TempDir Path directory) throws Exception {
+        for(boolean incompatible:List.of(false,true)) {
+            var work=directory.resolve(Boolean.toString(incompatible));
+            var classes=BytecodeFixtures.compile(work,26,"""
+                interface I {int hashCode();}
+                @Model public class Fixture {public Fixture(){}@Actor(id=0)public void actor(){"abcd".hashCode();}}
+                """);
+            var file=classes.resolve("Fixture.class");var parser=java.lang.classfile.ClassFile.of();
+            Files.write(file,parser.transformClass(parser.parse(Files.readAllBytes(file)),java.lang.classfile.ClassTransform.transformingMethodBodies(
+                method->method.methodName().equalsString("actor"),(code,item)->{
+                    if(item instanceof java.lang.classfile.instruction.InvokeInstruction call && call.name().equalsString("hashCode")) {
+                        if(incompatible)code.invokeinterface(java.lang.constant.ClassDesc.of("I"),"hashCode",call.typeSymbol());
+                        else code.invokevirtual(java.lang.constant.ClassDesc.of("java.lang.Object"),"hashCode",call.typeSymbol());
+                    } else code.with(item);
+                })));
+            assertEquals(incompatible ? "fault" : "normal",BytecodeFixtures.oracle(work,classes,
+                "try{new Fixture().actor();System.out.print(\"normal\");}catch(IncompatibleClassChangeError e){System.out.print(\"fault\");}"));
+            for(int remaining:new int[]{1,2,5}) {
+                var program=BytecodeLoader.load(classes,"Fixture",limits(remaining+1,128,8192,8192,256));
+                var before=OpcodeExecutor.step(program,program.initialState(),0).state(); // ldc consumes one unit.
+                assertEquals(1,before.executions.get(0).instructions);
+                int cost=incompatible ? 2 : 5;byte[] key=before.canonicalBytes();
+                assertEquals(remaining<cost,OpcodeExecutor.probe(program,before,0).exhausted());assertArrayEquals(key,before.canonicalBytes());
+                var after=OpcodeExecutor.step(program,before,0).state();var execution=after.executions.get(0);
+                if(remaining<cost) {
+                    assertEquals("INSTRUCTION_FUEL",execution.cutoff.reason());assertEquals(cost,execution.cutoff.required());
+                    assertEquals(remaining,execution.cutoff.remaining());assertEquals(1,execution.instructions);
+                    assertEquals(before.frame(0).bci,after.frame(0).bci);assertEquals(before.frame(0).stack,after.frame(0).stack);
+                } else {
+                    assertEquals(cost+1,execution.instructions);
+                    if(incompatible)assertEquals("java/lang/IncompatibleClassChangeError",execution.fault.type());
+                    else assertEquals(new Int(2987074),after.frame(0).stack.getLast());
+                }
+            }
+        }
+    }
     /** String results check selected length/cell limits before creating the concatenated payload.
      * @param directory workspace
      * @throws Exception for fixture failures */
