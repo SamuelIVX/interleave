@@ -280,8 +280,8 @@ No production Java, test eligibility, operators, timeout limits, heap settings o
 dispatched once from main with identical pinned base/candidate and `calibrate=true`. The existing
 workflow requests two full acceptance assignments and two independent four-shard candidate trials,
 limited to four analysis jobs concurrently and one minion/job. No watcher or favorable retry is used.
-Its outcome has not been inspected or reported by Sam. No equality, speedup, resource result or
-adoption approval is claimed. Keep both workflow defaults and the full-only planner guard unchanged
+At local checkpoint 8f9febd its outcome had not been inspected or reported by Sam; no equality,
+speedup, resource result or adoption approval was claimed. The finished failed run is recorded below. Keep both workflow defaults and the full-only planner guard unchanged
 until the fresh calibration and Sam's review satisfy Spec 102. Do not publish an adoption PR early.
 
 The implementation prepares explicit workflow mode selection and calibration-to-full resolution;
@@ -331,8 +331,56 @@ Python suite passes all 56 tests in 8.317s (`tooling-reviewed.log`), and actionl
 Official actionlint 1.7.12 was downloaded outside the repository, checked against its published
 SHA256 and passes the affected workflow. No local full PIT or redundant Gradle run is invoked.
 
-Remaining gates: fresh calibration result and Sam's review, then the guarded default/admission change,
+Remaining gates: resolve the failed-baseline blocker recorded below, fresh successful calibration
+and Sam's review, then the guarded default/admission change,
 its applicable final verification and PR publication.
 Full fresh CI acceptance is still required for the CI PR and subsequently for #152 after integration.
 No fixture compilation/oracle caching, sharded acceptance, baseline verdict reuse or historical
 completion rewrite is claimed at this checkpoint.
+
+
+### Finished run 46478776294: failed baseline, no adoption
+
+Sam supplied the completed-run failure. Inspection confirms preparation, the candidate full reference
+and all eight shard trials succeeded. Baseline full acceptance failed after 9,604.790 seconds (about
+2h 40m), below the unchanged 180-minute job cap. This is a per-mutant timeout, not job cancellation.
+Its XML has 5,933 KILLED, 781 SURVIVED, 603 NO_COVERAGE and one TIMED_OUT; the worker record correctly
+has exit=1 and complete=false. These are diagnostic counts, not an accepted baseline aggregate.
+The affected gate rejected failed dependencies, then its old upload step produced the secondary
+missing-validated-artifact error. This run used main's old summary, not this unpublished patch.
+
+The failing identity is BytecodeExplorer.lambda$visit$0, descriptor ([B[B)Z, FALSE_RETURNS implementation
+BooleanFalseReturnValsMutator, instruction index6/block1 (source line224 diagnostic). It changes exact
+bucket equality to false. Baseline minion logs show exactDfsFindsBothIncrementOutcomes first in the
+selected covering-test order and an abnormal timeout about five seconds after mutation installation.
+The successful runs kill the same identity with hashCollisionsStillCompareCompletePayloads or
+exactDfsFindsBothIncrementOutcomes. This establishes status variability; it does not prove a general
+compiler/cache/runner cause or justify extending PIT's timeout.
+
+The successful candidate reference contains 7,318 identities: 5,934 KILLED, 781 SURVIVED and 603
+NO_COVERAGE. Both independent shard unions contain precisely those identities and statuses, with zero
+differences. Their completed-record/XML totals, copied class hashes and revision/input/protocol
+provenance were checked. Baseline diagnostic XML differs from that reference only on the timed-out
+identity. It is never converted to KILLED or substituted with candidate evidence.
+
+| Assignment | Execution seconds |
+|---|---:|
+| Candidate full reference | 9225.609 |
+| Trial1 shard0 / shard1 / shard2 / shard3 | 1366.475 / 2870.508 / 2143.208 / 1544.459 |
+| Trial2 shard0 / shard1 / shard2 / shard3 | 1751.606 / 3276.157 / 2522.506 / 2186.284 |
+
+Times in the table are worker-record execution durations. The 12 jobs' summed start-to-completion
+duration is 38,165 seconds (about 10h 36m), while first-job start to final-job completion spans
+11,447 seconds (3h 10m 47s). These are observed job durations, not GitHub billing figures or CPU
+seconds; neither measures peak RSS. Trial execution sums are 7,924.650 and 9,736.553 seconds,
+showing why reduced longest-assignment time alone must not be called reduced runner consumption.
+Raw records/XML/logs and the manifest are archived outside the repository in interleave-ci-shard-evidence
+under calibration-failed-baseline, calibration-candidate and calibration-prepared; the diagnostic
+comparison is calibration-diagnostic-comparison.json. Original run evidence remains linked above.
+No job was rerun and no favorable trial was selected.
+
+**Adoption remains blocked.** Keep the full-only planner guard and workflow defaults. The next
+investigation is an early assertion-backed detection of broken exact deduplication before large
+integration exploration, preserving existing integration tests and all timeout/budget policies.
+No such Java/harness correction has been implemented in this CI worktree. Any corrective test or
+protocol change requires fresh complete calibration; this failed run remains part of the record.

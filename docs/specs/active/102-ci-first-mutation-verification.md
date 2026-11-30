@@ -346,8 +346,10 @@ job limit and all existing production semantics; do not accept old/new-harness c
 
 The selected follow-up repairs failure collection and prepares LPT adoption. Fresh calibration is
 [run 46478776294](https://github.com/SamuelIVX/interleave/actions/runs/46478776294), pinned to
-`c59bf2b61df9fd10c19910b62785506d1f9d084b` for both baseline and candidate. It has been dispatched;
-its outcome and Sam's review are pending. Until those gates are satisfied, the planner's full-only
+`c59bf2b61df9fd10c19910b62785506d1f9d084b` for both baseline and candidate. It finished with one baseline TIMED_OUT mutant; candidate reference and both shard trials agree,
+but complete paired calibration failed. See the implementation ledger for raw identity/count and
+timing evidence. Adoption is blocked; do not waive the failed baseline or rerun for a favorable set.
+Until a corrective change passes fresh calibration and Sam reviews it, the planner's full-only
 admission guard and both workflow mode defaults remain `full`. No timeout increase is authorized.
 The full/sharded CLI remains backward compatible; workflow `mode` adds explicit full fallback, and
 `calibrate=true` resolves to a full reference regardless of the workflow's requested mode.
