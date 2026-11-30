@@ -232,16 +232,19 @@ dev.samhb.interleave.cli.Main*
 
 Keep `targetTests=dev.samhb.interleave.*`, all current operators and the existing mutation harness.
 Expand selectors against each revision's actual compiled inventory. Group binary names by the prefix
-before the first `$`; sort families and assign the first eight SHA-256 digest bytes, interpreted as
-an unsigned big-endian integer, modulo four. A new/missing class is explicit in its revision's
+before the first `$`. The current implementation uses compiled-byte-size LPT: sum each selected
+family's member sizes, sort by descending family bytes and then family name, and assign each family
+to the least-loaded of four shards (lowest shard index breaks ties). Bind measured class sizes into
+the plan and rederive assignments during validation. A new/missing class is explicit in its revision's
 inventory. Validate inventory union/disjointness independently of report rows. Classes with no
 eligible mutants need not appear in XML; absence alone proves neither omission nor completion.
 
 Run at most four analysis jobs concurrently, initially one PIT minion per job, with a 180-minute job
 timeout. Preserve existing per-test PIT timeout/error policy and the independently parallel existing
 CI jobs. Support `full` and `sharded` execution modes; default to `full` until calibration passes and
-its evidence is manually reviewed. The four-way hash is an initial partition, not a measured balance
-claim. A later partition change requires recalibration.
+its evidence is manually reviewed. Byte size is a cost proxy, not a measured runtime-balance
+claim. The historical hash/static-weight calibrations do not establish the current LPT profile.
+A partition-policy or analysis-protocol change requires fresh calibration.
 
 Run the affected gate on changes under `src/main/java/`, `src/test/java/`, `src/test/resources/`,
 `src/mutationHarness/`, `tools/`, `gradle/`, the Gradle wrapper/settings/properties/build files and
@@ -340,6 +343,29 @@ by 2 + 2 times the selected String length ceiling. Validate original outcomes, e
 library definitions and the actual nonprogress/payload mutant shapes. Merge this protocol correction
 into main before fresh paired 97B acceptance. Retain timeout/memory statuses as non-kills, the current
 job limit and all existing production semantics; do not accept old/new-harness comparisons.
+
+The selected follow-up repairs failure collection and prepares LPT adoption. Fresh calibration is
+[run 46478776294](https://github.com/SamuelIVX/interleave/actions/runs/46478776294), pinned to
+`c59bf2b61df9fd10c19910b62785506d1f9d084b` for both baseline and candidate. It has been dispatched;
+its outcome and Sam's review are pending. Until those gates are satisfied, the planner's full-only
+admission guard and both workflow mode defaults remain `full`. No timeout increase is authorized.
+The full/sharded CLI remains backward compatible; workflow `mode` adds explicit full fallback, and
+`calibrate=true` resolves to a full reference regardless of the workflow's requested mode.
+
+Collect preparation and analysis artifacts into separate namespaces before enforcing the final
+verdict. Analysis artifact names and their one execution record must match the exact planned
+label/shard/trial assignments; do not flatten downloads or overwrite colliding records. Empty
+assignments validate the actual checkout, controller and planned tuple, and explicitly state that
+PIT was not executed. Nonempty affected records retain one effective minion.
+
+The summary writes dependency diagnostics before checkout/downloads, attempts available collection,
+and runs validation/comparison only when their prerequisites succeeded. It publishes nonempty
+`mutation-diagnostics` for failed/incomplete acceptance; `mutation-validated` is reserved for
+successful population validation and inherited-kill comparison with required files present. The
+final verdict still rejects failed/cancelled dependencies, missing/extra/duplicate artifacts,
+failed required downloads and invalid evidence. Documentation-only success requires successful
+preparation and explicit `required=false`; unknown selection is not a skip. Collection success
+cannot override execution failure. Hard cancellation or runner loss permits only best-effort upload.
 
 Perform one unsharded reference and two fresh sharded executions on one exact revision using the same
 protocol and no PIT history. Compare semantic identities/statuses exactly. Record elapsed time,

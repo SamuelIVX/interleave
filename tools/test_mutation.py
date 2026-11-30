@@ -99,7 +99,7 @@ class EvidenceTest(unittest.TestCase):
                 '<blocks><block>0</block></blocks></mutation></mutations>')
             (root / 'run.log').write_text('>> Generated 1 mutations Killed 1 (100%)\n'
                                          '>> Mutations with no coverage 0.\nBUILD SUCCESSFUL\n')
-            record = {'version': 1, 'complete': True, 'exit': 0, 'scope': 'affected', 'targets': ['A'],
+            record = {'version': 1, 'complete': True, 'exit': 0, 'scope': 'affected', 'targets': ['A'], 'threads': 1,
                       'reportHash': mutation.fingerprint(report)}
             with self.assertRaisesRegex(ValueError, 'scalar identity'):
                 mutation.completed_rows(root, record)
@@ -460,7 +460,7 @@ class CompletionTest(unittest.TestCase):
             (root / 'mutations.xml').write_text('<mutations>' + row + '</mutations>')
             log = '>> Generated 1 mutations Killed 1 (100%)\n>> Mutations with no coverage 0.\nBUILD SUCCESSFUL\n'
             record = {'version': 1, 'complete': True, 'scope': 'affected', 'exit': 0, 'targets': ['A'],
-                      'empty': False, 'reportHash': mutation.fingerprint(root / 'mutations.xml')}
+                      'empty': False, 'threads': 1, 'reportHash': mutation.fingerprint(root / 'mutations.xml')}
             (root / 'run.log').write_text(log)
             self.assertEqual(1, len(mutation.completed_rows(root, record)))
             for broken in [dict(record, exit=1), dict(record, reportHash='stale'), dict(record, complete=False)]:
@@ -641,7 +641,7 @@ class AggregateTest(unittest.TestCase):
         """Emit an explicit completed summary/XML pair with one literal kill per class."""
         directory = self.reports / f'{label}-{scope}-{shard}-{trial}'
         directory.mkdir(parents=True, exist_ok=True)
-        record = {**self.records[label], 'scope': scope, 'shard': shard, 'trial': trial,
+        record = {**self.records[label], 'scope': scope, 'shard': shard, 'trial': trial, 'threads': 1,
                   'targets': sorted(mutation.DEFAULT_SCOPE) if scope == 'default' else classes,
                   'empty': not classes}
         if classes:
@@ -684,6 +684,91 @@ class AggregateTest(unittest.TestCase):
         self.assertEqual({'KILLED': 2}, result['counts'])
         self.assertEqual(self.records['candidate']['inputs']['production'],
                          mutation.class_inventory(self.root / 'validated/candidate/classes'))
+
+    def test_nonempty_affected_records_bind_the_one_minion_policy(self):
+        """A changed effective worker count is not the calibrated execution policy."""
+        directory = self.reports / 'candidate-affected-all-acceptance'
+        record = mutation.load_json(directory / 'record.json')
+        record['threads'] = 2
+        with self.assertRaisesRegex(ValueError, 'threads'):
+            mutation.completed_rows(directory, record)
+
+    def test_calibration_rejects_sharded_reference_before_planning(self):
+        """A direct CLI/API request cannot replace the full reference with another shard trial."""
+        with self.assertRaisesRegex(ValueError, 'Calibration requires an unsharded reference'):
+            mutation.make_plan('a' * 40, 'b' * 40, self.reports / 'baseline-build/classes',
+                               self.reports / 'candidate-build/classes', self.records['baseline'],
+                               self.records['candidate'], mode='sharded', calibrate=True)
+
+    def test_empty_worker_cli_checks_assignment_checkout_and_controller(self):
+        """A planned skip is validated source identity, never fabricated PIT execution."""
+        checkout = self.root / 'checkout'
+        checkout.mkdir()
+        subprocess.run(['git', 'init', '-q', str(checkout)], check=True)
+        (checkout / 'tracked').write_text('original')
+        subprocess.run(['git', '-C', str(checkout), 'add', 'tracked'], check=True)
+        subprocess.run(['git', '-C', str(checkout), '-c', 'user.name=Test', '-c',
+                        'user.email=test@example.invalid', 'commit', '-qm', 'fixture'], check=True)
+        revision = mutation.git(checkout, 'rev-parse', 'HEAD')
+        controller = mutation.git(Path(mutation.__file__).parent, 'rev-parse', 'HEAD')
+        plan = copy.deepcopy(self.plan)
+        for entry in plan['revisions'].values():
+            entry['revision'] = revision
+            entry['controller'] = controller
+        manifest = self.root / 'empty-plan.json'
+        attempts = []
+
+        def run():
+            """Invoke the real worker with a new output directory on each attempt."""
+            mutation.save_json(manifest, plan)
+            output = self.root / ('empty-' + str(len(attempts)))
+            result = subprocess.run([sys.executable, '-B', str(Path(mutation.__file__)), 'ci-run',
+                '--checkout', str(checkout), '--revision', revision, '--label', 'candidate',
+                '--scope', 'affected', '--plan', str(manifest), '--shard', '3', '--output', str(output)],
+                env=dict(os.environ, GITHUB_ACTIONS='true'), capture_output=True, text=True)
+            attempts.append(output)
+            return result
+
+        self.assertNotEqual(0, run().returncode)  # Full acceptance plans only the all assignment.
+        plan['mode'] = 'sharded'
+        self.assertEqual(0, (result := run()).returncode, result.stderr)
+        record = mutation.load_json(attempts[-1] / 'record.json')
+        self.assertTrue(record['empty'])
+        self.assertEqual([], record['targets'])
+        self.assertNotIn('threads', record)
+        self.assertFalse((attempts[-1] / 'mutations.xml').exists())
+        (checkout / 'tracked').write_text('dirty')
+        self.assertNotEqual(0, run().returncode)
+        (checkout / 'tracked').write_text('original')
+        plan['revisions']['candidate']['controller'] = 'f' * 40
+        self.assertNotEqual(0, run().returncode)
+
+    def test_download_names_and_record_identities_are_bound_before_aggregation(self):
+        """Separate artifact directories prevent overwrite before duplicate detection."""
+        analysis = self.root / 'analysis'
+        for label in ('baseline', 'candidate'):
+            target = analysis / ('mutation-analysis-' + label + '-all-acceptance')
+            target.mkdir(parents=True)
+            shutil.move(str(self.reports / (label + '-affected-all-acceptance')),
+                        str(target / 'execution'))
+        mutation.validate_artifacts(self.plan, analysis)
+        extra = analysis / 'mutation-analysis-unexpected'
+        extra.mkdir()
+        with self.assertRaisesRegex(ValueError, 'artifact names'):
+            mutation.validate_artifacts(self.plan, analysis)
+        extra.rmdir()
+        target = analysis / 'mutation-analysis-candidate-all-acceptance'
+        duplicate = target / 'duplicate'
+        duplicate.mkdir()
+        shutil.copyfile(target / 'execution/record.json', duplicate / 'record.json')
+        with self.assertRaisesRegex(ValueError, 'one execution record'):
+            mutation.validate_artifacts(self.plan, analysis)
+        shutil.rmtree(duplicate)
+        record = mutation.load_json(target / 'execution/record.json')
+        record['label'] = 'baseline'
+        mutation.save_json(target / 'execution/record.json', record)
+        with self.assertRaisesRegex(ValueError, 'artifact identity'):
+            mutation.validate_artifacts(self.plan, analysis)
 
     def test_sharded_population_requires_even_explicit_empty_jobs(self):
         """Empty assignments are accounted for rather than inferred from missing artifacts."""

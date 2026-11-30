@@ -123,6 +123,8 @@ def check_provenance(expected: dict, observed: dict) -> None:
 def make_plan(base: str, candidate: str, base_classes: Path | str, candidate_classes: Path | str,
               base_record: dict, candidate_record: dict, mode: str = 'full', calibrate: bool = False) -> dict:
     """Plan an exact pair from successful preflights; no source files are overlaid on either revision."""
+    require(mode in ('full', 'sharded') and type(calibrate) is bool, 'Invalid analysis mode/calibration intent')
+    require(not calibrate or mode == 'full', 'Calibration requires an unsharded reference')
     require(mode == 'full', 'Sharded acceptance remains disabled pending reviewed calibration')
     result = {'version': 1, 'mode': mode, 'calibrate': calibrate, 'scope': list(SCOPE), 'revisions': {}}
     for label, revision, directory, record in (
@@ -163,6 +165,23 @@ def expected_jobs(plan: dict) -> list[dict]:
     return jobs
 
 
+def validate_artifacts(plan: dict, directory: Path | str) -> None:
+    """Bind non-flattened artifact directories to one exact planned execution apiece."""
+    directory = Path(directory)
+    expected = {f"mutation-analysis-{job['label']}-{job['shard']}-{job['trial']}": job
+                for job in matrix_jobs(plan)['include']}
+    require(directory.is_dir() and not directory.is_symlink(), 'Missing analysis artifact directory')
+    require({path.name for path in directory.iterdir()} == set(expected), 'Missing/unexpected analysis artifact names')
+    for name, job in expected.items():
+        artifact = directory / name
+        require(artifact.is_dir() and not artifact.is_symlink(), 'Invalid analysis artifact directory')
+        records = list(artifact.rglob('record.json'))
+        require(len(records) == 1 and not records[0].is_symlink(), 'Artifact must contain one execution record')
+        record = load_json(records[0])
+        require(record.get('scope') == 'affected' and all(record.get(key) == job[key]
+                for key in ('label', 'shard', 'trial')), 'Wrong analysis artifact identity')
+
+
 def completed_rows(directory: Path | str, record: dict) -> dict:
     """Require successful execution and matching complete PIT totals before trusting report rows."""
     directory = Path(directory)
@@ -174,6 +193,8 @@ def completed_rows(directory: Path | str, record: dict) -> dict:
         require(not (directory / 'mutations.xml').exists(), 'Empty shard contains a report')
         return {}
     require(record.get('targets'), 'Missing executed targets')
+    if record['scope'] == 'affected':
+        require(type(record.get('threads')) is int and record['threads'] == 1, 'Affected worker threads differ')
     report = directory / 'mutations.xml'
     require(record.get('reportHash') == fingerprint(report), 'Stale report hash')
     rows = read_report(report, STATUSES | {'EQUIVALENT'} if record['scope'] == 'default' else STATUSES)
@@ -465,6 +486,13 @@ def check_metadata(metadata: dict) -> None:
             'RETURNS', 'FALSE_RETURNS', 'TRUE_RETURNS', 'EMPTY_RETURNS'}, 'Mutation operators changed')
 
 
+def check_checkout(root: Path | str, revision: str) -> None:
+    """Verify immutable tracked source identity for executed and explicitly empty assignments."""
+    require(re.fullmatch(r'[0-9a-f]{40}', revision or ''), 'Require full immutable revision')
+    require(git(root, 'rev-parse', 'HEAD') == revision, 'Checkout revision differs')
+    require(not git(root, 'status', '--porcelain', '--untracked-files=no'), 'Tracked checkout inputs are dirty')
+
+
 def ci_run(root: Path | str, revision: str, label: str, scope: str, output: Path | str,
            targets: list[str] | None = None, shard: str = 'all', trial: str = 'acceptance',
            expected: dict | None = None) -> dict:
@@ -472,9 +500,7 @@ def ci_run(root: Path | str, revision: str, label: str, scope: str, output: Path
     root, output = Path(root).resolve(), Path(output).resolve()
     require(os.environ.get('GITHUB_ACTIONS') == 'true', 'CI execution only; use local for Mac feedback')
     require(scope in ('build', 'default', 'affected'), 'Unknown execution scope')
-    require(re.fullmatch(r'[0-9a-f]{40}', revision or ''), 'Require full immutable revision')
-    require(git(root, 'rev-parse', 'HEAD') == revision, 'Checkout revision differs')
-    require(not git(root, 'status', '--porcelain', '--untracked-files=no'), 'Tracked checkout inputs are dirty')
+    check_checkout(root, revision)
     require(not output.exists(), 'Fresh evidence directory required')
     output.mkdir(parents=True)
     started = time.monotonic()
@@ -663,6 +689,7 @@ def main() -> int:
     validate.add_argument('--manifest', type=Path, required=True)
     validate.add_argument('--reports', type=Path, required=True)
     validate.add_argument('--output', type=Path, required=True)
+    validate.add_argument('--analysis-artifacts', type=Path)
     compare = commands.add_parser('compare')
     compare.add_argument('--baseline', type=Path, required=True)
     compare.add_argument('--candidate', type=Path, required=True)
@@ -699,21 +726,28 @@ def main() -> int:
                          load_json(args.base_record), load_json(args.candidate_record), args.mode, args.calibrate)
         save_json(args.output, plan)
         emit_output('matrix', matrix_jobs(plan))
+        emit_output('mode', plan['mode'])
         return 0
     if args.command == 'ci-run':
+        require(os.environ.get('GITHUB_ACTIONS') == 'true', 'CI execution only; use local for Mac feedback')
         targets = None
         if args.scope == 'affected':
             require(args.plan, 'Affected workers require a plan')
             plan = load_json(args.plan)
             expected_jobs(plan)
+            require(any(job['label'] == args.label and job['shard'] == args.shard and job['trial'] == args.trial
+                        for job in matrix_jobs(plan)['include']), 'Worker assignment is not planned')
             entry = plan['revisions'][args.label]
             require(args.revision == entry['revision'], 'Worker revision differs from plan')
             targets = sorted(x for group in entry['shards'] for x in group) if args.shard == 'all' else entry['shards'][int(args.shard)]
             if not targets:
+                check_checkout(args.checkout, args.revision)
+                require(git(Path(__file__).parent, 'rev-parse', 'HEAD') == entry['controller'], 'Controller differs')
                 require(not args.output.exists(), 'Fresh evidence directory required')
                 save_json(args.output / 'record.json', {'version': 1, **entry, 'scope': 'affected',
                     'label': args.label, 'shard': args.shard, 'trial': args.trial, 'empty': True,
                     'targets': [], 'exit': 0, 'complete': True})
+                print('Validated planned empty assignment; PIT was not executed')
                 return 0
         record = ci_run(args.checkout, args.revision, args.label, args.scope, args.output, targets, args.shard,
                         args.trial, entry if args.scope == 'affected' else None)
@@ -721,7 +755,10 @@ def main() -> int:
             check_provenance(entry, record)
         return 0
     if args.command == 'validate':
-        aggregates = validate_plan(load_json(args.manifest), args.reports)
+        plan = load_json(args.manifest)
+        if args.analysis_artifacts:
+            validate_artifacts(plan, args.analysis_artifacts)
+        aggregates = validate_plan(plan, args.reports)
         for label, aggregate in aggregates.items():
             save_json(args.output / label / 'aggregate.json', aggregate)
             source = next(path.parent for path in args.reports.rglob('record.json')

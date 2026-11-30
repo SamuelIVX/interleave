@@ -31,9 +31,10 @@ No memory saving or delivered PR speedup is claimed.
   separately. Manual dispatch uses main's controller and same-repository reachable/ancestral SHAs.
 - The affected population is the Spec 102 frozen bytecode/consumer set; default state/CBS remains a
   distinct population. All eligible tests and mutation operators remain available.
-- Full mode supplies acceptance. Initial relevant PRs also request two four-shard calibration trials,
-  at at most four concurrent analysis jobs and one PIT minion per affected job. A failed/missing trial
-  fails validation; it cannot disappear into the full reference's success.
+- Full mode currently supplies acceptance. Routine PRs use `calibrate: false`; calibration is explicit
+  manual dispatch. Historical bootstrap runs also requested two four-shard trials. When requested,
+  all trials are required at max four concurrent jobs and one minion per affected job; a failed or
+  missing trial cannot disappear into the full reference's success.
 
 ## Test evidence and regression intent
 
@@ -266,3 +267,72 @@ original deviation remains recorded, and prospective adoption awaits Sam's revie
 
 After publishing this draft implementation PR, report its link and stop. Sam supplies CI/review/merge
 results. No CI watcher, Spec 97 resumption or later milestone starts automatically.
+
+
+## LPT adoption and failure diagnostics — in progress
+
+Sam selected a separate CI PR using the existing four-shard implementation. Main and the calibration
+inputs were freshly verified at `c59bf2b61df9fd10c19910b62785506d1f9d084b`; #152 remains a separate
+feature branch. Work is isolated in `interleave-ci-shard-adoption`, branch `fix/ci-shard-adoption`.
+No production Java, test eligibility, operators, timeout limits, heap settings or PIT harness changed.
+
+[Calibration run 46478776294](https://github.com/SamuelIVX/interleave/actions/runs/46478776294) was
+dispatched once from main with identical pinned base/candidate and `calibrate=true`. The existing
+workflow requests two full acceptance assignments and two independent four-shard candidate trials,
+limited to four analysis jobs concurrently and one minion/job. No watcher or favorable retry is used.
+Its outcome has not been inspected or reported by Sam. No equality, speedup, resource result or
+adoption approval is claimed. Keep both workflow defaults and the full-only planner guard unchanged
+until the fresh calibration and Sam's review satisfy Spec 102. Do not publish an adoption PR early.
+
+The implementation prepares explicit workflow mode selection and calibration-to-full resolution;
+the existing CLI default remains full. The intended reviewed default is sharded: four baseline and
+four candidate assignments with max-parallel four, while full build/Javadoc/tests/default PIT remain
+once per revision. The current code remains full. Fresh main calibration does not accept #152.
+
+### Failure and evidence preservation
+
+The old summary failed its first dependency guard, skipped downloads/validation, then attempted to
+upload nonexistent `validated/` and `reports/plan.json`. The `punycode` deprecation warning was unrelated.
+The replacement captures context before network actions, collects available evidence, records
+validation/comparison outcomes, uploads diagnostics and only then enforces a verdict. A cancelled
+analysis stays a failed gate and is the primary reason; missing validation files are not mislabeled
+as the execution cause. A failed diagnostic or validated-evidence upload also leaves the job failing.
+A documentation-only skip requires successful preparation and an explicit false selection.
+
+Preparation artifacts live under `reports/prepared`; analysis artifacts retain their own names under
+`reports/analysis`. Before aggregation, each expected artifact must exist with exactly one matching
+execution record. Separate directories prevent collisions from silently erasing duplicates. Existing
+revision/input/protocol, assignment, XML/status/engine-total and inherited-kill validation remains.
+Nonempty affected records must report one effective minion. Planned empty assignments check their
+real checkout/controller identities and clean tracked inputs; they produce no XML or invented runtime
+measurements. All selected classes remain assigned exactly once before report rows are considered;
+classes with no eligible mutants are distinct from empty class assignments.
+
+### Local evidence and remaining gates
+
+Evidence lives in sibling `interleave-ci-shard-evidence`. Regression runs `summary-red.log`,
+`artifact-red.log`, `empty-red.log` and `threads-red.log` establish missing behavior before its fix.
+Their green counterparts pass. The initial full suite exposed two old synthetic records without
+thread counts; those fixtures now supply the real-policy literal one, retaining their original
+malformed-report/count checks. Sandbox denial of `ps` also prevented lifecycle fixtures from running;
+the host run resolves that environment limitation rather than weakening the tests.
+
+The corrected complete Python suite passes 54 tests in 8.775s (`tooling-green.log`). A subsequent
+regression executes the actual YAML bootstrap script under a cancelled-analysis context and passes
+(`summary-workflow-green.log`). The final integrated tooling suite passes 56 tests in 8.432s (`tooling-final.log`); a later six-test
+summary run also covers Java-setup failure reporting (`summary-final.log`). Fresh-reader review found
+and corrected the stale routine-calibration sentence in gate ownership; it verified that explicit
+sharded requests still fail the planner guard. Ordinary source review and actual CodeRabbit CLI review are complete. The CLI reviewed all seven
+changed files with zero findings (`coderabbit.ndjson`). A subsequent minor wording correction labels
+the pre-upload result as a validation decision and announces gate success only during final
+enforcement; phase failures explicitly distinguish artifact downloads from analysis execution.
+No second CLI invocation is needed for those display-only corrections. The complete post-review
+Python suite passes all 56 tests in 8.317s (`tooling-reviewed.log`), and actionlint remains clean.
+Official actionlint 1.7.12 was downloaded outside the repository, checked against its published
+SHA256 and passes the affected workflow. No local full PIT or redundant Gradle run is invoked.
+
+Remaining gates: fresh calibration result and Sam's review, then the guarded default/admission change,
+its applicable final verification and PR publication.
+Full fresh CI acceptance is still required for the CI PR and subsequently for #152 after integration.
+No fixture compilation/oracle caching, sharded acceptance, baseline verdict reuse or historical
+completion rewrite is claimed at this checkpoint.
