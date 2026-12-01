@@ -341,6 +341,13 @@ library definitions and the actual nonprogress/payload mutant shapes. Merge this
 into main before fresh paired 97B acceptance. Retain timeout/memory statuses as non-kills, the current
 job limit and all existing production semantics; do not accept old/new-harness comparisons.
 
+The fresh LPT attempt in run46478776294 exposed a baseline exact-deduplication mutant timeout;
+see [the assertion prerequisite](../../measurements/102-dedup-assertion-prerequisite.md). Supplement
+the existing large-budget integration checks with early, independently enumerated finite-state
+membership assertions. Retain the original tests, production bounds and all timeout/status policies.
+A failed baseline is not calibration success; fresh complete calibration after the test correction
+and explicit reviewed adoption remain required.
+
 Perform one unsharded reference and two fresh sharded executions on one exact revision using the same
 protocol and no PIT history. Compare semantic identities/statuses exactly. Record elapsed time,
 aggregate runner time, peak resident memory where supported, runner/JDK conditions, shard duration
