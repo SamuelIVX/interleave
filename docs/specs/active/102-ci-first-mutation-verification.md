@@ -1,4 +1,4 @@
-<!-- Verification infrastructure implemented and calibrated; full mode remains active pending reviewed adoption. -->
+<!-- Calibrated sharded acceptance and failure diagnostics proposed for reviewed adoption. -->
 # Spec 102: CI-first mutation verification
 
 ## Objective
@@ -8,7 +8,7 @@ and acceptance requirements. Move complete affected mutation analyses to CI, int
 class sharding, and retain focused local verification.
 
 **Type: delta/refactor. Status: implementation merged; paired acceptance and two exact calibration
-trials verified. Sharding and prospective baseline-policy adoption await Sam's review.** See the
+trials verified. This follow-up proposes calibrated sharding for adoption on merge.** See the
 [implementation ledger](../../measurements/102-ci-first-mutation-verification.md) and
 [final calibration audit](../../measurements/102-final-calibration-audit.md).
 This is a separately selected infrastructure workstream. Spec 97 remains incomplete;
@@ -344,15 +344,15 @@ library definitions and the actual nonprogress/payload mutant shapes. Merge this
 into main before fresh paired 97B acceptance. Retain timeout/memory statuses as non-kills, the current
 job limit and all existing production semantics; do not accept old/new-harness comparisons.
 
-The selected follow-up repairs failure collection and prepares LPT adoption. Fresh calibration is
-[run 46478776294](https://github.com/SamuelIVX/interleave/actions/runs/46478776294), pinned to
-`c59bf2b61df9fd10c19910b62785506d1f9d084b` for both baseline and candidate. It finished with one baseline TIMED_OUT mutant; candidate reference and both shard trials agree,
-but complete paired calibration failed. See the implementation ledger for raw identity/count and
-timing evidence. Adoption is blocked; do not waive the failed baseline or rerun for a favorable set.
-Until a corrective change passes fresh calibration and Sam reviews it, the planner's full-only
-admission guard and both workflow mode defaults remain `full`. No timeout increase is authorized.
-The full/sharded CLI remains backward compatible; workflow `mode` adds explicit full fallback, and
-`calibrate=true` resolves to a full reference regardless of the workflow's requested mode.
+The selected follow-up repairs failure collection and proposes LPT adoption on merge. Successful
+[run 46558862949](https://github.com/SamuelIVX/interleave/actions/runs/46558862949), pinned to
+`9443125d3a47b50c0010554a8cd2025ed521d179`, validates both full populations and two exact shard trials
+after the merged deduplication prerequisite. The earlier failed run remains failed in the ledger.
+This adoption PR presents that evidence for Sam's review: merging selects four fresh baseline and
+four fresh candidate assignments, with max-parallel four. Full build/Javadoc/tests/default PIT
+remain fresh once per revision; the 180-minute cap and all test/operator/status rules are unchanged.
+The CLI default remains full. Both workflow mode defaults become sharded, with explicit full
+fallback; `calibrate=true` always resolves to a full reference regardless of requested workflow mode.
 
 Collect preparation and analysis artifacts into separate namespaces before enforcing the final
 verdict. Analysis artifact names and their one execution record must match the exact planned
@@ -368,12 +368,12 @@ final verdict still rejects failed/cancelled dependencies, missing/extra/duplica
 failed required downloads and invalid evidence. Documentation-only success requires successful
 preparation and explicit `required=false`; unknown selection is not a skip. Collection success
 cannot override execution failure. Hard cancellation or runner loss permits only best-effort upload.
-The fresh LPT attempt in run46478776294 exposed a baseline exact-deduplication mutant timeout;
-see [the assertion prerequisite](../../measurements/102-dedup-assertion-prerequisite.md). Supplement
-the existing large-budget integration checks with early, independently enumerated finite-state
-membership assertions. Retain the original tests, production bounds and all timeout/status policies.
-A failed baseline is not calibration success; fresh complete calibration after the test correction
-and explicit reviewed adoption remain required.
+The earlier LPT attempt in run46478776294 exposed a baseline exact-deduplication mutant timeout;
+see [the merged assertion prerequisite](../../measurements/102-dedup-assertion-prerequisite.md).
+PR154 supplemented the existing large-budget integration checks with independently enumerated
+finite-state membership assertions while retaining the original tests, production bounds and all
+timeout/status policies. Successful run46558862949 satisfies the required fresh calibration after
+that correction; reviewed adoption on merge remains the next step. The earlier baseline is not waived.
 
 Perform one unsharded reference and two fresh sharded executions on one exact revision using the same
 protocol and no PIT history. Compare semantic identities/statuses exactly. Record elapsed time,

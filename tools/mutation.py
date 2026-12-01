@@ -125,7 +125,6 @@ def make_plan(base: str, candidate: str, base_classes: Path | str, candidate_cla
     """Plan an exact pair from successful preflights; no source files are overlaid on either revision."""
     require(mode in ('full', 'sharded') and type(calibrate) is bool, 'Invalid analysis mode/calibration intent')
     require(not calibrate or mode == 'full', 'Calibration requires an unsharded reference')
-    require(mode == 'full', 'Sharded acceptance remains disabled pending reviewed calibration')
     result = {'version': 1, 'mode': mode, 'calibrate': calibrate, 'scope': list(SCOPE), 'revisions': {}}
     for label, revision, directory, record in (
             ('baseline', base, base_classes, base_record),

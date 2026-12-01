@@ -269,7 +269,7 @@ After publishing this draft implementation PR, report its link and stop. Sam sup
 results. No CI watcher, Spec 97 resumption or later milestone starts automatically.
 
 
-## LPT adoption and failure diagnostics — in progress
+## LPT adoption and failure diagnostics — reviewed proposal
 
 Sam selected a separate CI PR using the existing four-shard implementation. Main and the calibration
 inputs were freshly verified at `c59bf2b61df9fd10c19910b62785506d1f9d084b`; #152 remains a separate
@@ -384,3 +384,64 @@ investigation is an early assertion-backed detection of broken exact deduplicati
 integration exploration, preserving existing integration tests and all timeout/budget policies.
 No such Java/harness correction has been implemented in this CI worktree. Any corrective test or
 protocol change requires fresh complete calibration; this failed run remains part of the record.
+
+
+### Successful corrected calibration 46558862949 and adoption proposal
+
+[Run 46558862949](https://github.com/SamuelIVX/interleave/actions/runs/46558862949) completed all
+12 jobs successfully after PR154 merged. Base, candidate and controller are identically pinned to
+9443125d3a47b50c0010554a8cd2025ed521d179; no test inputs from the failed run are reused. Both fresh
+full affected populations contain 7,318 identical semantic mutant identities/statuses: 5,934 KILLED,
+781 SURVIVED and 603 NO_COVERAGE, with no non-assertion errors. Both four-shard candidate trial
+unions equal that full reference exactly. Default checks and full build/strict Javadoc/tests pass
+on both revisions. Downloaded records were independently revalidated locally with validate_plan,
+including provenance, assignment, complete XML, engine totals and both exact calibration comparisons.
+
+| Fresh execution | Recorded elapsed seconds |
+|---|---:|
+| Baseline full affected | 8239.769 |
+| Candidate full affected | 7375.488 |
+| Trial1 shard0 / shard1 / shard2 / shard3 | 1443.451 / 3890.097 / 2373.232 / 1466.337 |
+| Trial2 shard0 / shard1 / shard2 / shard3 | 1490.578 / 3864.435 / 2737.069 / 1521.235 |
+| Baseline build / default PIT | 159.407 / 663.603 |
+| Candidate build / default PIT | 172.424 / 580.835 |
+
+Conditions: ubuntu-latest runners, Eclipse Adoptium Java 26.0.2.1+1, one affected PIT minion per
+assignment, max-parallel four and unchanged 180-minute job limits. Shards take about 24–65 minutes;
+byte-size LPT balances compiled bytes rather than test execution cost, so shard1 still dominates.
+These are assignment elapsed times, not billing or isolated mutation-engine times. Peak RSS is
+unavailable (null); heap caps are not RSS measurements. PIT logs report initial coverage in 128s
+for baseline full and 88s for candidate full; trial1 shards report 114/149/113/97s and trial2 report
+123/151/159/123s. This repeated coverage work remains included in each fresh assignment rather than
+cached. Across all twelve jobs, summed job elapsed time is 36,220s versus a 10,866s job span
+(including preparation and final gate), not billing or peak concurrency measurements. No general
+speedup or fixed future runtime is promised.
+The full calibration workflow also includes both references and two trials; its duration is not the
+routine eight-assignment acceptance duration.
+
+Raw evidence is archived outside the repository in interleave-ci-shard-evidence/calibration-success;
+calibration-success-summary.json records the independently validated counts and execution times.
+The failed run46478776294 above remains failed, with no timeout credited as a kill. These fresh
+results resolve its calibration blocker; they do not accept the unmerged97B implementation (#152).
+
+This PR proposes adoption on merge after Sam reviews the evidence: remove the temporary full-only
+planner guard and default both workflow entry points to sharded. The direct CLI remains full by
+default; explicit full workflow fallback remains available, and calibration forces full references.
+Four disjoint fresh baseline plus four candidate assignments replace routine full affected jobs.
+Build/Javadoc/tests/default PIT remain fresh once per revision. No baseline verdict caching, test
+pruning, operator reduction, mutation-score policy change, timeout increase or CI watcher is added.
+Earlier statements above describe their historical checkpoints; this section supersedes only their
+pending calibration/admission status.
+
+The final tooling suite passes 56 tests in 7.990s, including the new complete-pair admission test,
+empty assignment validation, cancellation/missing evidence and collision cases. The first sandboxed
+suite attempt was invalid for process tests because ps was denied; the new admission test also
+failed against the old guard as intended. A corrected host run exposed a test expectation that
+incorrectly included the separate default population; the literal now names only affected classes.
+The final host suite is green. Official checksum-verified actionlint1.7.12 passes the changed workflow.
+No Java production/build configuration changes are present; no redundant Gradle or local full PIT
+run is needed for this Python/workflow-only follow-up. The new collector also validates the downloaded real calibration artifacts. A fresh-reader review
+found one stale spec sentence asking for a repeat of the already-completed correction/calibration;
+it now identifies PR154/run46558862949 as satisfying that prerequisite. Actual final CodeRabbit CLI review completed on all eight changed files with zero findings
+(adoption-coderabbit.ndjson). Ordinary source review, local Markdown links and secret scanning also
+pass. Fresh paired CI acceptance for this adoption PR remains pending.

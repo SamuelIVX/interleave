@@ -1,4 +1,4 @@
-# Fresh paired acceptance; sharded default remains gated on reviewed LPT calibration (Spec 102).
+# Fresh paired acceptance using calibrated four-shard populations (Spec 102).
 name: Affected mutation
 on:
   workflow_call:
@@ -14,7 +14,7 @@ on:
         required: true
       mode:
         type: string
-        default: full # Change only after fresh LPT calibration is reviewed.
+        default: sharded # Exact calibration: run 46558862949; full remains an explicit fallback.
       calibrate:
         type: boolean
         default: false
@@ -32,7 +32,7 @@ on:
         description: Explicit acceptance mode; calibration always uses a full reference
         type: choice
         options: [full, sharded]
-        default: full
+        default: sharded
       calibrate:
         description: Compare one full reference with two four-shard trials
         type: boolean

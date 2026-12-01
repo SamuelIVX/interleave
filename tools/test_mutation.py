@@ -852,12 +852,18 @@ class AggregateTest(unittest.TestCase):
             mutation.save_json(resolved_path, resolved)
             mutation.save_json(directory / 'record.json', original)
 
-    def test_sharded_acceptance_rejected_pending_reviewed_calibration(self):
-        """Creating an acceptance plan with mode='sharded' is rejected until reviewed calibration."""
-        with self.assertRaisesRegex(ValueError, 'Sharded acceptance remains disabled pending reviewed calibration'):
-            mutation.make_plan('a' * 40, 'b' * 40, self.reports / 'baseline-build/classes',
-                               self.reports / 'candidate-build/classes', self.records['baseline'],
-                               self.records['candidate'], mode='sharded')
+    def test_sharded_acceptance_plans_complete_fresh_pair(self):
+        """Reviewed sharding plans every baseline/candidate family, including empty assignments."""
+        plan = mutation.make_plan('a' * 40, 'b' * 40, self.reports / 'baseline-build/classes',
+                                  self.reports / 'candidate-build/classes', self.records['baseline'],
+                                  self.records['candidate'], mode='sharded')
+        jobs = mutation.expected_jobs(plan)
+        self.assertEqual(8, len(jobs))
+        for label in ('baseline', 'candidate'):
+            selected = [job for job in jobs if job['label'] == label]
+            self.assertEqual({'0', '1', '2', '3'}, {job['shard'] for job in selected})
+            self.assertEqual(['dev.samhb.interleave.bytecode.A', 'dev.samhb.interleave.bytecode.B'],
+                             sorted(name for job in selected for name in job['classes']))
 
     def test_calibration_requires_two_complete_equal_trials(self):
         """Missing trials cannot enable calibration merely because acceptance passed."""
