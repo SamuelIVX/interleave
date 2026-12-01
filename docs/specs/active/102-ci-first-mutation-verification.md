@@ -368,6 +368,12 @@ final verdict still rejects failed/cancelled dependencies, missing/extra/duplica
 failed required downloads and invalid evidence. Documentation-only success requires successful
 preparation and explicit `required=false`; unknown selection is not a skip. Collection success
 cannot override execution failure. Hard cancellation or runner loss permits only best-effort upload.
+The fresh LPT attempt in run46478776294 exposed a baseline exact-deduplication mutant timeout;
+see [the assertion prerequisite](../../measurements/102-dedup-assertion-prerequisite.md). Supplement
+the existing large-budget integration checks with early, independently enumerated finite-state
+membership assertions. Retain the original tests, production bounds and all timeout/status policies.
+A failed baseline is not calibration success; fresh complete calibration after the test correction
+and explicit reviewed adoption remain required.
 
 Perform one unsharded reference and two fresh sharded executions on one exact revision using the same
 protocol and no PIT history. Compare semantic identities/statuses exactly. Record elapsed time,
