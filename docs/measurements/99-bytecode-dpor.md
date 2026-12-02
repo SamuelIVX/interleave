@@ -279,3 +279,21 @@ rerun is claimed after the copy-budget/ordering corrections; the314/377 census i
 prior-input checkpoint. Fresh paired CI is required for final production/test inputs, default floor
 and every inherited kill. Actual completed CLI evidence and dispositions were recorded using
 agent-setup review-record for the active session; ordinary review did not replace that evidence.
+
+
+## PR157 minor review feedback
+
+Both published comments are valid. The examples now explicitly exempt setup's Object.<init>()V from
+core-library fallback. The release regression retains the custom one-instruction library limit and
+adds a separate forward-only single-actor fixture with86 plain field assignments (258 opcodes plus
+RETURN), exceeding default actor fuel256. This fixture reaches both CLI and the actual built jar
+without adding limit flags or changing defaults. Each output asserts requested DPOR, effective DFS
+and the same RESOURCE_BOUND_UNPROVEN reason as the library report. Its real incomplete prefix also
+round-trips JSON/native evidence and strictly replays.
+
+Focused BytecodeDporReleaseTest passes in2s, including all pre-existing cases plus the default-limit
+case. Diff/document-link checks pass. Production, schema, browser code, CI settings and timeouts are
+unchanged. No redundant full build/Javadoc/browser/PIT or new CodeRabbit CLI run for these minor
+comment/test/document edits; the two completed substantive CLI reviews remain the review evidence.
+Eligible tests changed, so fresh complete paired CI must validate the new inputs; earlier mutation
+checkpoints cannot substitute. Review/skip is recorded through agent-setup before pushing.

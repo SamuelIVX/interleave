@@ -16,9 +16,10 @@ class BytecodeDporReleaseTest {
      * @param directory isolated compiler/process workspace
      * @throws Exception for compiler, process or filesystem failures */
     @Test void allConsumersReportRequestedAndEffectiveTraversal(@TempDir Path directory) throws Exception {
+        // The default-limit case needs 258 assignment opcodes plus RETURN, above default fuel256.
         var bodies=Map.of("admitted","x=1;", "cycle","for(int i=0;i<2;i++)x++;",
-            "cost","x=\"text\".length();", "limit","x=1;");
-        for(var name:List.of("admitted","cycle","cost","limit")) {
+            "cost","x=\"text\".length();", "limit","x=1;", "default-limit","x=1;".repeat(86));
+        for(var name:List.of("admitted","cycle","cost","limit","default-limit")) {
             var work=directory.resolve(name);Files.createDirectories(work);
             var classes=BytecodeFixtures.compile(work,26,"@Model public class Fixture {public int x;public Fixture(){}@Actor(id=0)public void a(){"+bodies.get(name)+"}}");
             var defaults=BytecodeLimits.defaults();
@@ -27,6 +28,7 @@ class BytecodeDporReleaseTest {
             var rows=new BenchmarkHarness(10000,1,Set.of(StoreType.EXACT),Set.of("DPOR")).runBytecode(program);
             var writer=new ReportWriter(rows);var report=JsonParser.parseString(writer.writeJson()).getAsJsonObject();
             var row=report.getAsJsonArray("benchmarks").get(0).getAsJsonObject();
+            assertEquals("DPOR",row.get("requestedStrategy").getAsString());
             assertEquals("DPOR",row.get("strategy").getAsString());assertTrue(report.get("soundness").getAsBoolean());
             assertEquals(name.equals("admitted") ? "DPOR" : "DFS",row.get("effectiveStrategy").getAsString());
             if(!name.equals("admitted")) {
@@ -38,6 +40,7 @@ class BytecodeDporReleaseTest {
             var run=InterleaveRunner.builder().strategy(Strategy.DPOR).build().runBytecode(program);
             var traces=new ArrayList<TraceRecord>();traces.addAll(run.completedTraces());traces.addAll(run.incompleteTraces());
             assertFalse(traces.isEmpty());
+            if(name.equals("default-limit")){assertTrue(run.hasIncomplete());assertTrue(run.completedTraces().isEmpty());}
             for(var trace:traces) {
                 assertEquals(5,trace.bytecodeEvidence().version());
                 assertEquals(trace.states(),BytecodeRuntime.replay(program,TraceRecord.fromJson(trace.toJson())).states());
@@ -56,6 +59,7 @@ class BytecodeDporReleaseTest {
             var cli=BytecodeReleaseTest.cli(work,"--bytecode","Fixture","--class-path",classes.toString(),"--strategy","DPOR","--json");
             assertEquals(0,cli.getKey(),cli.getValue());
             var cliRow=JsonParser.parseString(cli.getValue()).getAsJsonObject().getAsJsonArray("benchmarks").get(0).getAsJsonObject();
+            assertEquals("DPOR",cliRow.get("requestedStrategy").getAsString());
             assertEquals(row.get("effectiveStrategy"),cliRow.get("effectiveStrategy"));assertEquals(row.get("fallbackReason"),cliRow.get("fallbackReason"));
             var jar=Path.of(Objects.requireNonNull(System.getProperty("interleave.releaseJar")));
             var output=work.resolve("jar.log");
@@ -66,6 +70,7 @@ class BytecodeDporReleaseTest {
             try {
                 assertTrue(process.waitFor(20,java.util.concurrent.TimeUnit.SECONDS));var text=Files.readString(output);assertEquals(0,process.exitValue(),text);
                 var jarRow=JsonParser.parseString(text).getAsJsonObject().getAsJsonArray("benchmarks").get(0).getAsJsonObject();
+                assertEquals("DPOR",jarRow.get("requestedStrategy").getAsString());
                 assertEquals(row.get("effectiveStrategy"),jarRow.get("effectiveStrategy"));assertEquals(row.get("fallbackReason"),jarRow.get("fallbackReason"));
             } finally {if(process.isAlive())process.destroyForcibly();}
         }

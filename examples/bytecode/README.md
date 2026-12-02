@@ -219,6 +219,6 @@ Old producer native streams remain specific to their library build; JSON is the 
 Select `--strategy DPOR` to request exact reduction. LostUpdate uses the admitted primitive fixture
 profile; TwoLockDeadlock uses exact DFS fallback because monitor dependencies are not yet certified.
 Reports show requested/effective traversal and a specific fallback reason. Loops, helpers/dispatch,
-allocations, reference publication, exceptions and core-library operations also fall back. Supported
-execution behavior stays available; a fallback is not an input rejection. ALWAYS checks retain full
-branching. See the [Spec99 argument and measurements](../../docs/measurements/99-bytecode-dpor.md).
+allocations, reference publication, exceptions and core-library operations also fall back, except
+for `Object.<init>()V` during setup. Supported execution behavior stays available; a fallback is not
+an input rejection. ALWAYS checks retain full branching. See the [Spec99 argument and measurements](../../docs/measurements/99-bytecode-dpor.md).
