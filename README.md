@@ -12,13 +12,12 @@ The selected [#12 bounded Java bytecode workstream](docs/plans/bytecode-contract
 now exposes a **bounded, sequentially consistent bytecode heap profile**: annotated fixed actors,
 exact DFS, monitor deadlocks, declared checks, artifact-bound evidence and strict replay through the
 library, CLI, reports and viewer. Actor-created objects, primitive/reference arrays, aliases, closed hierarchy dispatch, transitive publication and supported exceptions with interpreted resource cleanup are supported. The primitive profile adds long/float/double computation and array elements, category-two slots and lossless raw-bit evidence. Start with the [compiled lost-update and two-lock examples](examples/bytecode/README.md).
-The [97 primitive ledger](docs/measurements/97-bytecode-core-library.md) records the primitive-stage gates and remaining library work;
+The finite core-library profile adds exact String/wrapper/Math/Objects descriptors, actor-local StringBuilder, safe array cloning and primitive/String concat. The [97 ledger](docs/measurements/97-bytecode-core-library.md) records both delivery stages and their verification;
 the [96 exception ledger](docs/measurements/96-bytecode-exceptions.md) records the exception-profile gates;
 the [95 heap ledger](docs/measurements/95-bytecode-heap.md) records heap acceptance and the extended batching argument;
 [94C](docs/measurements/94C-bytecode-release.md) records initial release compatibility, and
 [94B](docs/measurements/94B-bytecode-concurrency.md) records the earlier setup-only batching measurements.
-Core-library computation and additional bytecode search strategies
-remain later phases. Weak-memory work remains unselected.
+Additional bytecode search strategies and atomics remain later phases. Weak-memory work remains unselected.
 
 The project is a spec-driven proof of concept for small explicit models, bounded `.ilv` source and a
 restricted interpreted Java profile. It does not execute unrestricted Java or claim Java Memory Model coverage.

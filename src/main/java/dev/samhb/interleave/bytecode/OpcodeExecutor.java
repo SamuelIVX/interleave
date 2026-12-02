@@ -97,7 +97,7 @@ final class OpcodeExecutor {
             if(!monitor.equals(NULL) && busy(state,monitor,owner))
                 return new Probe(Availability.BLOCKED,location,code,monitor,true,false);
         }
-        boolean observable=intrinsic!=null || op.instruction() instanceof FieldInstruction || op.instruction() instanceof ReturnInstruction
+        boolean observable=op.instruction() instanceof InvokeDynamicInstruction || intrinsic!=null || BytecodeIntrinsics.plan(program,state,frame,op)!=null || op.instruction() instanceof FieldInstruction || op.instruction() instanceof ReturnInstruction
             || op.instruction() instanceof NewObjectInstruction || op.instruction() instanceof NewPrimitiveArrayInstruction
             || op.instruction() instanceof NewReferenceArrayInstruction || op.instruction() instanceof NewMultiArrayInstruction
             || op.instruction() instanceof ArrayLoadInstruction || op.instruction() instanceof ArrayStoreInstruction
@@ -132,9 +132,11 @@ final class OpcodeExecutor {
      * @param op decoded instruction
      * @return opcode plus fixed intrinsic fuel
      */
-    private static int work(BytecodeProgram program,BytecodeState state,BytecodeFrame frame,BytecodeMethod.Op op) {
+    private static long work(BytecodeProgram program,BytecodeState state,BytecodeFrame frame,BytecodeMethod.Op op) {
+        if(op.instruction() instanceof InvokeDynamicInstruction invoke)return BytecodeConcat.cost(state,frame,invoke);
+        var library=BytecodeIntrinsics.plan(program,state,frame,op);if(library!=null)return library.cost();
         var intrinsic=BytecodeThrowables.plan(program,state,frame,op);if(intrinsic!=null)return intrinsic.cost();
-        return op.instruction() instanceof InvokeInstruction call && call.owner().asInternalName().equals("java/lang/Object") ? 2 : 1;
+        return op.instruction() instanceof InvokeInstruction call && call.owner().asInternalName().equals("java/lang/Object") && call.name().equalsString("<init>") ? 2 : 1;
     }
 
     /** Selects the independent setup, observer or actor fuel allowance.
@@ -207,7 +209,7 @@ final class OpcodeExecutor {
             case RUNNING -> { /* Execute only after pure budget/enabledness decisions below. */ }
         }
         BytecodeFrame frame=execution.frames.getLast(); BytecodeMethod.Op op=frame.method.ops.get(frame.bci);
-        int required=work(program,state,frame,op), limit=limit(program,owner);
+        long required=work(program,state,frame,op);int limit=limit(program,owner);
         if(choice.exhausted()) {
             cutoff(execution,frame,owner,"INSTRUCTION_FUEL",limit,required,limit-execution.instructions);
             return new Result(state,Kind.PENDING);
@@ -222,7 +224,7 @@ final class OpcodeExecutor {
             for(int i=0;i<intrinsic.arguments().size()+1;i++)frame.pop();
             execution.intrinsic=intrinsic;execution.phase=Phase.INTRINSIC_BODY;return new Result(state,Kind.ADVANCED);
         }
-        execution.instructions+=required;
+        execution.instructions+=(int)required; // Successful preflight bounds this by the int fuel allowance.
         try {
             if(execute(program,state,execution,frame,op,owner)) frame.bci=op.next();
         } catch(Trap fault) {
@@ -297,11 +299,18 @@ final class OpcodeExecutor {
         if(instruction instanceof NewObjectInstruction allocation) {
             String type=allocation.className().asInternalName();
             var fields=type.equals("java/lang/Object") ? List.<BytecodeProgram.Field>of() : program.hierarchy.instanceFields(type);
-            int cells=BytecodeThrowables.baseCells(program.hierarchy,type)+fields.size();
+            int cells=(type.equals("java/lang/String") ? 2 : type.equals("java/lang/StringBuilder") ? 3 : BytecodeThrowables.baseCells(program.hierarchy,type))+fields.size();
             if(!reserve(program,execution,frame,owner,cells))return false;
             var reference=new Ref(owner,execution.nextSequence++);var object=new ObjectValue(type);
             object.shared=owner==SETUP;fields.forEach(field->object.fields.put(field.id(),field.initial()));
             state.heap.put(reference,object);execution.allocations++;execution.cells+=cells;frame.push(reference);return true;
+        }
+        if(instruction instanceof InvokeDynamicInstruction invoke) {
+            long length=BytecodeConcat.length(state,frame,invoke);
+            if(!BytecodeStrings.reserve(program,execution,owner,length))return false;
+            var result=BytecodeStrings.allocate(program,state,execution,owner,BytecodeConcat.text(state,frame,invoke));
+            if(execution.phase==Phase.CUTOFF_PENDING)return false;
+            for(int i=0;i<invoke.typeSymbol().parameterCount();i++)frame.pop();frame.push(result);return true;
         }
         if(instruction instanceof InvokeInstruction call) {
             int count=call.typeSymbol().parameterCount();boolean isStatic=code==Opcode.INVOKESTATIC;
@@ -310,12 +319,19 @@ final class OpcodeExecutor {
                 var target=object(state,receiver); // Dynamic validity precedes depth exhaustion.
                 if(!program.hierarchy.assignable(target.type,call.owner().asInternalName()))throw new Trap("java/lang/IncompatibleClassChangeError",null);
             }
+            var library=BytecodeIntrinsics.plan(program,state,frame,op);
+            if(library!=null) {
+                var result=BytecodeIntrinsics.execute(program,state,execution,owner,library);
+                if(execution.phase==Phase.CUTOFF_PENDING)return false;
+                for(int i=0;i<count+(isStatic ? 0 : 1);i++)frame.pop();
+                if(result!=null)frame.push(result);return true;
+            }
             var intrinsic=BytecodeThrowables.plan(program,state,frame,op);
             if(intrinsic!=null) {
                 var completed=BytecodeThrowables.body(program,state,execution,owner,intrinsic).call();
                 for(int i=0;i<count+1;i++)frame.pop();if(completed.result()!=null)frame.push(completed.result());return true;
             }
-            if(call.owner().asInternalName().equals("java/lang/Object")) {
+            if(call.owner().asInternalName().equals("java/lang/Object") && call.name().equalsString("<init>")) {
                 frame.pop();if(object(state,receiver).type.equals("java/lang/Object"))object(state,receiver).initialized=true;return true;
             }
             if(execution.frames.size()==program.limits.maxCallDepth()) {
@@ -498,7 +514,7 @@ final class OpcodeExecutor {
      * @param required attempted work
      * @param remaining unspent allowance
      */
-    static void cutoff(Execution execution,BytecodeFrame frame,int owner,String reason,int limit,int required,int remaining) {
+    static void cutoff(Execution execution,BytecodeFrame frame,int owner,String reason,int limit,long required,int remaining) {
         execution.eventLocation=frame.method.location(frame.bci);
         execution.cutoff=new Cutoff(reason,execution.eventLocation,limit,required,remaining,owner); execution.phase=Phase.CUTOFF_PENDING;
     }

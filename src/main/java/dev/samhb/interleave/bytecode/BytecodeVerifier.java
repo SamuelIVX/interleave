@@ -50,6 +50,7 @@ final class BytecodeVerifier {
                 case TableSwitchInstruction ignored -> true;
                 case FieldInstruction ignored -> true;
                 case InvokeInstruction ignored -> true;
+                case InvokeDynamicInstruction ignored -> true;
                 case NewObjectInstruction ignored -> true;
                 case NewPrimitiveArrayInstruction ignored -> true;
                 case NewReferenceArrayInstruction ignored -> true;
@@ -112,7 +113,7 @@ final class BytecodeVerifier {
         while(!queue.isEmpty()) {
             int bci=queue.removeFirst(); var op=method.ops.get(bci); var before=states.get(bci);
             var locks=new ArrayList<>(before); Instruction instruction=op.instruction(); Opcode code=instruction.opcode();
-            boolean canThrow=instruction instanceof FieldInstruction || instruction instanceof InvokeInstruction
+            boolean canThrow=instruction instanceof FieldInstruction || instruction instanceof InvokeInstruction || instruction instanceof InvokeDynamicInstruction
                 || instruction instanceof ArrayLoadInstruction || instruction instanceof ArrayStoreInstruction || instruction instanceof TypeCheckInstruction
                 || instruction instanceof NewObjectInstruction || instruction instanceof NewPrimitiveArrayInstruction || instruction instanceof NewReferenceArrayInstruction
                 || instruction instanceof NewMultiArrayInstruction || code==Opcode.ARRAYLENGTH
@@ -194,7 +195,7 @@ final class BytecodeVerifier {
      * @param op current instruction
      * @return normal successors
      */
-    private static List<Integer> successors(BytecodeMethod method,BytecodeMethod.Op op) {
+    static List<Integer> successors(BytecodeMethod method,BytecodeMethod.Op op) {
         Instruction instruction=op.instruction();
         if (instruction instanceof ReturnInstruction || instruction.opcode()==Opcode.ATHROW) return List.of();
         if (instruction instanceof BranchInstruction branch) {

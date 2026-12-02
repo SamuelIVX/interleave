@@ -1,7 +1,297 @@
 <!-- Spec97 implementation ledger: completed observations and pending gates remain distinct. -->
 # 97 — Primitive and descriptor-level core library
 
-## Status and reproduction
+## 97B status and reproduction
+
+97A primitives merged in PR148.97B implements the remaining finite library scope from a fresh
+`7f62da2b86fc236f5489f6449a9c9ab99a3aeab0` main (including Gemini149/151). This section supersedes
+older present-tense97A status below; those sections retain historical measurements and deviations.
+97B is implemented and locally verified; draft review and fresh paired CI acceptance remain pending, not merged.98–101, #11 and research/deferred work remain parked.
+
+Worktree: `interleave-bytecode-library`, branch `feat/bytecode-library`; external evidence directory:
+`interleave-97B-evidence`. The original dirty checkout and97A working copy remain untouched.
+Fresh pre-edit `build javadoc` passed2194 Java tests without failures/errors/skips in1m22s;
+`baseline-build.json` records the main SHA, test counts and production class SHA256 inventory.
+All local Gradle runs use one worker/minion and the installed JDK26.
+
+Sam explicitly directed this continuation to use the merged CI optimizations: focused local feedback,
+then the existing fresh full pinned-baseline/candidate build/Javadoc/tests/default-PIT/affected-PIT gate
+in CI. No local full PIT or routine calibration trials are required. This continuation does not adopt
+sharded acceptance, cache a baseline or rewrite the earlier97A timing deviations. Full mutation totals
+and inherited-kill preservation for97B remain unmeasured until its fresh paired CI completes.
+
+### Exact registry, effects and payload ownership
+
+[Spec97's descriptor table](../specs/active/97-bytecode-core-library.md#descriptor-registry-and-intrinsic-cost-model)
+remains the finite authoritative interface; the implementation does not infer support from JDK metadata.
+
+| Module/owner | Selected behavior | Fuel, payload and effects |
+|---|---|---|
+| `BytecodeIntrinsics` / Object | identity equals and stable FNV hash, with normal/special application override selection | Invoke+1; application overrides retain interpreted frames and their real effects |
+| String | two constructors, length/isEmpty/charAt/equals/hash/toString, concat and I/J/Z/C valueOf | Exact Spec97 full-cost preflight; header+length+UTF-16 cells; copies fresh, scalar results allocation-free, boolean literals preinstalled |
+| `BytecodeWrappers` / eight wrappers | exact valueOf/getter/equals/hash descriptors | Invoke+1; two cells per box; fixed caches materialized and charged to setup before actors, uncached boxes charged to allocator |
+| Math / Objects | six integral Math and four Objects overloads | Invoke+1; no callbacks; Objects null faults retain explicit message identity |
+| `BytecodeBuilders` | selected constructors/appends/length/toString | Header+length+capacity+capacity cells; whole-program nonescape required; growth charges only additional cells to original allocator before mutation |
+| array-owned clone | shallow fresh array with exact type and aliases | Invoke+max(1,length); header+elements charged to caller; source must pass whole-program no-concurrent-element-write proof |
+| `BytecodeConcat` | exact makeConcatWithConstants bootstrap | Invoke+max(1,result UTF-16 units)+dynamic operand count; no bootstrap linking or Object callbacks; at most200 argument slots |
+| Existing Throwable protocol | unchanged96 descriptors and monitor entry/body/exit behavior | General library selection cannot claim Throwable bodies; scalar/length charges and payload ownership remain96's |
+
+No target method executes on the host. Trusted primitive formatting/arithmetic implements the selected
+intrinsics over interpreted values; Object methods selected from application classes stay interpreted.
+All general intrinsic bodies are scheduling boundaries, including pure scalar calls. This conservative
+choice does not claim an unmeasured library-specific batching speedup.
+
+### Admission and batching preservation argument
+
+`BytecodeLibraryAnalysis` is a finite monotone allocation-site/context analysis. Roots are setup,
+each fixed actor and every check. Its points-to values track every array/builder allocation source,
+including multiarray rows, clone results and modeled getSuppressed arrays. Application arguments,
+returns, static/instance fields and array elements propagate to a fixed point through every closed
+dispatch alternative and handler edge. Allocation sites merge loop iterations, conservatively.
+Every field/array reference store marks the stored origin escaped; escape closes transitively through
+array elements. This deliberately rejects some safe local containers. It never treats missing proof
+as actor exclusivity. The verified no-argument roots and enumerated allocation/intrinsic sources mean
+an empty origin set denotes no tracked allocation, not an arbitrary unknown external reference.
+
+A builder with any escaped origin rejects before setup/search. A clone source is admitted only when
+its origin belongs to the cloning root and is unescaped, or no actor can write that source's elements.
+All aliases, helper calls and concrete dispatch alternatives share the writer summary. Publishing a
+multidimensional outer array therefore also publishes its implicit rows. A shallow copy retains each
+reference element's identity; later mutation of referenced objects remains ordinary interpreted work.
+These facts justify one intrinsic body for admitted clones/builders. They do not justify atomic snapshots
+of racy arrays or shared append; those programs reject during loading.
+
+For execution, pure preflight resolves the actual selected method and computes complete work from
+committed operands, without changing fuel, payloads or identities. Selection either omits the whole
+invoke with an exact cutoff, or debits fuel and executes one registered body. All payload/result
+resource checks precede its mutation/allocation. Faults use the existing interpreted exception/unwind
+protocol, with committed prior effects retained. Batches stop before each intrinsic and before a
+pending terminal event; another actor can still expose a violation before failure/cutoff delivery.
+Application overrides retain normal scheduling, and the loader follows each check's complete call graph.
+Allocating, mutating, synchronizing or unsupported observer targets reject before search.
+
+New String/wrapper/builder payloads use the already encoded field/value representation, permanent
+allocator identities/counters and irreversible sharedness. Allocations refresh reachability; primitive
+builder writes introduce no reference edges. Reference-consuming calls are themselves boundaries.
+Observer omission between local instructions therefore retains the prior proof: no model observation
+or observer error can change between omitted boundaries. Remaining fuel, payloads and sharing flags
+stay in keys. This argument depends on the admission restrictions and existing scheduler proof;
+tests below exercise counterexamples but are not a proof by themselves.
+
+### Version and compatibility decision
+
+The semantic profile is now `BYTECODE-SC-5`. A valid bounded class file can repeat a bootstrap
+constant many times, producing more than2^31 units of required work without a feasible result.
+Concat preflight sums lengths in64 bits, without constructing the result. `Cutoff.required` is widened
+to long; schema3/profileSC5 and canonical state5 explicitly version that change. Successful preflight
+bounds the actual int fuel debit by the selected allowance. Result materialization is bounded by
+String/cell/allocation checks. Real class-file/arity bounds keep required work below JSON's exact
+safe-integer ceiling, which imported cutoff values also enforce.
+
+Schema1/SC1–2 and schema2/SC3–4 JSON remain importable/displayable; strict replay authenticates the
+current profile/artifact/limits and rejects older semantic identities. Native object streams remain
+build-specific: the archived95 int-cutoff native fixture now explicitly rejects with
+`InvalidClassException` for `required`, while legacy JSON's absent owner remains absent. Current
+schema3 native streams round-trip and replay. Explicit/source/JSON-model behavior is unchanged.
+
+### Verification and review evidence
+
+Focused tests cover all wrapper descriptor families, fixed cache edges, String.equals literal costs,
+exact/one-short calls, String/builder construction and appends, all array clone kinds, Math/Objects,
+null/validation faults, monitor cleanup, budget atomicity, Object dispatch and interpreted overrides.
+Compiler targets17/21/26 exercise string switches and real runtime primitive concat; unsupported
+Object conversions, lambdas, overloads and allocating observers reject. The slot fixture validates
+200-slot admission and overflow rejection; malformed recipe arity rejects before exploration.
+
+Generated library seed159064102 runs12 sequential programs across17/21/26, compares with an independent
+JVM and enumerates both production scheduling modes against the instruction-level oracle. Mismatches
+use the existing deletion shrinker and save source. It found two test-oracle assumptions requiring
+extension: fresh String allocation inside an intrinsic must refresh sharing, while primitive builder
+payload writes do not publish references. The reduced source is retained as `library-sharing` and
+rechecked across all three compiler targets. Competing violation/fuel-cutoff fixtures compare normalized
+outcomes at16/64 fuel. The oracle remains independently scheduled/encoded; it intentionally shares
+the opcode executor, so independent JVM cases remain necessary.
+
+`BytecodeLibraryReleaseTest` produces fresh library, CLI and report artifacts with cache identities and
+UTF-16 payloads, validates native/JSON replay, and rejects coherently tampered payloads and legacy profile
+replay. `CoreLibrary.java` also runs through the independently compiled jar consumer. The huge concat
+fixture records exact required work2600000005 with unchanged omitted operands/fuel/identities and strict
+replay; its fresh browser artifact validates lossless display of that cutoff.
+
+The interim actual CodeRabbit CLI0.8.1 review completed16 files with11 findings, stored as
+`interim-hook-review.ndjson`. It was an unfinished snapshot, not final acceptance:
+
+| Finding | Disposition |
+|---|---|
+| Array Object dispatch | Fixed superclass dispatch to Object for arrays; real JVM identity regression |
+| Builder claimed by Throwable planner | Already excluded by exception-only registry; builder alias/result tests pass |
+| INVOKESPECIAL intrinsic selection | Fixed ACC_SUPER selection before intrinsic admission; transformed JVM fixture tests intervening override and intrinsic control |
+| Published multiarray rows | Added transitive escaped-element closure; reject published writer case and accept local control |
+| Concat parameter slots | Count long/double as two; validate exact200-slot boundary and reject overflow |
+| Builder capacity initialization | Initialize only newly added slots; growth and no-growth payload tests retained |
+| Private successors visibility | Already package-visible; integrated compilation verifies it |
+| Concat preflight materialization | Replaced with64-bit length counting; large omitted-result and exact-cost tests |
+| Missing empty/boolean literals | Already preinstalled from reachable descriptor registry; empty exhausted-budget and boolean identity tests |
+| Floating concat fixture folded constants | Route float/double through helper parameters across17/21/26 |
+| Observer concat allocation | Loader already rejects Role.CHECK; added explicit dynamic concat purity regression |
+
+Final CodeRabbit CLI0.8.1 completed44 files with12 findings (`final-coderabbit.ndjson`). It is not a
+zero-finding review. Ordinary connected-source review verified and disposed of every finding:
+
+| Final finding | Disposition |
+|---|---|
+| Viewer executed concat opcode | Added INVOKEDYNAMIC and a fresh executed-concat browser producer; omitted-cutoff traces alone were insufficient |
+| Conflicting native compatibility wording | Corrected both README sections: old JSON absent-owner import versus incompatible int-cutoff native shapes |
+| Missing boolean/empty constants | Already preinstalled from reachable calls; added a no-empty-literal exhausted-budget fixture |
+| String concat before result checks | Centralized pure length/allocation/cell checks before concatenating;256-unit success/360-unit rejection tests |
+| Protected Object method in interface lookup | Restrict the Object fallback to public instance declarations; red-then-green inherited clone/app override JVM fixture |
+| Analysis worklist optimization | Not adopted: no demonstrated bottleneck; full monotone rescans retain the simpler conservative proof. No performance improvement claimed |
+| Builder result before growth checks | Count fuel/result length without concatenation; validate capacity/cells first.16-unit success/34-capacity cutoff preserves prior8 units |
+| StringIndexOutOfBoundsException metadata | Already explicitly admitted with trusted ancestor closure; fault/getMessage safety regressions retained |
+| Long cutoff consumers | Already widened end-to-end;2600000005 survives Java→JSON→viewer→strict replay |
+| Array clone access/independent storage | Access verifier already skips the synthetic array declaration; all ten array-kind clone/JVM cases and local mutation control pass |
+| CHECK concat allocation | Already rejected transitively in loader Role.CHECK; direct concat-check rejection test retained |
+| Null receiver planning fault | Existing null guards already defer faults to execution; added caught String/builder/wrapper/Object null cases |
+
+After these findings, the bounded review loop ended with ordinary review of the fixes, targeted regressions,
+and integrated verification. No third CLI invocation was spent on this review follow-up. The fresh
+reader identified the native wording, a stale String-scope sentence and an outdated Current State
+block; all were corrected. Reader testing establishes documentation clarity, not execution correctness. A final reader pass confirmed the
+corrections and completed/pending evidence distinction without further material ambiguity.
+
+| Completed97B check | Result/evidence |
+|---|---|
+| Fresh baseline build/Javadoc |2194 Java tests, zero failures/errors/skips;1m22s, baseline-build.log/json |
+| Earlier integrated build checkpoint + strict public Javadoc |2227 Java tests, zero failures/errors/skips;1m20s, final-build.log/final-test-counts.json; final-class-sha256.json |
+| Python verification tooling |46 tests passed in7.628s at the corrected integrated checkpoint; unchanged tooling/check task retained |
+| Focused boundaries/JVM/generated/enumerator checks | Passed; library-generated-green.log, review-boundaries.log, review-followup.log and saved library-sharing regression |
+| Affected private Javadoc | All doclint groups, warnings as errors; private-final.log, zero warnings |
+| Fresh viewer normalization + browser |148/148 browser checks, zero console errors; browser-release.log |
+| Scoped concat PIT, first checkpoint |134 KILLED,5 SURVIVED,11 NO_COVERAGE of150;1m14s, concat-pit.xml/log |
+| Scoped concat PIT after test-only hardening |150 KILLED,0 SURVIVED,0 NO_COVERAGE of150;1m10s, concat-pit-followup.xml/log |
+| Actual CodeRabbit | Interim16 files/11 findings; final44 files/12 findings, all dispositions above |
+| Hygiene | Relative documentation links, workflow YAML parsing, git diff check and redacted gitleaks pass |
+
+The scoped PIT checkpoint targets only BytecodeConcat with unchanged broad covering tests/operators,
+through the serialized one-worker/minion wrapper. It does not provide a full-project or affected-population
+score. Subsequent narrow preflight/interface review fixes are covered by focused and final integrated
+checks; fresh complete paired CI must independently establish final default/affected mutation totals and
+inherited-kill preservation. NO_COVERAGE never earns detection credit. Actionlint is unavailable locally;
+YAML parsing and exact producer selectors were checked instead. No JPF or reduction/performance result
+is claimed, and no interpreter batching/sharedness benchmark was fabricated for this library release.
+
+Fresh complete paired CI mutation acceptance remains a post-publication gate supplied by Sam; no97B
+full mutation score or preservation of inherited kills is claimed here.
+
+### PR152 review follow-up
+
+Both posted comments were independently validated. String intrinsic planning now uses stored UTF-16
+lengths; execution decodes contents only for operations that need them. Results, null faults,
+identity and literal full-cost fuel rules are unchanged; no elapsed-time improvement is claimed.
+
+The major finding exposed a missing condition in the allocation-flow proof: computed long operands
+used opcode marker `L` where `type` expects descriptor `J`. Their incorrect one-slot abstract width
+seeded a following builder/array parameter at the wrong local slot, losing its escape/writer origin.
+The result marker is now normalized before width lookup. Before the fix, the0L control rejected its
+escaping builder, while all12 computed-long cases incorrectly admitted it. The13 builder cases now
+retain both escaping rejection and successful local use; three clone-writer cases independently
+protect the same transport invariant for no-concurrent-write admission. This corrects the original
+analysis rather than widening the admitted library profile.
+
+The earlier follow-up `build javadoc` checkpoint passes2243 Java tests without failures/errors/skips in1m21s
+(`pr152-feedback-integrated.log`, `pr152-feedback-test-counts.json`). Focused admission/scalar/fuel
+checks also pass. No local full PIT, browser rerun or new CLI review was performed for this narrow
+feedback patch; the existing actual feature reviews remain recorded above. Fresh complete paired
+mutation acceptance remains CI's responsibility for the changed test inputs.
+
+
+### Subsequent PR #152 review and CI diagnosis
+
+Five later comments (four inline and one in the review body) were independently checked. The 2,227-test row above is now explicitly an
+earlier checkpoint. Intrinsic planning prices an incompatible interface receiver as invoke plus one
+fault unit before costing the selected String body. A transformed class-file fixture is accepted by
+the host verifier and independently throws IncompatibleClassChangeError on the JVM: with two units
+remaining Interleave must throw that fault; with one it must omit the invoke. A valid Object-typed
+String hash call retains its five-unit cost. The regression failed before the pricing correction.
+
+String.charAt reads the stored length and one UTF-16 cell, retaining scalar fuel and bounds/null
+fault types. Targeted checks cover each surrogate unit, the final ordinary unit, negative/end/empty
+bounds, null, exact two-unit fuel and an omitted call with one unit left. Array identity tests retain
+JVM repeatability checks and independently assert actor-0 allocation sequences 0 and 2 against
+Spec 97 hashes −1560623668 and −1527068430. Python multiplication was cross-checked with shift/add
+prime decomposition; model code does not derive the expectations.
+
+[Run 46294428969](https://github.com/SamuelIVX/interleave/actions/runs/46294428969) successfully
+planned a same-harness pair after #153 merged. Baseline affected PIT completed in 7,825.985 seconds
+(about 2h 10m). Candidate affected PIT reached its existing three-hour job limit while processing
+BenchmarkResult mutations. The dependent gate correctly failed. Its saved diagnostic log records no
+abnormal minion exits; the unfinished report establishes no candidate acceptance score or inherited
+kill preservation.
+
+The completed candidate log entries contain 7,584 processed mutations: 6,701 killed taking a summed
+1,876.782 seconds (about 31 minutes), and 883 surviving taking 7,025.646 seconds (about 117 minutes).
+These are partial per-mutation processing durations, not full-report population totals. Uncovered
+mutations do not execute tests and are absent from these entries. BytecodeLoader contributes 991
+processed mutations and 2,525.644 seconds (about 42 minutes); next are BytecodeVerifier (about 13.5
+minutes), BytecodeAccessVerifier (11.7), OpcodeExecutor (10.1) and BenchmarkHarness (9.4).
+Candidate coverage discovery was 145 seconds. Baseline processing logs show 781 survivors taking
+4,359.025 seconds (about 73 minutes). Longer surviving runs, which execute all covering tests, are
+the principal recorded cost; killed mutants stop when a test detects them.
+
+A temporary JFR profile of the generated-program and focused review tests passes in six seconds.
+It records javac samples and 96 wait events with BytecodeFixtures.oracle on the stack (about 1.8
+seconds combined). This supports repeated fixture compilation and oracle startup/waits as test-setup
+costs worth investigating; it is not a CI profiler or an interpreter performance benchmark. No exact
+CI time share is assigned to compilation from this short local sample. Raw logs, timing extraction
+and JFR evidence remain in sibling interleave-97B-evidence (`post153-ci-artifact`,
+`post153-baseline-artifact`, `post153-ci-mutation-timings.json`, `generated-fixture-profile.jfr`).
+
+The review-body finding also reproduced: an explicit private array initializer marked its row as
+escaped merely by storing it, so a later actor-local write made cloning the row reject. Tracked array
+stores now record element flow; the existing outer closure exposes those elements if the parent is
+published. Empty/untracked or non-array destination origins still escape stored references
+conservatively. In this closed profile every non-null array comes from a tracked allocation, clone or
+modeled getSuppressed result; null/unreached flows create no hidden non-null array origin. No external
+array parameters or host-created application arrays enter the roots. The regression admits a private
+initializer with a same-actor write and independent clone storage, and rejects the published-parent
+version with a competing writer. Existing alias/publication/clone controls remain required.
+
+Gemini's LPT byte-size balancing applies to calibration shards. Current make_plan still requires full
+acceptance; expected_jobs selects one unsharded population for each revision, and affected jobs use
+one minion. Routine calibration trials were removed, reducing total jobs rather than accelerating
+these full reference jobs. Fresh baselines and broad test/operator selection intentionally remain.
+No workflow/per-test timeout increase, sharded adoption, pruned tests or acceptance cache is introduced.
+The next performance change should measure reducing repeated immutable fixture/oracle preparation
+while rerunning the actual interpreter and assertions for every mutant; no such optimization or
+speedup is claimed here. Full paired acceptance remains blocked on completing the candidate run.
+
+Focused review regression/profile checks pass (`pr152-second-focused-profile.log` and
+`pr152-all-comments-focused.log`). Both the interface-fuel and private-initializer regressions failed
+before their corresponding corrections. Final integrated build and strict Javadoc pass in 1m 22s: 2,252 Java tests, zero failures/errors/skips
+(`pr152-all-comments-integrated.log`, `pr152-all-comments-test-counts.json`). Affected private-member
+Javadoc passes all doclint groups with warnings as errors (`pr152-second-private.log`). No local full PIT is invoked. A new CodeRabbit CLI review covers this patch because the additional
+review-body correction changes escape admission. It completed on all six changed files with zero findings (`pr152-second-coderabbit.ndjson`);
+existing actual feature/prerequisite reviews remain recorded above.
+
+
+### Integration after calibrated CI adoption
+
+PR155 merged at d9aec43d9fb19120a7d2930fe8b4509c630bb5a8. Merge7961fa1 brings that main revision
+into this PR without conflicts, retaining PR154's deduplication regressions and the calibrated CI
+workflow. Production Java and build.gradle.kts are unchanged from this branch's previous d7ee5f2
+checkpoint. The earlier2243-test follow-up above is explicitly labeled historical; the later2252-test
+result remains its own checkpoint.
+
+The integrated build passes in1m24s with2253 Java tests, zero failures/errors/skips, and56 Python
+tooling tests. Strict production/harness Javadoc tasks validate as up-to-date because their inputs
+are unchanged (`post155-integrated.log`, `post155-test-counts.json` in sibling interleave-97B-evidence).
+This mechanical merge and minor documentation correction receive ordinary review; existing actual
+CodeRabbit evidence is retained without another CLI run. No local full PIT or browser rerun is
+performed. Pushing requests fresh paired acceptance: four fresh baseline and four candidate affected
+assignments, with full build/Javadoc/tests/default PIT once per revision. Prior calibration on main
+is not97B acceptance. No watcher follows publication; complete new-head CI remains pending.
+
+## Historical97A status and reproduction
 
 Original implementation began from freshly fetched merged main `cccd74197530689df6cd58a2883d90b1b90af983`
 (PR143/96). [Spec97](../specs/active/97-bytecode-core-library.md) and the

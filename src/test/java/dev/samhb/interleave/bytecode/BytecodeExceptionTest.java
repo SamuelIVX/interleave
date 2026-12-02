@@ -125,8 +125,8 @@ class BytecodeExceptionTest {
         var program=BytecodeProgramLoader.load(classes,"Fixture");
         var result=dev.samhb.interleave.InterleaveRunner.builder().build().runBytecode(program);
         assertTrue(result.hasViolation());assertFalse(result.hasIncomplete());
-        var trace=result.failingTraces().getFirst();assertEquals(2,trace.bytecodeEvidence().version());
-        assertEquals("BYTECODE-SC-4",trace.bytecodeEvidence().identity().profileVersion());
+        var trace=result.failingTraces().getFirst();assertEquals(3,trace.bytecodeEvidence().version());
+        assertEquals("BYTECODE-SC-5",trace.bytecodeEvidence().identity().profileVersion());
         assertTrue(trace.bytecodeEvidence().transitions().stream().flatMap(t->t.operations().stream()).anyMatch(op->op.event().equals("INTRINSIC_BODY")));
         assertTrue(trace.bytecodeEvidence().transitions().stream().flatMap(t->t.operations().stream()).anyMatch(op->op.event().equals("MONITOR_EXIT")));
         java.nio.file.Files.writeString(Path.of("build/bytecode-exception.json"),result.toJson());
@@ -177,9 +177,9 @@ class BytecodeExceptionTest {
         assertEquals("47",actor.get("heapCells").raw());assertEquals("9",actor.get("allocations").raw());
     }
 
-    /** Actual merged95 native bytes remain readable without guessing a charged owner.
+    /** The widened schema3 field rejects merged95 native bytes; JSON still retains absent owners.
      * @throws Exception for archived fixture or native stream failures */
-    @Test void legacyNativeCutoffRetainsAbsentOwner() throws Exception {
+    @Test void legacyNativeCutoffRequiresMatchingProducer() throws Exception {
         com.google.gson.JsonObject fixture;
         try(var resource=getClass().getResourceAsStream("/bytecode/exceptions/legacy-cutoff.json")) {
             fixture=com.google.gson.JsonParser.parseString(new String(java.util.Objects.requireNonNull(resource).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
@@ -187,10 +187,14 @@ class BytecodeExceptionTest {
         byte[] bytes=java.util.Base64.getDecoder().decode(fixture.get("base64").getAsString());
         assertEquals(fixture.get("sha256").getAsString(),java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes)));
         try(var input=new java.io.ObjectInputStream(new java.io.ByteArrayInputStream(bytes))) {
-            var cutoff=(dev.samhb.interleave.core.BytecodeEvidence.Cutoff)input.readObject();
-            assertNull(cutoff.budgetOwner());assertEquals("ALLOCATIONS",cutoff.reason());assertEquals(8,cutoff.location().bci());
-            assertEquals(1,cutoff.limit());assertEquals(1,cutoff.required());assertEquals(0,cutoff.remaining());
+            var failure=assertThrows(java.io.InvalidClassException.class,input::readObject);
+            assertTrue(failure.getMessage().contains("required"));
         }
+        var legacy=new com.google.gson.Gson().fromJson("""
+            {"reason":"ALLOCATIONS","location":{"owner":"Fixture","name":"actor","descriptor":"()V","bci":8},"limit":1,"required":1,"remaining":0}
+            """,dev.samhb.interleave.core.BytecodeEvidence.Cutoff.class);
+        assertNull(legacy.budgetOwner());assertEquals("ALLOCATIONS",legacy.reason());assertEquals(8,legacy.location().bci());
+        assertEquals(1,legacy.limit());assertEquals(1,legacy.required());assertEquals(0,legacy.remaining());
     }
 
     /** Constructors retain full-cost preflight and exact-limit normal return semantics.

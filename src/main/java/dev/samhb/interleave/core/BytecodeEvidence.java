@@ -7,7 +7,7 @@ import java.io.Serializable;
 import java.util.*;
 
 /** Complete recorded bytecode execution with independently authenticated prefix replay observations.
- * @param version wire/native payload schema, currently2
+ * @param version wire/native payload schema, currently3
  * @param identity frozen artifact, model declarations, profile, limits and mode
  * @param transitions actual original actor selections and executed operations
  * @param snapshots immutable initial and transition-boundary snapshots
@@ -17,12 +17,13 @@ public record BytecodeEvidence(int version,Identity identity,List<Transition> tr
                                Terminal terminal,Terminal replayObservation) implements Serializable {
     /** Freezes aligned evidence and rejects incompatible schemas or a nonterminal original record. */
     public BytecodeEvidence {
-        if(version!=1 && version!=2)throw new IllegalArgumentException("Unsupported bytecode evidence version");
+        if(version<1 || version>3)throw new IllegalArgumentException("Unsupported bytecode evidence version");
         Objects.requireNonNull(identity);Objects.requireNonNull(terminal);
-        if((version==2)!=Set.of("BYTECODE-SC-3","BYTECODE-SC-4").contains(identity.profileVersion())
+        if(version==3 && !identity.profileVersion().equals("BYTECODE-SC-5")
+            || version==2 && !Set.of("BYTECODE-SC-3","BYTECODE-SC-4").contains(identity.profileVersion())
             || version==1 && !Set.of("BYTECODE-SC-1","BYTECODE-SC-2").contains(identity.profileVersion()))
             throw new IllegalArgumentException("Unsupported schema/profile pairing");
-        if(version==2) {
+        if(version>=2) {
             requireBudgetOwner(terminal,identity.actors().size());if(replayObservation!=null)requireBudgetOwner(replayObservation,identity.actors().size());
         }
         transitions=List.copyOf(transitions);snapshots=List.copyOf(snapshots);
@@ -166,7 +167,9 @@ public record BytecodeEvidence(int version,Identity identity,List<Transition> tr
      * @param required work/demand for the attempt
      * @param remaining allowance before the attempt
      * @param budgetOwner charged allocator/setup/observer; null only for legacy schema1 */
-    public record Cutoff(String reason,BytecodeLocation location,int limit,int required,int remaining,Integer budgetOwner) implements Serializable {
+    public record Cutoff(String reason,BytecodeLocation location,int limit,long required,int remaining,Integer budgetOwner) implements Serializable {
+        /** Native schema3 widens required work; older native cutoff payloads require their producer version. */
+        private static final long serialVersionUID=1L;
         /** Retains source compatibility for legacy schema1 producers.
          * @param reason bounded resource
          * @param location omitted instruction
@@ -175,7 +178,7 @@ public record BytecodeEvidence(int version,Identity identity,List<Transition> tr
          * @param remaining unspent allowance */
         public Cutoff(String reason,BytecodeLocation location,int limit,int required,int remaining){this(reason,location,limit,required,remaining,null);}
         /** Requires genuine resource/location data and a valid explicit or absent legacy owner. */
-        public Cutoff {if(budgetOwner!=null && budgetOwner!= -4 && budgetOwner!= -1 && (budgetOwner<0 || budgetOwner>7))throw new IllegalArgumentException("Invalid budget owner");text(reason);Objects.requireNonNull(location);if(limit<1 || required<1 || remaining<0)throw new IllegalArgumentException("Invalid cutoff allowance");}
+        public Cutoff {if(budgetOwner!=null && budgetOwner!= -4 && budgetOwner!= -1 && (budgetOwner<0 || budgetOwner>7))throw new IllegalArgumentException("Invalid budget owner");text(reason);Objects.requireNonNull(location);if(limit<1 || required<1 || required>9007199254740991L || remaining<0)throw new IllegalArgumentException("Invalid cutoff allowance");}
     }
 
     /** Pure observer failure identity, never an actor exception.

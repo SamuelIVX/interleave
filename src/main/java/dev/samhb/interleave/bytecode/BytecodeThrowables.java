@@ -55,7 +55,7 @@ final class BytecodeThrowables {
      * @param op actual next operation
      * @return pure call plan, or null for interpreted code */
     static Call plan(BytecodeProgram program,BytecodeState state,BytecodeFrame frame,BytecodeMethod.Op op) {
-        if(!(op.instruction() instanceof InvokeInstruction invoke) || invoke.owner().asInternalName().equals("java/lang/Object"))return null;
+        if(!(op.instruction() instanceof InvokeInstruction invoke) || (invoke.owner().asInternalName().equals("java/lang/Object") || invoke.owner().asInternalName().startsWith("[")))return null;
         String owner=invoke.owner().asInternalName();
         var id=program.hierarchy.method(owner,invoke.name().stringValue(),invoke.type().stringValue());
         int count=invoke.typeSymbol().parameterCount();
@@ -67,7 +67,7 @@ final class BytecodeThrowables {
             if(!program.hierarchy.assignable(actual,owner))return null;
             id=program.hierarchy.dispatch(actual,id);
         }
-        if(!BytecodePlatform.intrinsic(id))return null;
+        if(!BytecodePlatform.throwableIntrinsic(id))return null;
         var arguments=new ArrayList<Value>(frame.stack.subList(frame.stack.size()-count,frame.stack.size()));
         boolean constructor=id.name().equals("<init>");
         boolean writable=!id.descriptor().equals("(Ljava/lang/String;Ljava/lang/Throwable;ZZ)V") || ((Int)arguments.get(3)).value()!=0;

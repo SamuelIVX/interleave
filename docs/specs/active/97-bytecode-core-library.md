@@ -4,7 +4,7 @@
 ## Objective
 
 Deliver primitive and descriptor-level core library as one coherent stage of bounded Java bytecode checking.
-**Type: delta. Status: primitive execution PR in progress; complete library milestone remains open.**
+**Type: delta. Status: 97A primitives merged in PR148; 97B implemented and locally verified; draft review and fresh paired CI acceptance pending.**
 Actual completed and pending evidence is recorded in the [97 ledger](../../measurements/97-bytecode-core-library.md). The
 [shared #12 contract](../../plans/bytecode-contract.md) is normative for common semantics, limits,
 interface signatures, profile exclusions, phase ownership and verification. This spec owns 97 only.
@@ -223,7 +223,7 @@ publication; keying/equality never relies on hash uniqueness. This modeled deter
 required to equal the host JVM's unspecified identity hash.
 
 Concat accepts only primitive/String operands and primitive/String constants in a verified
-makeConcatWithConstants recipe; Object conversions/callbacks reject. Recipe cost is max(1, output
+makeConcatWithConstants recipe (at most200 JVM argument slots, with long/double occupying two); Object conversions/callbacks reject. Recipe cost is max(1, output
 units) plus one per operand conversion; result String allocation obeys cells/count/length caps. Any
 interpreted callback elsewhere must have an explicit registered descriptor and scheduling/cost
 contract before admission; this table enables no additional callback-taking intrinsic.
@@ -233,8 +233,9 @@ contract before admission; this table enables no additional callback-taking intr
 - [verified] Planning main is `2a242c4`; the existing engine has immutable Program, forward SourceStep
 continuations and source-specific evidence. The shared contract records inspected integration constraints.
 - [approved decision] This milestone and the shared contract define the selected behavior/release boundary.
-- [unverified] This milestone's bytecode implementation, measurements, compiler/runtime acceptance and
-mutation results. No authoring review establishes those results.
+- [implementation status]97A primitive execution merged in PR148.97B finite-library implementation is under verification;
+its completed and pending gates are distinguished in the [97 ledger](../../measurements/97-bytecode-core-library.md).
+Authoring reviews never establish runtime or mutation results.
 
 ## Tests
 

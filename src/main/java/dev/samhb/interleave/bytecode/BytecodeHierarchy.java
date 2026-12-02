@@ -117,7 +117,6 @@ final class BytecodeHierarchy {
      * @param id complete declared identity
      * @return flags or -1 if absent */
     int flags(BytecodeMethod.Id id) {
-        if(id.owner().equals("java/lang/Object"))return -1;
         return metadata(id.owner()).methods().stream().filter(m->m.methodName().equalsString(id.name())
             && m.methodType().equalsString(id.descriptor())).mapToInt(m->m.flags().flagsMask()).findFirst().orElse(-1);
     }
@@ -130,11 +129,13 @@ final class BytecodeHierarchy {
      * @throws BytecodeLoadException with METADATA for absent type metadata or LINKAGE for a
      * superclass cycle or conflicting maximally specific defaults */
     BytecodeMethod.Id method(String owner,String name,String descriptor) {
+        boolean face=(metadata(owner).flags().flagsMask() & ACC_INTERFACE)!=0;
         var seen=new HashSet<String>();
-        for(String next=owner;next!=null && !next.equals("java/lang/Object");next=parent(next)) {
+        for(String next=owner;next!=null;next=parent(next)) {
             if(!seen.add(next))throw problem("LINKAGE","Cyclic superclass hierarchy",null);
             var id=new BytecodeMethod.Id(next,name,descriptor);
-            if(flags(id)>=0)return id;
+            int access=flags(id);
+            if(access>=0 && (!face || !next.equals("java/lang/Object") || (access & (ACC_PUBLIC|ACC_STATIC))==ACC_PUBLIC))return id;
             if(name.equals("<init>"))return null;
         }
         return interfaceMethod(owner,name,descriptor);
@@ -167,7 +168,8 @@ final class BytecodeHierarchy {
      * @param resolved symbolic resolved declaration
      * @return selected concrete or abstract declaration */
     BytecodeMethod.Id dispatch(String actual,BytecodeMethod.Id resolved) {
-        for(String type=actual;type!=null && !type.equals("java/lang/Object");type=parent(type)) {
+        if(actual.startsWith("["))actual="java/lang/Object";
+        for(String type=actual;type!=null;type=parent(type)) {
             var candidate=new BytecodeMethod.Id(type,resolved.name(),resolved.descriptor());int flags=flags(candidate);
             if(flags>=0 && (flags & (ACC_PRIVATE|ACC_STATIC))==0 && overrides(candidate,resolved))return candidate;
         }
@@ -213,7 +215,7 @@ final class BytecodeHierarchy {
         if(!caller.equals(symbolic) && !assignable(caller,symbolic))throw problem("LINKAGE","Special call requires current class or superclass",null);
         if(caller.equals(symbolic))return resolved;
         String start=parent(caller);
-        for(String next=start;next!=null && !next.equals("java/lang/Object");next=parent(next)) {
+        for(String next=start;next!=null;next=parent(next)) {
             var candidate=new BytecodeMethod.Id(next,resolved.name(),resolved.descriptor());int flags=flags(candidate);
             if(flags>=0 && (flags & ACC_STATIC)==0)return candidate;
         }

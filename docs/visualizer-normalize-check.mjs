@@ -295,8 +295,8 @@ if(process.env.BYTECODE_DIR){
   assert.throws(()=>normalize(excessive),'Reject snapshot above aggregate bound');
 
   // Display-only legacy shape compatibility; this synthetic projection is not a replay oracle.
-  for(const profile of ['BYTECODE-SC-1','BYTECODE-SC-2','BYTECODE-SC-3']){
-    const legacy=structuredClone(raw.failingTraces[0]);legacy.bytecodeEvidence.version=profile==='BYTECODE-SC-3' ? 2 : 1;legacy.bytecodeEvidence.identity.profileVersion=profile;
+  for(const profile of ['BYTECODE-SC-1','BYTECODE-SC-2','BYTECODE-SC-3','BYTECODE-SC-4']){
+    const legacy=structuredClone(raw.failingTraces[0]);legacy.bytecodeEvidence.version=['BYTECODE-SC-3','BYTECODE-SC-4'].includes(profile) ? 2 : 1;legacy.bytecodeEvidence.identity.profileVersion=profile;
     assert.doesNotThrow(()=>normalize(legacy));
   }
   const owner=JSON.parse(read(process.env.BYTECODE_DIR+'/bytecode-exception-owner.json'));
@@ -306,7 +306,7 @@ if(process.env.BYTECODE_DIR){
   const badOwner=structuredClone(owner);badOwner.incompleteTraces[0].bytecodeEvidence.terminal.cutoff.budgetOwner=7;
   assert.throws(()=>normalize(badOwner));
   for(const change of [x=>x.storeType='BITSTATE',x=>x.verdict='PASS',x=>x.failingTraces[0].sourceDigest='0'.repeat(64),
-    x=>x.failingTraces[0].bytecodeEvidence.version=3,x=>x.failingTraces[0].bytecodeEvidence.identity.mode='REFERENCE',
+    x=>x.failingTraces[0].bytecodeEvidence.version=4,x=>x.failingTraces[0].bytecodeEvidence.identity.mode='REFERENCE',
     x=>x.failingTraces[0].bytecodeEvidence.snapshots[0].fields['bad']={type:'LONG',raw:9007199254740992}]){
     const altered=structuredClone(raw);change(altered);assert.throws(()=>normalize(altered));
   }

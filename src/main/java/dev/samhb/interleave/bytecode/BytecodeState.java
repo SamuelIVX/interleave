@@ -96,7 +96,7 @@ final class BytecodeState {
      * @param budgetOwner allocator/setup/observer charged by the omitted operation
      * @param remaining allowance before attempt
      */
-    record Cutoff(String reason, BytecodeLocation location, int limit, int required, int remaining, int budgetOwner) {}
+    record Cutoff(String reason, BytecodeLocation location, int limit, long required, int remaining, int budgetOwner) {}
     /**
      * Execution and pending-event phases; zero-work events advance monotonically between opcodes.
      */
@@ -304,7 +304,7 @@ final class BytecodeState {
             var monitor = new ObjectValue("java/lang/Class"); monitor.initialized=true;
             state.heap.put(classMonitor(type,program),monitor);
         }
-        setup.cells=(int)cells;BytecodeStrings.install(program,state);
+        setup.cells=(int)cells;BytecodeStrings.install(program,state);BytecodeWrappers.install(program,state);
         return state;
     }
 
@@ -332,7 +332,7 @@ final class BytecodeState {
     byte[] canonicalBytes() {
         try {
             var bytes = new ByteArrayOutputStream(); var out = new DataOutputStream(bytes);
-            out.writeInt(4); out.writeInt(heap.size());
+            out.writeInt(5); out.writeInt(heap.size());
             for (var entry : heap.entrySet()) {
                 value(out,entry.getKey()); var object=entry.getValue(); text(out,object.type);
                 out.writeBoolean(object.shared); out.writeBoolean(object.initialized);
@@ -350,7 +350,7 @@ final class BytecodeState {
                 value(out,execution.returned); out.writeBoolean(execution.cutoff != null);
                 if (execution.cutoff != null) {
                     var cutoff=execution.cutoff; text(out,cutoff.reason()); location(out,cutoff.location());
-                    out.writeInt(cutoff.limit()); out.writeInt(cutoff.required()); out.writeInt(cutoff.remaining());out.writeInt(cutoff.budgetOwner());
+                    out.writeInt(cutoff.limit()); out.writeLong(cutoff.required()); out.writeInt(cutoff.remaining());out.writeInt(cutoff.budgetOwner());
                 }
                 out.writeInt(execution.frames.size());
                 for (var frame : execution.frames) {

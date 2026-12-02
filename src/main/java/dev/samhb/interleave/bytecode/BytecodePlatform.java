@@ -9,12 +9,13 @@ import static dev.samhb.interleave.bytecode.BytecodeLoader.problem;
 /** Parses java.base resources only; metadata availability does not admit arbitrary JDK execution. */
 final class BytecodePlatform {
     /** Types whose references are admitted by the current profile. */
-    private static final Set<String> ADMITTED=Set.of("java/lang/Throwable","java/lang/Exception","java/lang/RuntimeException",
+    private static final Set<String> ADMITTED=Set.of("java/lang/StringBuilder","java/lang/Object","java/lang/Integer","java/lang/Boolean",
+        "java/lang/Byte","java/lang/Short","java/lang/Long","java/lang/Character","java/lang/Float","java/lang/Double","java/lang/Math","java/util/Objects","java/lang/Throwable","java/lang/Exception","java/lang/RuntimeException",
         "java/lang/NullPointerException","java/lang/ArithmeticException","java/lang/IllegalMonitorStateException",
         "java/lang/ClassCastException","java/lang/NegativeArraySizeException","java/lang/ArrayIndexOutOfBoundsException",
         "java/lang/ArrayStoreException","java/lang/IndexOutOfBoundsException","java/lang/IllegalArgumentException",
         "java/lang/IllegalStateException","java/lang/Error","java/lang/LinkageError","java/lang/IncompatibleClassChangeError",
-        "java/lang/String","java/lang/AutoCloseable");
+        "java/lang/String","java/lang/StringIndexOutOfBoundsException","java/lang/AutoCloseable");
     /** Immutable bootstrap hierarchy cache; no target classpath bytes enter it. */
     private static volatile Map<String,ClassModel> bootstrap;
     /** Prevents construction of this metadata utility. */
@@ -46,19 +47,35 @@ final class BytecodePlatform {
      * @param name trusted internal type
      * @return whether this profile models allocation and declared constructors */
     static boolean constructible(String name) {
-        return ADMITTED.contains(name) && !Set.of("java/lang/String","java/lang/AutoCloseable","java/lang/Error","java/lang/LinkageError").contains(name);
+        return ADMITTED.contains(name) && BytecodeWrappers.kind(name)==null && !Set.of("java/lang/Math","java/util/Objects","java/lang/AutoCloseable","java/lang/Error","java/lang/LinkageError").contains(name);
     }
 
     /** Tests exact declared trusted operations; metadata alone never permits execution.
      * @param id resolved declaration
      * @return whether the exception profile supplies this operation */
     static boolean intrinsic(BytecodeMethod.Id id) {
-        if(id==null || !ADMITTED.contains(id.owner()) || id.owner().equals("java/lang/String") || id.owner().equals("java/lang/AutoCloseable"))return false;
+        return BytecodeIntrinsics.handles(id) || throwableIntrinsic(id);
+    }
+
+    /** Tests the existing exception-only protocol independently of general library intrinsics.
+     * @param id resolved target
+     * @return whether the Throwable interpreter owns this exact operation */
+    static boolean throwableIntrinsic(BytecodeMethod.Id id) {
+        if(id==null || !ADMITTED.contains(id.owner()) || !throwable(id.owner()))return false;
         if(id.name().equals("<init>"))return constructible(id.owner()) && (Set.of("()V","(Ljava/lang/String;)V","(Ljava/lang/String;Ljava/lang/Throwable;)V").contains(id.descriptor())
             || id.owner().equals("java/lang/Throwable") && id.descriptor().equals("(Ljava/lang/String;Ljava/lang/Throwable;ZZ)V"));
         return id.owner().equals("java/lang/Throwable") && Set.of("getMessage()Ljava/lang/String;","getCause()Ljava/lang/Throwable;",
             "addSuppressed(Ljava/lang/Throwable;)V","getSuppressed()[Ljava/lang/Throwable;").contains(id.name()+id.descriptor())
             || id.owner().equals("java/lang/NullPointerException") && id.name().equals("getMessage") && id.descriptor().equals("()Ljava/lang/String;");
+    }
+
+    /** Separates exception constructors from newly admitted non-Throwable platform constructors.
+     * @param owner trusted platform type
+     * @return whether it derives from Throwable */
+    private static boolean throwable(String owner) {
+        for(String next=owner;next!=null;next=metadata().get(next).superclass().map(c->c.asInternalName()).orElse(null))
+            if(next.equals("java/lang/Throwable"))return true;
+        return false;
     }
 
 }
