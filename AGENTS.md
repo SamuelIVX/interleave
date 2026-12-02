@@ -57,9 +57,9 @@ older focused reports cannot fill its acceptance aggregate. The default ratchet'
 policy remains intact. See [Spec 102](docs/specs/active/102-ci-first-mutation-verification.md) and its
 [implementation ledger](docs/measurements/102-ci-first-mutation-verification.md).
 
-Sharded acceptance remains disabled in full mode until Sam reviews successful calibration. The
-specification's prospective baseline-timing transition is not adopted merely by this implementation
-being written or merged without that evidence. Preserve historical process deviations. Avoid
+Sharded acceptance uses four fresh assignments per revision after calibration run 46558862949.
+Full mode remains an explicit fallback; calibration uses a full reference and two fresh shard trials.
+Preserve historical process deviations. Avoid
 repeating unchanged gates: scoped tests during editing, one integrated final check, remote complete
 mutation/calibration evidence. After PR publication report the link and stop; Sam supplies CI results.
 

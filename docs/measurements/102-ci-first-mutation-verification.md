@@ -31,9 +31,11 @@ No memory saving or delivered PR speedup is claimed.
   separately. Manual dispatch uses main's controller and same-repository reachable/ancestral SHAs.
 - The affected population is the Spec 102 frozen bytecode/consumer set; default state/CBS remains a
   distinct population. All eligible tests and mutation operators remain available.
-- Full mode supplies acceptance. Initial relevant PRs also request two four-shard calibration trials,
-  at at most four concurrent analysis jobs and one PIT minion per affected job. A failed/missing trial
-  fails validation; it cannot disappear into the full reference's success.
+- Main's pre-merge gate uses full affected acceptance. This PR uses sharded acceptance: four fresh
+  baseline and four fresh candidate affected assignments, with max four concurrent jobs and one
+  minion per affected job. Build/Javadoc/tests/default PIT remain fresh once per revision.
+  Routine PRs use `calibrate: false`; explicit manual calibration forces full references and two
+  four-shard trials. A failed or missing requested trial cannot disappear into reference success.
 
 ## Test evidence and regression intent
 
@@ -223,10 +225,12 @@ No local PIT or browser rerun is used, and no CI watcher follows publication.
 
 ## Remote acceptance and calibration
 
-After publication, CI must provide fresh full baseline/candidate build/Javadoc/tests/default PIT and
-full affected reports, plus the two requested candidate shard trials. Logs, resolved protocol,
-compiled class snapshots and input fingerprints are uploaded even on failure; uploading is not
-success. Collection rejects missing/failed jobs, wrong revisions/controllers, inconsistent inputs,
+Historical bootstrap publication required fresh full baseline/candidate build/Javadoc/tests/default
+PIT and full affected reports, plus two candidate shard trials; the successful corrected calibration
+is recorded below. Routine acceptance for this PR instead requires fresh build/Javadoc/tests/default
+PIT on both revisions and four complete affected shards per revision, without calibration trials.
+Logs, resolved protocol, compiled class snapshots and input fingerprints are uploaded even on failure;
+uploading is not success. Collection rejects missing/failed jobs, wrong revisions/controllers, inconsistent inputs,
 changed protocol, duplicate identities and raw/engine-total disagreement.
 
 The default population retains the existing ratchet, including its adjudicated equivalent allow-list.
@@ -266,3 +270,181 @@ original deviation remains recorded, and prospective adoption awaits Sam's revie
 
 After publishing this draft implementation PR, report its link and stop. Sam supplies CI/review/merge
 results. No CI watcher, Spec 97 resumption or later milestone starts automatically.
+
+
+## LPT adoption and failure diagnostics — reviewed proposal
+
+Sam selected a separate CI PR using the existing four-shard implementation. Main and the calibration
+inputs were freshly verified at `c59bf2b61df9fd10c19910b62785506d1f9d084b`; #152 remains a separate
+feature branch. Work is isolated in `interleave-ci-shard-adoption`, branch `fix/ci-shard-adoption`.
+No production Java, test eligibility, operators, timeout limits, heap settings or PIT harness changed.
+
+[Calibration run 46478776294](https://github.com/SamuelIVX/interleave/actions/runs/46478776294) was
+dispatched once from main with identical pinned base/candidate and `calibrate=true`. The existing
+workflow requests two full acceptance assignments and two independent four-shard candidate trials,
+limited to four analysis jobs concurrently and one minion/job. No watcher or favorable retry is used.
+At local checkpoint 8f9febd its outcome had not been inspected or reported by Sam; no equality,
+speedup, resource result or adoption approval was claimed. The finished failed run is recorded below. Keep both workflow defaults and the full-only planner guard unchanged
+until the fresh calibration and Sam's review satisfy Spec 102. Do not publish an adoption PR early.
+
+The implementation prepares explicit workflow mode selection and calibration-to-full resolution;
+the existing CLI default remains full. The intended reviewed default is sharded: four baseline and
+four candidate assignments with max-parallel four, while full build/Javadoc/tests/default PIT remain
+once per revision. The current code remains full. Fresh main calibration does not accept #152.
+
+### Failure and evidence preservation
+
+The old summary failed its first dependency guard, skipped downloads/validation, then attempted to
+upload nonexistent `validated/` and `reports/plan.json`. The `punycode` deprecation warning was unrelated.
+The replacement captures context before network actions, collects available evidence, records
+validation/comparison outcomes, uploads diagnostics and only then enforces a verdict. A cancelled
+analysis stays a failed gate and is the primary reason; missing validation files are not mislabeled
+as the execution cause. A failed diagnostic or validated-evidence upload also leaves the job failing.
+A documentation-only skip requires successful preparation and an explicit false selection.
+
+Preparation artifacts live under `reports/prepared`; analysis artifacts retain their own names under
+`reports/analysis`. Before aggregation, each expected artifact must exist with exactly one matching
+execution record. Separate directories prevent collisions from silently erasing duplicates. Existing
+revision/input/protocol, assignment, XML/status/engine-total and inherited-kill validation remains.
+Nonempty affected records must report one effective minion. Planned empty assignments check their
+real checkout/controller identities and clean tracked inputs; they produce no XML or invented runtime
+measurements. All selected classes remain assigned exactly once before report rows are considered;
+classes with no eligible mutants are distinct from empty class assignments.
+
+### Local evidence and remaining gates
+
+Evidence lives in sibling `interleave-ci-shard-evidence`. Regression runs `summary-red.log`,
+`artifact-red.log`, `empty-red.log` and `threads-red.log` establish missing behavior before its fix.
+Their green counterparts pass. The initial full suite exposed two old synthetic records without
+thread counts; those fixtures now supply the real-policy literal one, retaining their original
+malformed-report/count checks. Sandbox denial of `ps` also prevented lifecycle fixtures from running;
+the host run resolves that environment limitation rather than weakening the tests.
+
+The corrected complete Python suite passes 54 tests in 8.775s (`tooling-green.log`). A subsequent
+regression executes the actual YAML bootstrap script under a cancelled-analysis context and passes
+(`summary-workflow-green.log`). The final integrated tooling suite passes 56 tests in 8.432s (`tooling-final.log`); a later six-test
+summary run also covers Java-setup failure reporting (`summary-final.log`). Fresh-reader review found
+and corrected the stale routine-calibration sentence in gate ownership; it verified that explicit
+sharded requests still fail the planner guard. Ordinary source review and actual CodeRabbit CLI review are complete. The CLI reviewed all seven
+changed files with zero findings (`coderabbit.ndjson`). A subsequent minor wording correction labels
+the pre-upload result as a validation decision and announces gate success only during final
+enforcement; phase failures explicitly distinguish artifact downloads from analysis execution.
+No second CLI invocation is needed for those display-only corrections. The complete post-review
+Python suite passes all 56 tests in 8.317s (`tooling-reviewed.log`), and actionlint remains clean.
+Official actionlint 1.7.12 was downloaded outside the repository, checked against its published
+SHA256 and passes the affected workflow. No local full PIT or redundant Gradle run is invoked.
+
+Remaining gates: resolve the failed-baseline blocker recorded below, fresh successful calibration
+and Sam's review, then the guarded default/admission change,
+its applicable final verification and PR publication.
+Full fresh CI acceptance is still required for the CI PR and subsequently for #152 after integration.
+No fixture compilation/oracle caching, sharded acceptance, baseline verdict reuse or historical
+completion rewrite is claimed at this checkpoint.
+
+
+### Finished run 46478776294: failed baseline, no adoption
+
+Sam supplied the completed-run failure. Inspection confirms preparation, the candidate full reference
+and all eight shard trials succeeded. Baseline full acceptance failed after 9,604.790 seconds (about
+2h 40m), below the unchanged 180-minute job cap. This is a per-mutant timeout, not job cancellation.
+Its XML has 5,933 KILLED, 781 SURVIVED, 603 NO_COVERAGE and one TIMED_OUT; the worker record correctly
+has exit=1 and complete=false. These are diagnostic counts, not an accepted baseline aggregate.
+The affected gate rejected failed dependencies, then its old upload step produced the secondary
+missing-validated-artifact error. This run used main's old summary, not this unpublished patch.
+
+The failing identity is BytecodeExplorer.lambda$visit$0, descriptor ([B[B)Z, FALSE_RETURNS implementation
+BooleanFalseReturnValsMutator, instruction index6/block1 (source line224 diagnostic). It changes exact
+bucket equality to false. Baseline minion logs show exactDfsFindsBothIncrementOutcomes first in the
+selected covering-test order and an abnormal timeout about five seconds after mutation installation.
+The successful runs kill the same identity with hashCollisionsStillCompareCompletePayloads or
+exactDfsFindsBothIncrementOutcomes. This establishes status variability; it does not prove a general
+compiler/cache/runner cause or justify extending PIT's timeout.
+
+The successful candidate reference contains 7,318 identities: 5,934 KILLED, 781 SURVIVED and 603
+NO_COVERAGE. Both independent shard unions contain precisely those identities and statuses, with zero
+differences. Their completed-record/XML totals, copied class hashes and revision/input/protocol
+provenance were checked. Baseline diagnostic XML differs from that reference only on the timed-out
+identity. It is never converted to KILLED or substituted with candidate evidence.
+
+| Assignment | Execution seconds |
+|---|---:|
+| Candidate full reference | 9225.609 |
+| Trial1 shard0 / shard1 / shard2 / shard3 | 1366.475 / 2870.508 / 2143.208 / 1544.459 |
+| Trial2 shard0 / shard1 / shard2 / shard3 | 1751.606 / 3276.157 / 2522.506 / 2186.284 |
+
+Times in the table are worker-record execution durations. The 12 jobs' summed start-to-completion
+duration is 38,165 seconds (about 10h 36m), while first-job start to final-job completion spans
+11,447 seconds (3h 10m 47s). These are observed job durations, not GitHub billing figures or CPU
+seconds; neither measures peak RSS. Trial execution sums are 7,924.650 and 9,736.553 seconds,
+showing why reduced longest-assignment time alone must not be called reduced runner consumption.
+Raw records/XML/logs and the manifest are archived outside the repository in interleave-ci-shard-evidence
+under calibration-failed-baseline, calibration-candidate and calibration-prepared; the diagnostic
+comparison is calibration-diagnostic-comparison.json. Original run evidence remains linked above.
+No job was rerun and no favorable trial was selected.
+
+**Adoption remains blocked.** Keep the full-only planner guard and workflow defaults. The next
+investigation is an early assertion-backed detection of broken exact deduplication before large
+integration exploration, preserving existing integration tests and all timeout/budget policies.
+No such Java/harness correction has been implemented in this CI worktree. Any corrective test or
+protocol change requires fresh complete calibration; this failed run remains part of the record.
+
+
+### Successful corrected calibration 46558862949 and adoption proposal
+
+[Run 46558862949](https://github.com/SamuelIVX/interleave/actions/runs/46558862949) completed all
+12 jobs successfully after PR154 merged. Base, candidate and controller are identically pinned to
+9443125d3a47b50c0010554a8cd2025ed521d179; no test inputs from the failed run are reused. Both fresh
+full affected populations contain 7,318 identical semantic mutant identities/statuses: 5,934 KILLED,
+781 SURVIVED and 603 NO_COVERAGE, with no non-assertion errors. Both four-shard candidate trial
+unions equal that full reference exactly. Default checks and full build/strict Javadoc/tests pass
+on both revisions. Downloaded records were independently revalidated locally with validate_plan,
+including provenance, assignment, complete XML, engine totals and both exact calibration comparisons.
+
+| Fresh execution | Recorded elapsed seconds |
+|---|---:|
+| Baseline full affected | 8239.769 |
+| Candidate full affected | 7375.488 |
+| Trial1 shard0 / shard1 / shard2 / shard3 | 1443.451 / 3890.097 / 2373.232 / 1466.337 |
+| Trial2 shard0 / shard1 / shard2 / shard3 | 1490.578 / 3864.435 / 2737.069 / 1521.235 |
+| Baseline build / default PIT | 159.407 / 663.603 |
+| Candidate build / default PIT | 172.424 / 580.835 |
+
+Conditions: ubuntu-latest runners, Eclipse Adoptium Java 26.0.2.1+1, one affected PIT minion per
+assignment, max-parallel four and unchanged 180-minute job limits. Shards take about 24–65 minutes;
+byte-size LPT balances compiled bytes rather than test execution cost, so shard1 still dominates.
+These are assignment elapsed times, not billing or isolated mutation-engine times. Peak RSS is
+unavailable (null); heap caps are not RSS measurements. PIT logs report initial coverage in 128s
+for baseline full and 88s for candidate full; trial1 shards report 114/149/113/97s and trial2 report
+123/151/159/123s. This repeated coverage work remains included in each fresh assignment rather than
+cached. Across all twelve jobs, summed job elapsed time is 36,220s versus a 10,866s job span
+(including preparation and final gate), not billing or peak concurrency measurements. No general
+speedup or fixed future runtime is promised.
+The full calibration workflow also includes both references and two trials; its duration is not the
+routine eight-assignment acceptance duration.
+
+Raw evidence is archived outside the repository in interleave-ci-shard-evidence/calibration-success;
+calibration-success-summary.json records the independently validated counts and execution times.
+The failed run46478776294 above remains failed, with no timeout credited as a kill. These fresh
+results resolve its calibration blocker; they do not accept the unmerged97B implementation (#152).
+
+This PR proposes adoption on merge after Sam reviews the evidence: remove the temporary full-only
+planner guard and default both workflow entry points to sharded. The direct CLI remains full by
+default; explicit full workflow fallback remains available, and calibration forces full references.
+Four disjoint fresh baseline plus four candidate assignments replace routine full affected jobs.
+Build/Javadoc/tests/default PIT remain fresh once per revision. No baseline verdict caching, test
+pruning, operator reduction, mutation-score policy change, timeout increase or CI watcher is added.
+Earlier statements above describe their historical checkpoints; this section supersedes only their
+pending calibration/admission status.
+
+The final tooling suite passes 56 tests in 7.990s, including the new complete-pair admission test,
+empty assignment validation, cancellation/missing evidence and collision cases. The first sandboxed
+suite attempt was invalid for process tests because ps was denied; the new admission test also
+failed against the old guard as intended. A corrected host run exposed a test expectation that
+incorrectly included the separate default population; the literal now names only affected classes.
+The final host suite is green. Official checksum-verified actionlint1.7.12 passes the changed workflow.
+No Java production/build configuration changes are present; no redundant Gradle or local full PIT
+run is needed for this Python/workflow-only follow-up. The new collector also validates the downloaded real calibration artifacts. A fresh-reader review
+found one stale spec sentence asking for a repeat of the already-completed correction/calibration;
+it now identifies PR154/run46558862949 as satisfying that prerequisite. Actual final CodeRabbit CLI review completed on all eight changed files with zero findings
+(adoption-coderabbit.ndjson). Ordinary source review, local Markdown links and secret scanning also
+pass. Fresh paired CI acceptance for this adoption PR remains pending.
