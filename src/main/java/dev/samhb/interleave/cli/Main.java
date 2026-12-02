@@ -62,15 +62,15 @@ public final class Main {
             if (!values.containsKey("--bytecode") || !values.containsKey("--class-path"))
                 throw new IllegalArgumentException("BYTECODE requires --bytecode <binary-name> and --class-path <directory>");
             String strategy=values.getOrDefault("--strategy","DFS").toUpperCase(java.util.Locale.ROOT);
-            if(!Set.of("DFS","CONTEXT_BOUNDED").contains(strategy) || !values.getOrDefault("--store","exact").equalsIgnoreCase("exact"))
-                throw new IllegalArgumentException("BYTECODE supports exact DFS or CONTEXT_BOUNDED");
+            if(!Set.of("DFS","DPOR","CONTEXT_BOUNDED").contains(strategy) || !values.getOrDefault("--store","exact").equalsIgnoreCase("exact"))
+                throw new IllegalArgumentException("BYTECODE supports exact DFS, DPOR or CONTEXT_BOUNDED");
             int bound=ContextBoundedExplorer.DEFAULT_MAX_PREEMPTIONS;
             if(values.containsKey("--max-preemptions")) {
                 try {bound=Integer.parseInt(values.get("--max-preemptions"));}
                 catch(NumberFormatException invalid){throw new IllegalArgumentException("--max-preemptions requires a non-negative integer");}
                 if(bound<0)throw new IllegalArgumentException("--max-preemptions requires a non-negative integer");
             }
-            if(strategy.equals("DFS") && (iterative || values.containsKey("--max-preemptions")))
+            if(!strategy.equals("CONTEXT_BOUNDED") && (iterative || values.containsKey("--max-preemptions")))
                 throw new IllegalArgumentException("CBS options require --strategy CONTEXT_BOUNDED");
             var program = dev.samhb.interleave.format.BytecodeProgramLoader.load(Paths.get(values.get("--class-path")), values.get("--bytecode"));
             var rows = new BenchmarkHarness(1_000_003,4,Set.of(StoreType.EXACT),Set.of(strategy),bound,iterative).runBytecode(program);
@@ -496,7 +496,7 @@ public final class Main {
         System.out.println("Usage: interleave <bug-name> [flags]");
         System.out.println("       interleave --file <path> [flags]");
         System.out.println("       interleave --source <path.ilv> [flags]");
-        System.out.println("       interleave --bytecode <binary-name> --class-path <directory> [--json] [--strategy DFS|CONTEXT_BOUNDED] [--store exact] [--max-preemptions N] [--iterative-deepening]");
+        System.out.println("       interleave --bytecode <binary-name> --class-path <directory> [--json] [--strategy DFS|DPOR|CONTEXT_BOUNDED] [--store exact] [--max-preemptions N] [--iterative-deepening]");
         System.out.println("       BYTECODE: bounded SC objects/arrays/closed dispatch; no user handlers or host-JVM fallback");
         System.out.println("       interleave --all [flags]");
         System.out.println("       interleave generate --template <id> [flags]");

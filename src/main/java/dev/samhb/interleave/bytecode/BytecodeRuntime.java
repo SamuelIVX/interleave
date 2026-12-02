@@ -37,11 +37,11 @@ public final class BytecodeRuntime {
         return run(program,maxStates,maxTime,Strategy.DFS,dev.samhb.interleave.cb.ContextBoundedExplorer.DEFAULT_MAX_PREEMPTIONS,false);
     }
 
-    /** Runs exact DFS/CBS, with fresh membership per iteration and global external budgets.
+    /** Runs exact DFS/CBS or conservatively admitted DPOR, with fresh membership per iteration and global external budgets.
      * @param program immutable artifact
      * @param maxStates total state budget, zero for unlimited
      * @param maxTime optional duration across all iterations
-     * @param strategy DFS or CONTEXT_BOUNDED
+     * @param strategy DFS, DPOR or CONTEXT_BOUNDED
      * @param maxPreemptions largest CBS bound; DFS requires the default unused allowance
      * @param iterativeDeepening increase bounds from zero until failure or exhaustion
      * @return actual selected iteration's witnesses and total work
@@ -50,15 +50,16 @@ public final class BytecodeRuntime {
      * @throws ArithmeticException if the duration cannot be represented in milliseconds */
     public static TestResult run(BytecodeProgram program,long maxStates,Duration maxTime,Strategy strategy,int maxPreemptions,boolean iterativeDeepening) {
         Objects.requireNonNull(program);if(maxStates<0 || maxPreemptions<0)throw new IllegalArgumentException("Negative search bound");
-        if(strategy!=Strategy.DFS && strategy!=Strategy.CONTEXT_BOUNDED || strategy==Strategy.DFS && (iterativeDeepening || maxPreemptions!=dev.samhb.interleave.cb.ContextBoundedExplorer.DEFAULT_MAX_PREEMPTIONS))
-            throw new IllegalArgumentException("Bytecode requires exact DFS or CBS");
+        if(strategy!=Strategy.DFS && strategy!=Strategy.CONTEXT_BOUNDED && strategy!=Strategy.DPOR || strategy!=Strategy.CONTEXT_BOUNDED && (iterativeDeepening || maxPreemptions!=dev.samhb.interleave.cb.ContextBoundedExplorer.DEFAULT_MAX_PREEMPTIONS))
+            throw new IllegalArgumentException("Bytecode requires exact DFS, DPOR or CBS");
         long started=System.nanoTime(),before=usedHeap(),startedMillis=System.currentTimeMillis();
         Long millis=maxTime==null ? null : maxTime.toMillis();long totalStates=0;
+        var admission=strategy==Strategy.DPOR ? BytecodeDporAnalysis.analyze(program) : null;
         BytecodeExplorer.Result result;Integer selectedBound=null;
         for(long iteration=iterativeDeepening ? 0 : maxPreemptions;;iteration++) {
             selectedBound=strategy==Strategy.CONTEXT_BOUNDED ? (int)iteration : null;
             Duration remaining=remainingTime(millis,System.currentTimeMillis()-startedMillis);
-            var explorer=new BytecodeExplorer(program,BytecodeScheduler.Mode.BATCHED,remaining,true,selectedBound);
+            var explorer=new BytecodeExplorer(program,BytecodeScheduler.Mode.BATCHED,remaining,true,selectedBound,admission!=null && admission.admitted() ? admission : null);
             result=explorer.explore(maxStates==0 ? Long.MAX_VALUE : Math.max(0,maxStates-totalStates));
             totalStates+=result.metrics().states();
             boolean failure=result.witnesses().stream().anyMatch(w->Set.of(BytecodeExplorer.Kind.CHECK_FALSE,BytecodeExplorer.Kind.UNCAUGHT_EXCEPTION,BytecodeExplorer.Kind.DEADLOCK).contains(w.outcome().kind()));
@@ -69,7 +70,7 @@ public final class BytecodeRuntime {
         var completed=new ArrayList<TraceRecord>();var incomplete=new ArrayList<TraceRecord>();
         ResourceLimitReason resource=null;
         for(var witness:result.witnesses()) {
-            var trace=record(program,witness,identity(program,selectedBound));switch(trace.outcome()) {
+            var trace=record(program,witness,identity(program,selectedBound,admission));switch(trace.outcome()) {
                 case VIOLATION->failed.add(trace);case DEADLOCK->deadlocked.add(trace);
                 case COMPLETED->completed.add(trace);case INCOMPLETE->incomplete.add(trace);
             }
@@ -113,11 +114,21 @@ public final class BytecodeRuntime {
      * @param bound CBS iteration bound, or null for DFS
      * @return complete replay identity */
     static BytecodeEvidence.Identity identity(BytecodeProgram program,Integer bound) {
+        return identity(program,bound,null);
+    }
+
+    /** Binds requested/effective traversal to the deterministic admission result.
+     * @param program immutable artifact
+     * @param bound actual CBS iteration bound
+     * @param admission DPOR decision, absent for other strategies
+     * @return exact public search identity */
+    static BytecodeEvidence.Identity identity(BytecodeProgram program,Integer bound,BytecodeDporAnalysis.Decision admission) {
         var actors=new ArrayList<BytecodeEvidence.Actor>();
         for(int actor=0;actor<program.actors.size();actor++)actors.add(new BytecodeEvidence.Actor(actor,method(program.actors.get(actor))));
         var checks=program.checks.stream().map(check->new BytecodeEvidence.Check(method(check.method()),check.always() ? "ALWAYS" : "FINAL")).toList();
         return new BytecodeEvidence.Identity(program.artifactDigest(),program.profileVersion(),program.modelClass(),actors,checks,
-            program.limits(),"BATCHED",bound==null ? "DFS" : "CONTEXT_BOUNDED",bound==null ? "DFS" : "CONTEXT_BOUNDED",null,bound);
+            program.limits(),"BATCHED",admission!=null ? "DPOR" : bound==null ? "DFS" : "CONTEXT_BOUNDED",
+            admission!=null ? admission.admitted() ? "DPOR" : "DFS" : bound==null ? "DFS" : "CONTEXT_BOUNDED",admission==null ? null : admission.reason(),bound);
     }
 
     /** Converts a genuine retained witness without reexecuting cancelled or faulted model code.
@@ -127,7 +138,7 @@ public final class BytecodeRuntime {
      * @return public immutable trace */
     private static TraceRecord record(BytecodeProgram program,BytecodeExplorer.Witness witness,BytecodeEvidence.Identity identity) {
         var transitions=witness.schedule().stream().map(selection->transition(program,selection)).toList();
-        var terminal=terminal(witness.outcome());var evidence=new BytecodeEvidence(identity.maxPreemptions()==null ? 3 : 4,identity,transitions,witness.snapshots(),terminal,null);
+        var terminal=terminal(witness.outcome());var evidence=new BytecodeEvidence(identity.requestedStrategy().equals("DPOR") ? 5 : identity.maxPreemptions()==null ? 3 : 4,identity,transitions,witness.snapshots(),terminal,null);
         var choices=witness.schedule().stream().map(BytecodeExplorer.Selection::actor).toList();
         var outcomes=witness.schedule().stream().map(BytecodeRuntime::stepOutcome).toList();
         return new TraceRecord(choices,outcomes,traceOutcome(terminal),program.artifactDigest(),

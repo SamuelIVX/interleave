@@ -199,8 +199,9 @@ function normalizeBytecode(raw){
   const location = x => method(x) && integer(x.bci);
   const identity = x => {
     if(!object(x) || !digest(x.artifactDigest) || !['BYTECODE-SC-1','BYTECODE-SC-2','BYTECODE-SC-3','BYTECODE-SC-4','BYTECODE-SC-5'].includes(x.profileVersion) || !text(x.modelClass) || x.mode!=='BATCHED' ||
-      !['DFS','CONTEXT_BOUNDED'].includes(x.requestedStrategy) || x.effectiveStrategy!==x.requestedStrategy || x.fallbackReason!=null || !Array.isArray(x.actors) ||
+      !['DFS','DPOR','CONTEXT_BOUNDED'].includes(x.requestedStrategy) || !Array.isArray(x.actors) ||
       x.actors.length<1 || x.actors.length>8 || !Array.isArray(x.checks) || x.checks.length>65536) fail();
+    if(x.requestedStrategy==='DPOR' ? !((x.effectiveStrategy==='DPOR' && x.fallbackReason==null) || (x.effectiveStrategy==='DFS' && text(x.fallbackReason) && x.fallbackReason.trim().length>0)) : x.effectiveStrategy!==x.requestedStrategy || x.fallbackReason!=null)fail();
     if(x.requestedStrategy==='CONTEXT_BOUNDED' ? !integer(x.maxPreemptions) || x.maxPreemptions>2147483647 : x.maxPreemptions!=null)fail();
     x.actors.forEach((a,i)=>{if(!object(a) || a.id!==i || !method(a.method) || a.method.descriptor!=='()V')fail();});
     x.checks.forEach(c=>{if(!object(c) || !method(c.method) || c.method.descriptor!=='()Z' || !['ALWAYS','FINAL'].includes(c.when))fail();});
@@ -227,7 +228,7 @@ function normalizeBytecode(raw){
     if(t.check){const c=t.check;if(c.kind!==checkKind || !method(c.check) || !location(c.location) || (c.fault!=null)!==(checkKind==='ERROR') || (c.cutoff!=null)!==(checkKind==='LIMIT'))fail();if(c.fault)fault(c.fault);if(c.cutoff)cutoff(c.cutoff);}
     if((t.waits.length>0)!==(t.kind==='DEADLOCK'))fail();
     t.waits.forEach(w=>{if(!object(w) || !integer(w.actor) || w.actor>7 || !integer(w.owner) || w.owner>7 || !text(w.monitor) || !integer(w.depth) || w.depth<1)fail();});
-    if((t.interruption!=null)!==(t.kind==='INTERRUPTED') || (t.interruption!=null && !['MAX_STATES','MAX_TIME','KEY_BYTES','CANCELLED'].includes(t.interruption)))fail();
+    if((t.interruption!=null)!==(t.kind==='INTERRUPTED') || (t.interruption!=null && !['MAX_STATES','MAX_TIME','KEY_BYTES','CANCELLED','DPOR_CERTIFICATE_CONTRADICTION'].includes(t.interruption)))fail();
     return outcomes[t.kind];
   };
   const opcodes=new Set('NOP POP POP2 DUP DUP_X1 DUP_X2 DUP2 DUP2_X1 DUP2_X2 SWAP IADD ISUB IMUL IDIV IREM INEG ISHL ISHR IUSHR IAND IOR IXOR I2B I2C I2S MONITORENTER MONITOREXIT ATHROW IFEQ IFNE IFLT IFGE IFGT IFLE IF_ICMPEQ IF_ICMPNE IF_ICMPLT IF_ICMPGE IF_ICMPGT IF_ICMPLE IF_ACMPEQ IF_ACMPNE IFNULL IFNONNULL GOTO GOTO_W ACONST_NULL ICONST_M1 ICONST_0 ICONST_1 ICONST_2 ICONST_3 ICONST_4 ICONST_5 BIPUSH SIPUSH LDC LDC_W ILOAD ALOAD ISTORE ASTORE ILOAD_W ALOAD_W ISTORE_W ASTORE_W IINC IINC_W IRETURN ARETURN RETURN LOOKUPSWITCH TABLESWITCH GETFIELD PUTFIELD GETSTATIC PUTSTATIC INVOKESTATIC INVOKESPECIAL INVOKEVIRTUAL INVOKEINTERFACE INVOKEDYNAMIC NEW NEWARRAY ANEWARRAY MULTIANEWARRAY ARRAYLENGTH IALOAD BALOAD CALOAD SALOAD AALOAD IASTORE BASTORE CASTORE SASTORE AASTORE CHECKCAST INSTANCEOF'.split(' '));
@@ -250,10 +251,12 @@ function normalizeBytecode(raw){
   const trace = t => {
     if(!object(t) || t.programKind!=='BYTECODE' || ['sourceDigest','executedSteps','failure','cutoff'].some(k=>Object.hasOwn(t,k)))fail();
     const d=t.bytecodeEvidence;
-    if(!object(d) || ![1,2,3,4].includes(d.version))fail();identity(d.identity);
+    if(!object(d) || ![1,2,3,4,5].includes(d.version))fail();identity(d.identity);
+    if((d.version===5)!==(d.identity.requestedStrategy==='DPOR'))fail();
     if((d.version===4)!==(d.identity.requestedStrategy==='CONTEXT_BOUNDED'))fail();
     if(d.version>=3 ? d.identity.profileVersion!=='BYTECODE-SC-5' : d.version===2 ? !['BYTECODE-SC-3','BYTECODE-SC-4'].includes(d.identity.profileVersion) : !['BYTECODE-SC-1','BYTECODE-SC-2'].includes(d.identity.profileVersion))fail();
     for(const end of [d.terminal,d.replayObservation].filter(x=>x!=null)){
+      if(end.interruption==='DPOR_CERTIFICATE_CONTRADICTION' && (d.identity.requestedStrategy!=='DPOR' || d.identity.effectiveStrategy!=='DPOR'))fail();
       if(end.cutoff?.reason==='PREEMPTION_BOUND' && (d.version!==4 || end.cutoff.limit!==d.identity.maxPreemptions || end.cutoff.required!==1 || end.cutoff.remaining!==0 || end.cutoff.budgetOwner!==end.actor))fail();
       if(d.version>=2){
         if(end.cutoff && (end.cutoff.budgetOwner==null || end.cutoff.budgetOwner===-4 || end.cutoff.budgetOwner>=d.identity.actors.length))fail();
@@ -285,8 +288,8 @@ function normalizeBytecode(raw){
   if(Array.isArray(raw.threads)){
     const t=trace(raw);return {trace:t,meta:{programKind:'BYTECODE',verdict:t.outcome,bug:t.bytecodeEvidence.identity.modelClass,storeType:'EXACT',strategy:t.bytecodeEvidence.identity.effectiveStrategy,preemptionsUsed:t.bytecodeEvidence.identity.maxPreemptions}};
   }
-  if(raw.programKind!=='BYTECODE' || raw.storeType!=='EXACT' || !['DFS','CONTEXT_BOUNDED'].includes(raw.strategy) || raw.requestedStrategy!==raw.strategy || raw.effectiveStrategy!==raw.strategy || raw.fallbackReason!=null || raw.symmetryReduction===true || typeof raw.limitExceeded!=='boolean' || typeof raw.hasViolation!=='boolean')fail();
-  identity(raw.bytecodeIdentity);if(raw.bytecodeIdentity.effectiveStrategy!==raw.strategy)fail();
+  if(raw.programKind!=='BYTECODE' || raw.storeType!=='EXACT' || !['DFS','DPOR','CONTEXT_BOUNDED'].includes(raw.strategy) || raw.requestedStrategy!==raw.strategy || raw.symmetryReduction===true || typeof raw.limitExceeded!=='boolean' || typeof raw.hasViolation!=='boolean')fail();
+  identity(raw.bytecodeIdentity);if(raw.bytecodeIdentity.requestedStrategy!==raw.strategy || raw.bytecodeIdentity.effectiveStrategy!==raw.effectiveStrategy || (raw.bytecodeIdentity.fallbackReason ?? null)!==(raw.fallbackReason ?? null))fail();
   if(Object.hasOwn(raw,'preemptionsUsed') && raw.preemptionsUsed!==(raw.bytecodeIdentity.maxPreemptions ?? null))fail();
   const buckets=['failingTraces','deadlockedTraces','incompleteTraces','completedTraces'];
   const expected=['VIOLATION','DEADLOCK','INCOMPLETE','COMPLETED'];
@@ -530,6 +533,7 @@ function renderHeader(){
     parts.push(addKV('profile', `BYTECODE ${data.identity.profileVersion}`));
     parts.push(addKV('artifact', data.identity.artifactDigest));
     parts.push(addKV('traversal', `${data.identity.requestedStrategy} → ${data.identity.effectiveStrategy}`));
+    if(data.identity.fallbackReason!=null)parts.push(addKV('fallback', capStr(data.identity.fallbackReason)));
     if(data.identity.maxPreemptions!=null)parts.push(addKV('preemption bound', data.identity.maxPreemptions));
     parts.push(addKV('terminal', end.kind));
     if(end.fault)parts.push(addKV('fault', `${capStr(end.fault.type)} at ${at(end.fault.location)}`));

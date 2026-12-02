@@ -76,7 +76,8 @@ public final class ReportWriter {
                 var run = row.bytecodeResult();
                 sb.append("## BYTECODE evidence\n\nArtifact: `").append(run.bytecodeIdentity().artifactDigest())
                     .append("` · profile `").append(run.bytecodeIdentity().profileVersion())
-                    .append("` · requested/effective ").append(run.bytecodeIdentity().requestedStrategy())
+                    .append("` · requested/effective ").append(run.bytecodeIdentity().requestedStrategy()).append(" → ").append(run.bytecodeIdentity().effectiveStrategy())
+                    .append(run.bytecodeIdentity().fallbackReason()==null ? "" : " · fallback "+run.bytecodeIdentity().fallbackReason())
                     .append(row.preemptionsUsed()==null ? "" : " · bound "+row.preemptionsUsed()).append(" · EXACT · ").append(row.verdict()).append("\n\n");
                 sb.append("Witness details (real method/BCI locations, monitor waits, checks and cutoffs):\n\n```json\n")
                     .append(run.toJson()).append("\n```\n\n");

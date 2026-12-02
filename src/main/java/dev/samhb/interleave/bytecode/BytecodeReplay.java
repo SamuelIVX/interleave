@@ -22,7 +22,7 @@ final class BytecodeReplay {
     static TraceRecord replay(BytecodeProgram program,TraceRecord record) {
         Objects.requireNonNull(program);Objects.requireNonNull(record);cancelled();
         var data=record.bytecodeEvidence();
-        if(data==null || (data.version()!=3 && data.version()!=4) || record.evidence()!=null || !BytecodeRuntime.identity(program,data.identity().maxPreemptions()).equals(data.identity())
+        if(data==null || (data.version()!=3 && data.version()!=4 && data.version()!=5) || record.evidence()!=null || !BytecodeRuntime.identity(program,data.identity().maxPreemptions(),data.identity().requestedStrategy().equals("DPOR") ? BytecodeDporAnalysis.analyze(program) : null).equals(data.identity())
             || !program.artifactDigest().equals(record.programHash()))throw corrupt("Bytecode artifact/model/declaration/profile/limits/mode mismatch");
         if(data.transitions().size()!=record.threadIds().size() || record.outcomes().size()!=record.threadIds().size()
             || data.snapshots().size()!=record.threadIds().size()+1 || record.states().size()!=data.snapshots().size())throw corrupt("Misaligned bytecode record");

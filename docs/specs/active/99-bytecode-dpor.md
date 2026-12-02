@@ -1,10 +1,10 @@
-<!-- Roadmap #12 / 99: implementation milestone specification; no production implementation in this PR. -->
+<!-- Roadmap #12 / 99: implementation milestone. -->
 # Spec 99: Conservatively admitted bytecode DPOR
 
 ## Objective
 
 Deliver conservatively admitted bytecode dpor as one coherent stage of bounded Java bytecode checking.
-**Type: delta. Status: specified, not implemented or measured.** The
+**Type: delta. Status: implemented locally; verification and pending CI acceptance are recorded in the [implementation ledger](../../measurements/99-bytecode-dpor.md).** The
 [shared #12 contract](../../plans/bytecode-contract.md) is normative for common semantics, limits,
 interface signatures, profile exclusions, phase ownership and verification. This spec owns 99 only.
 
@@ -115,8 +115,7 @@ choose existing equivalent modules at implementation after connected-source insp
 - [verified] Planning main is `2a242c4`; the existing engine has immutable Program, forward SourceStep
 continuations and source-specific evidence. The shared contract records inspected integration constraints.
 - [approved decision] This milestone and the shared contract define the selected behavior/release boundary.
-- [unverified] This milestone's bytecode implementation, measurements, compiler/runtime acceptance and
-mutation results. No authoring review establishes those results.
+- [implementation evidence] The [ledger](../../measurements/99-bytecode-dpor.md) records the deliberately narrow certificate domain, preservation argument, actual reduction measurements and verification. Broader acyclic behavior remains eligible for explicit exhaustive fallback; no authoring review establishes runtime correctness.
 
 ## Tests
 
@@ -124,7 +123,7 @@ mutation results. No authoring review establishes those results.
 `dynamicSleepProductsMatchExactEnumeration` (R3), `acyclicDisjointWritesActuallyReduce` (R4),
 `allConsumersReportRequestedAndEffectiveTraversal` (R5). Kill omitted dispatch alternatives,
 underestimated intrinsic/unwind costs, fuel-only independence, lost sleep context and false optimized labels.
-These are intended behavioral contracts/test names, not tests already implemented or executed.
+These names define the original behavioral contracts; the implementation ledger records actual test cases and executed verification.
 Use independent expected values/oracles, preserve distinct regression cases and save generated seeds.
 
 ## Constraints
