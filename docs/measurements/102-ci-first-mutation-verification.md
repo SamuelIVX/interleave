@@ -31,10 +31,11 @@ No memory saving or delivered PR speedup is claimed.
   separately. Manual dispatch uses main's controller and same-repository reachable/ancestral SHAs.
 - The affected population is the Spec 102 frozen bytecode/consumer set; default state/CBS remains a
   distinct population. All eligible tests and mutation operators remain available.
-- Full mode currently supplies acceptance. Routine PRs use `calibrate: false`; calibration is explicit
-  manual dispatch. Historical bootstrap runs also requested two four-shard trials. When requested,
-  all trials are required at max four concurrent jobs and one minion per affected job; a failed or
-  missing trial cannot disappear into the full reference's success.
+- Main's pre-merge gate uses full affected acceptance. This PR uses sharded acceptance: four fresh
+  baseline and four fresh candidate affected assignments, with max four concurrent jobs and one
+  minion per affected job. Build/Javadoc/tests/default PIT remain fresh once per revision.
+  Routine PRs use `calibrate: false`; explicit manual calibration forces full references and two
+  four-shard trials. A failed or missing requested trial cannot disappear into reference success.
 
 ## Test evidence and regression intent
 
@@ -224,10 +225,12 @@ No local PIT or browser rerun is used, and no CI watcher follows publication.
 
 ## Remote acceptance and calibration
 
-After publication, CI must provide fresh full baseline/candidate build/Javadoc/tests/default PIT and
-full affected reports, plus the two requested candidate shard trials. Logs, resolved protocol,
-compiled class snapshots and input fingerprints are uploaded even on failure; uploading is not
-success. Collection rejects missing/failed jobs, wrong revisions/controllers, inconsistent inputs,
+Historical bootstrap publication required fresh full baseline/candidate build/Javadoc/tests/default
+PIT and full affected reports, plus two candidate shard trials; the successful corrected calibration
+is recorded below. Routine acceptance for this PR instead requires fresh build/Javadoc/tests/default
+PIT on both revisions and four complete affected shards per revision, without calibration trials.
+Logs, resolved protocol, compiled class snapshots and input fingerprints are uploaded even on failure;
+uploading is not success. Collection rejects missing/failed jobs, wrong revisions/controllers, inconsistent inputs,
 changed protocol, duplicate identities and raw/engine-total disagreement.
 
 The default population retains the existing ratchet, including its adjudicated equivalent allow-list.

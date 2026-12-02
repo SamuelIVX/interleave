@@ -89,14 +89,21 @@ class SummaryTest(unittest.TestCase):
         context = self.root / 'context.json'
         context.write_text(json.dumps(self.context))
         output = self.root / 'diagnostics/status.json'
+        step_summary = self.root / 'step-summary.md'
+        github_output = self.root / 'github-output'
         command = [sys.executable, '-B', str(Path(__file__).with_name('mutation_summary.py'))]
         args = ['--context', str(context), '--reports', str(self.root / 'reports'),
                 '--validated', str(self.root / 'validated'), '--output', str(output)]
         for key, value in self.steps.items():
             args += ['--' + key, value]
-        result = subprocess.run(command + args, capture_output=True, text=True)
+        env = dict(os.environ, GITHUB_STEP_SUMMARY=str(step_summary), GITHUB_OUTPUT=str(github_output))
+        result = subprocess.run(command + args, env=env, capture_output=True, text=True)
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual('failed', json.loads(output.read_text())['verdict'])
-        result = subprocess.run(command + ['--enforce', str(output)], capture_output=True, text=True)
+        self.assertEqual('verdict=failed\n', github_output.read_text())
+        self.assertEqual('Mutation validation decision: failed — Analysis did not succeed: cancelled; '
+                         'comparison not accepted (final gate enforcement follows required publication)\n',
+                         step_summary.read_text())
+        result = subprocess.run(command + ['--enforce', str(output)], env=env, capture_output=True, text=True)
         self.assertNotEqual(0, result.returncode)
         self.assertIn('cancelled', result.stderr)
