@@ -1,10 +1,10 @@
-<!-- Roadmap #12 / 98: implementation milestone specification; no production implementation in this PR. -->
+<!-- Roadmap #12 / 98: exact CBS implementation; local evidence and pending CI are recorded in the ledger. -->
 # Spec 98: Exact bytecode context-bounded search
 
 ## Objective
 
 Deliver exact bytecode context-bounded search as one coherent stage of bounded Java bytecode checking.
-**Type: delta. Status: specified, not implemented or measured.** The
+**Type: delta. Status: implemented; local verification and pending CI acceptance are recorded in the [implementation ledger](../../measurements/98-bytecode-cbs.md).** The
 [shared #12 contract](../../plans/bytecode-contract.md) is normative for common semantics, limits,
 interface signatures, profile exclusions, phase ownership and verification. This spec owns 98 only.
 
@@ -105,11 +105,12 @@ choose existing equivalent modules at implementation after connected-source insp
 
 ## Current State
 
+- [verified implementation] Starts from merged main `5426b583b0093799b0d9fc5d587d703a1ce5d6df` (PR152), after calibrated Spec102 adoption. CBS uses exact last-actor/cost contexts and does not prune higher-cost cutoff obligations through dominance. The implementation ledger records actual local checks; new-PR full paired acceptance remains pending.
+
 - [verified] Planning main is `2a242c4`; the existing engine has immutable Program, forward SourceStep
 continuations and source-specific evidence. The shared contract records inspected integration constraints.
 - [approved decision] This milestone and the shared contract define the selected behavior/release boundary.
-- [unverified] This milestone's bytecode implementation, measurements, compiler/runtime acceptance and
-mutation results. No authoring review establishes those results.
+- [historical authoring state] Implementation and measurements were absent at specification publication. Authoring review established no runtime or mutation evidence; the implementation ledger now owns actual verification and remaining gates.
 
 ## Tests
 
@@ -146,6 +147,6 @@ publication; record completed/quota/error status through agent-setup without inv
 - 94B/95/96/97: review the batching preservation argument for every newly admitted behavior; 99/100/101:
 review reduction admission/resource/product obligations in addition to runtime tests.
 
-The specification-only PR runs document/link/structure validation, reader review and required actual
+Historical specification-publication guidance: the specification-only PR runs document/link/structure validation, reader review and required actual
 CodeRabbit invocations. It does not run Java/PIT/browser feature checks for code that does not exist.
 After publishing this milestone's implementation PR, report its link and stop; do not watch CI.

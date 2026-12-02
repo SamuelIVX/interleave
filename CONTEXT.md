@@ -31,3 +31,5 @@ _Avoid_: source span for bytecode evidence.
 **Analysis protocol**: The toolchain, eligible tests, operators, harness policy and execution settings under which mutation outcomes are observed. Source and runtime inputs identify the particular revision analyzed under that protocol.
 
 **Acceptance aggregate**: A complete validated mutation population for one immutable revision and one consistent set of production, test and runtime inputs. It may combine disjoint execution assignments; focused feedback under changed inputs is a separate observation.
+
+**Preemption**: A scheduling change away from a still-enabled prior actor. Blocking or termination forces a zero-cost switch; a pending terminal event remains enabled until selected. CBS retains last actor and exact cost alongside canonical model state.

@@ -22,29 +22,42 @@ final class BytecodeReplay {
     static TraceRecord replay(BytecodeProgram program,TraceRecord record) {
         Objects.requireNonNull(program);Objects.requireNonNull(record);cancelled();
         var data=record.bytecodeEvidence();
-        if(data==null || data.version()!=3 || record.evidence()!=null || !BytecodeRuntime.identity(program).equals(data.identity())
+        if(data==null || (data.version()!=3 && data.version()!=4) || record.evidence()!=null || !BytecodeRuntime.identity(program,data.identity().maxPreemptions()).equals(data.identity())
             || !program.artifactDigest().equals(record.programHash()))throw corrupt("Bytecode artifact/model/declaration/profile/limits/mode mismatch");
         if(data.transitions().size()!=record.threadIds().size() || record.outcomes().size()!=record.threadIds().size()
             || data.snapshots().size()!=record.threadIds().size()+1 || record.states().size()!=data.snapshots().size())throw corrupt("Misaligned bytecode record");
         var scheduler=new BytecodeScheduler(program,BytecodeScheduler.Mode.BATCHED);var state=program.initialState();
         var snapshots=new ArrayList<BytecodeEvidence.Snapshot>();var transitions=new ArrayList<BytecodeEvidence.Transition>();
         verifySnapshot(record,data,state,0,snapshots);
-        var observation=observe(program,state);
+        var observation=observe(program,state);int lastActor=-1,cost=0;Integer bound=data.identity().maxPreemptions();
         for(int index=0;index<record.threadIds().size();index++) {
             cancelled();if(observation!=null)throw corrupt("Trailing bytecode choices after an earlier terminal observation");
             int actor=record.threadIds().get(index);
-            if(!scheduler.choices(state).contains(actor))throw new IllegalScheduleException("Bytecode actor is not enabled: "+actor);
+            var choices=scheduler.choices(state);
+            if(!choices.contains(actor))throw new IllegalScheduleException("Bytecode actor is not enabled: "+actor);
+            if(bound!=null && actor!=lastActor && choices.contains(lastActor)) {
+                if(cost==bound)throw corrupt("Executed choice exceeds preemption bound");
+                cost++;
+            }
+            lastActor=actor;
             var step=scheduler.advance(state,actor);var selection=new BytecodeExplorer.Selection(actor,step.executed());
             var actual=BytecodeRuntime.transition(program,selection);
             if(!actual.equals(data.transitions().get(index)) || BytecodeRuntime.stepOutcome(selection)!=record.outcomes().get(index))throw corrupt("Bytecode operation/outcome mismatch at transition "+index);
             transitions.add(actual);state=step.state();verifySnapshot(record,data,state,index+1,snapshots);observation=observe(program,state);
         }
-        var actualTerminal=BytecodeRuntime.terminal(observation);var original=data.terminal();
+        var original=data.terminal();
+        if(original.cutoff()!=null && original.cutoff().reason().equals("PREEMPTION_BOUND")) {
+            var choices=scheduler.choices(state);int omitted=original.actor();
+            if(observation!=null || bound==null || cost!=bound || omitted==lastActor
+                || !choices.contains(lastActor) || !choices.contains(omitted))throw corrupt("Invalid preemption omission");
+            observation=BytecodeExplorer.preemptionCutoff(program,state,omitted,bound);
+        }
+        var actualTerminal=BytecodeRuntime.terminal(observation);
         if(original.kind().equals("INTERRUPTED")) {
             if(record.outcome()!=TraceOutcome.INCOMPLETE)throw corrupt("External bytecode interruption was upgraded");
         } else if(!original.equals(actualTerminal) || record.outcome()!=BytecodeRuntime.traceOutcome(actualTerminal))throw corrupt("Bytecode terminal/check/monitor/cutoff mismatch");
         if(data.replayObservation()!=null && !data.replayObservation().equals(actualTerminal))throw corrupt("Changed bytecode replay observation");
-        var replayed=new BytecodeEvidence(data.version(),BytecodeRuntime.identity(program),transitions,snapshots,original,actualTerminal);
+        var replayed=new BytecodeEvidence(data.version(),data.identity(),transitions,snapshots,original,actualTerminal);
         return new TraceRecord(record.threadIds(),record.outcomes(),record.outcome(),program.artifactDigest(),
             snapshots.stream().map(BytecodeSnapshots::display).toList(),null,replayed);
     }

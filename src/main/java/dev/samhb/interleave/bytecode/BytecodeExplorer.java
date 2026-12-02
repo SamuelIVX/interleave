@@ -1,4 +1,4 @@
-/** Internal exact DFS over complete bytecode states; source Configuration and its forward PCs stay unchanged. */
+/** Internal exact DFS/CBS over complete bytecode states; source Configuration and its forward PCs stay unchanged. */
 package dev.samhb.interleave.bytecode;
 
 import java.util.*;
@@ -128,14 +128,19 @@ final class BytecodeExplorer {
         /** Owned committed state. */ final BytecodeState state;
         /** Concrete path to this state. */ final Path path;
         /** Pure enabled original actor identities. */ final List<Integer> choices;
+        /** Last selected actor, or -1 at the root. */ final int lastActor;
+        /** Exact preemption cost reaching this frame. */ final int cost;
         /** Next untried actor choice. */ int next;
         /** Creates one stack frame.
          * @param state committed state
          * @param path concrete prefix
-         * @param choices enabled choices */
-        Frame(BytecodeState state,Path path,List<Integer> choices){this.state=state;this.path=path;this.choices=choices;}
+         * @param choices enabled choices
+         * @param lastActor prior selected actor
+         * @param cost accumulated preemptions */
+        Frame(BytecodeState state,Path path,List<Integer> choices,int lastActor,int cost){this.state=state;this.path=path;this.choices=choices;this.lastActor=lastActor;this.cost=cost;}
     }
 
+    /** Optional exact context bound; null preserves ordinary DFS membership. */ private final Integer maxPreemptions;
     /** Immutable validated artifact. */ private final BytecodeProgram program;
     /** Public evidence capture is opt-in; internal measurements retain their existing work. */ private final boolean captureEvidence;
     /** Millisecond boundary deadline, null when absent. */ private final Long maxTimeMillis;
@@ -173,11 +178,23 @@ final class BytecodeExplorer {
      * @param captureEvidence whether to retain immutable boundary diagnostics
      */
     BytecodeExplorer(BytecodeProgram program,BytecodeScheduler.Mode mode,java.time.Duration maxTime,boolean captureEvidence) {
+        this(program,mode,maxTime,captureEvidence,null);
+    }
+
+    /** Creates exact DFS or the full last-actor/cost product for CBS.
+     * @param program validated model
+     * @param mode fixed scheduling granularity
+     * @param maxTime optional external deadline
+     * @param captureEvidence retain public snapshots
+     * @param maxPreemptions nonnegative bound, or null for DFS */
+    BytecodeExplorer(BytecodeProgram program,BytecodeScheduler.Mode mode,java.time.Duration maxTime,boolean captureEvidence,Integer maxPreemptions) {
+        if(maxPreemptions!=null && maxPreemptions<0)throw new IllegalArgumentException("Negative preemption bound");
+        this.maxPreemptions=maxPreemptions;
         this.program=Objects.requireNonNull(program);scheduler=new BytecodeScheduler(program,mode);
         this.captureEvidence=captureEvidence;this.maxTimeMillis=maxTime==null ? null : maxTime.toMillis();
     }
 
-    /** Runs exact DFS with a64MiB canonical-payload safety budget.
+    /** Runs exact traversal with a64MiB canonical-payload safety budget.
      * @param maxStates admitted state budget
      * @return complete or honestly interrupted run */
     Result explore(long maxStates){return explore(new Budget(maxStates,64L*1024*1024));}
@@ -191,20 +208,27 @@ final class BytecodeExplorer {
         encodingCalls=encodingBytes=encodingNanos=keyBytes=checkInvocations=checkInstructions=0;traversalComplete=true;
         startedMillis=System.currentTimeMillis();initialSnapshot=null;
         var initial=program.initialState();sharing=BytecodeSharing.refresh(initial);
-        var stack=new ArrayDeque<Frame>();var root=visit(initial,null,budget);
+        var stack=new ArrayDeque<Frame>();var root=visit(initial,null,budget,-1,0);
         if(root!=null)stack.push(root);
         while(traversalComplete && !stack.isEmpty()) {
             var frame=stack.peek();
             if(frame.next==frame.choices.size()){stack.pop();continue;}
             String stop=stopReason();if(stop!=null){interrupt(frame.state,frame.path,stop);break;}
             int actor=frame.choices.get(frame.next++);BytecodeScheduler.Transition transition;
+            int cost=frame.cost;
+            if(maxPreemptions!=null && actor!=frame.lastActor && frame.choices.contains(frame.lastActor)) {
+                if(cost==maxPreemptions) {
+                    recordOutcome(frame.state,frame.path,preemptionCutoff(program,frame.state,actor,maxPreemptions));continue;
+                }
+                cost++;
+            }
             try {transition=scheduler.advance(frame.state,actor);}
             catch(java.util.concurrent.CancellationException cancelled){interrupt(frame.state,frame.path,"CANCELLED");break;}
             if(transition.kind()==OpcodeExecutor.Kind.BLOCKED)throw new IllegalStateException("Pure choice became disabled");
             transitions++;instructions+=transition.instructions();sharing=sharing.plus(transition.sharing());
             opcodes+=transition.executed().stream().filter(e->e.opcode()!=null).count();
             var path=new Path(frame.path,new Selection(actor,transition.executed()),null);
-            var next=visit(transition.state(),path,budget);if(next!=null)stack.push(next);
+            var next=visit(transition.state(),path,budget,actor,cost);if(next!=null)stack.push(next);
         }
         return new Result(new ArrayList<>(witnesses.values()),traversalComplete,
             new Metrics(states,transitions,opcodes,instructions,encodingCalls,encodingBytes,encodingNanos,keyBytes,checkInvocations,checkInstructions,sharing));
@@ -214,15 +238,22 @@ final class BytecodeExplorer {
      * @param state owned successor
      * @param path selected prefix
      * @param budget checker budgets
+     * @param lastActor last selected actor
+     * @param cost exact accumulated preemptions
      * @return an expandable frame, otherwise null */
-    private Frame visit(BytecodeState state,Path path,Budget budget) {
+    private Frame visit(BytecodeState state,Path path,Budget budget,int lastActor,int cost) {
         String stop=stopReason();
         if(stop!=null){path=withSnapshot(state,path,state.canonicalBytes());interrupt(state,path,stop);return null;}
         long start=System.nanoTime();byte[] key=state.canonicalBytes();encodingNanos+=System.nanoTime()-start;
         encodingCalls++;encodingBytes+=key.length;
+        byte[] canonical=key;
+        // Retain every distinct cost context, including those above the minimum: their future
+        // omitted choices are proof obligations even when positive behavior is dominated.
+        if(maxPreemptions!=null)key=java.nio.ByteBuffer.allocate(canonical.length+8).put(canonical).putInt(lastActor).putInt(cost).array();
+        final byte[] membership=key;
         int hash=Arrays.hashCode(key);var bucket=visited.get(hash);
-        if(bucket!=null && bucket.stream().anyMatch(previous->Arrays.equals(previous,key)))return null;
-        path=withSnapshot(state,path,key);
+        if(bucket!=null && bucket.stream().anyMatch(previous->Arrays.equals(previous,membership)))return null;
+        path=withSnapshot(state,path,canonical);
         if(states>=budget.maxStates()){interrupt(state,path,"MAX_STATES");return null;}
         if(key.length>budget.maxKeyBytes()-keyBytes){interrupt(state,path,"KEY_BYTES");return null;}
         visited.computeIfAbsent(hash,ignored->new ArrayList<>()).add(key);states++;keyBytes+=key.length;
@@ -232,7 +263,19 @@ final class BytecodeExplorer {
             if(observed.outcome().kind()==Kind.INTERRUPTED)traversalComplete=false;
             recordOutcome(state,path,observed.outcome());return null;
         }
-        return new Frame(state,path,scheduler.choices(state));
+        return new Frame(state,path,scheduler.choices(state),lastActor,cost);
+    }
+
+    /** Describes an enabled choice omitted before execution; neither probes nor witnesses charge fuel.
+     * @param program immutable artifact
+     * @param state committed prefix
+     * @param actor omitted enabled actor
+     * @param bound selected preemption allowance
+     * @return normalized prefix-ending cutoff */
+    static Outcome preemptionCutoff(BytecodeProgram program,BytecodeState state,int actor,int bound) {
+        var location=OpcodeExecutor.probe(program,state,actor).location();
+        var cutoff=new Cutoff("PREEMPTION_BOUND",location,bound,1,0,actor);
+        return BytecodeObservations.outcome(state,Kind.CUTOFF,actor,null,cutoff,null,List.of(),null);
     }
 
     /** Captures owned diagnostics only for public runs and only after a unique boundary is known.

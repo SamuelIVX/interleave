@@ -136,7 +136,7 @@ class BytecodeReleaseTest {
             var args=new java.util.ArrayList<String>(java.util.List.of("--bytecode","Fixture","--class-path",directory.resolve("missing").toString()));
             args.addAll(java.util.List.of(extra));var bad=cli(directory,args.toArray(String[]::new));
             assertEquals(1,bad.getKey(),bad.getValue());
-            assertTrue(bad.getValue().contains("BYTECODE currently supports only --strategy DFS --store exact"),bad.getValue());
+            assertTrue(bad.getValue().contains("BYTECODE supports exact DFS or CONTEXT_BOUNDED"),bad.getValue());
         }
         assertEquals(1,cli(directory,"--bytecode","Fixture").getKey());
         assertEquals(1,cli(directory,"--class-path",classes.toString()).getKey());
@@ -253,7 +253,7 @@ class BytecodeReleaseTest {
     @Test void bytecodeRunnerRejectsForeignCallbacksAndStrategies(@TempDir Path directory) throws Exception {
         var program=BytecodeProgramLoader.load(BytecodeFixtures.compile(directory,17,
             "@Model public class Fixture {public Fixture(){}@Actor(id=0)public void a(){}}"),"Fixture");
-        for(var strategy:dev.samhb.interleave.Strategy.values())if(strategy!=dev.samhb.interleave.Strategy.DFS)
+        for(var strategy:dev.samhb.interleave.Strategy.values())if(strategy!=dev.samhb.interleave.Strategy.DFS && strategy!=dev.samhb.interleave.Strategy.CONTEXT_BOUNDED)
             assertThrows(IllegalArgumentException.class,()->InterleaveRunner.builder().strategy(strategy).build().runBytecode(program));
         assertThrows(IllegalArgumentException.class,()->InterleaveRunner.builder().invariant((state,config)->{throw new AssertionError("foreign property invoked");}).build().runBytecode(program));
         assertThrows(IllegalArgumentException.class,()->InterleaveRunner.builder().stateStoreFactory(()->{throw new AssertionError("foreign store invoked");}).build().runBytecode(program));

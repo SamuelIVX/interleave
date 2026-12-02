@@ -72,7 +72,7 @@ public final class InterleaveRunner implements Serializable {
         this.iterativeDeepening = builder.iterativeDeepening;
     }
 
-    /** Runs a frozen bytecode model with its declared pure checks and owned exact DFS storage.
+    /** Runs a frozen bytecode model with declared pure checks and owned exact DFS/CBS storage.
      * Each run owns fresh execution state. Generic properties/stores, symmetry and unavailable strategies
      * reject before any caller callback can run. Public bytecode execution uses reviewed local batching.
      * @param program immutable metadata-only loaded artifact
@@ -81,9 +81,9 @@ public final class InterleaveRunner implements Serializable {
      * @throws NullPointerException for a null program
      * @throws ArithmeticException if the selected duration cannot be represented in milliseconds */
     public TestResult runBytecode(dev.samhb.interleave.bytecode.BytecodeProgram program) {
-        if(strategy!=Strategy.DFS || invariant!=null || stateStoreExplicit || symmetryReduction || symmetryBackendExplicit || symmetryBits>0)
-            throw new IllegalArgumentException("Bytecode94C requires exact DFS, declared checks and owned storage; generic callbacks and symmetry are unsupported");
-        return dev.samhb.interleave.bytecode.BytecodeRuntime.run(java.util.Objects.requireNonNull(program),maxStates,maxTime);
+        if((strategy!=Strategy.DFS && strategy!=Strategy.CONTEXT_BOUNDED) || invariant!=null || stateStoreExplicit || symmetryReduction || symmetryBackendExplicit || symmetryBits>0)
+            throw new IllegalArgumentException("Bytecode requires exact DFS/CBS, declared checks and owned storage; generic callbacks and symmetry are unsupported");
+        return dev.samhb.interleave.bytecode.BytecodeRuntime.run(java.util.Objects.requireNonNull(program),maxStates,maxTime,strategy,maxPreemptions,iterativeDeepening);
     }
 
     /** Creates membership while preventing an unmarked symmetry result through a custom factory.
