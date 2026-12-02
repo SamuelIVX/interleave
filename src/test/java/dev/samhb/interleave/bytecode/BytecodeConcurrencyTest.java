@@ -9,6 +9,24 @@ import static dev.samhb.interleave.bytecode.BytecodeState.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BytecodeConcurrencyTest {
+    /** Converging return/event schedules must fit their independently counted exact graph.
+     * Each actor has four phases: running, returning, termination pending and terminated.
+     * Their product has 16 states and 24 directed edges; no model-state calculation supplies these literals.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test void exactDfsDeduplicatesConvergingReturns(@TempDir Path directory) throws Exception {
+        var classes=BytecodeFixtures.compile(directory,26,"""
+            @Model public class Fixture {public Fixture(){}
+              @Actor(id=0)public void first(){} @Actor(id=1)public void second(){}}
+            """);
+        var program=BytecodeLoader.load(classes,"Fixture",BytecodeLimits.defaults());
+        var result=new BytecodeExplorer(program,BytecodeScheduler.Mode.REFERENCE).explore(16);
+        assertTrue(result.exhaustive(),"Converging returns must finish within 16 states");
+        assertEquals(16,result.metrics().states());assertEquals(24,result.metrics().transitions());
+        assertEquals(1,result.witnesses().size());
+        assertEquals(BytecodeExplorer.Kind.COMPLETED,result.witnesses().getFirst().outcome().kind());
+    }
+
     /** Shared x++ keeps a scheduling choice between its read and write.
      * @param directory compiler workspace
      * @throws Exception for compiler/resource failures */
@@ -39,6 +57,12 @@ class BytecodeConcurrencyTest {
             }
             """);
         var program=BytecodeLoader.load(classes,"Fixture",BytecodeLimits.defaults());
+        // Independent opcode/event-stage enumeration gives 140 states and 246 enabled edges.
+        // Check exact membership before the retained large-budget integration traversal: broken
+        // equality must fail an assertion without first admitting up to 100,000 duplicate states.
+        var bounded=new BytecodeExplorer(program,BytecodeScheduler.Mode.REFERENCE).explore(140);
+        assertTrue(bounded.exhaustive(),"Exact deduplication must finish within 140 states");
+        assertEquals(140,bounded.metrics().states());assertEquals(246,bounded.metrics().transitions());
         var result=new BytecodeExplorer(program,BytecodeScheduler.Mode.REFERENCE).explore(100000);
         assertTrue(result.traversalComplete());assertTrue(result.exhaustive());
         var values=new TreeSet<Integer>();

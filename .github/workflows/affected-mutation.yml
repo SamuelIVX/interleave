@@ -1,4 +1,4 @@
-# Fresh paired acceptance; calibrated sharding is deliberately not enabled yet (Spec 102).
+# Fresh paired acceptance using calibrated four-shard populations (Spec 102).
 name: Affected mutation
 on:
   workflow_call:
@@ -12,6 +12,9 @@ on:
       head:
         type: string
         required: true
+      mode:
+        type: string
+        default: sharded # Exact calibration: run 46558862949; full remains an explicit fallback.
       calibrate:
         type: boolean
         default: false
@@ -25,6 +28,11 @@ on:
         description: Full candidate SHA, containing base and reachable in this repository
         type: string
         required: true
+      mode:
+        description: Explicit acceptance mode; calibration always uses a full reference
+        type: choice
+        options: [full, sharded]
+        default: sharded
       calibrate:
         description: Compare one full reference with two four-shard trials
         type: boolean
@@ -39,12 +47,16 @@ jobs:
     outputs:
       required: ${{ steps.select.outputs.required }}
       matrix: ${{ steps.plan.outputs.matrix }}
+      mode: ${{ steps.plan.outputs.mode }}
     steps:
       - name: Require main for manual dispatch before checking out controller
         env:
+          MODE: ${{ inputs.mode }}
           EVENT: ${{ github.event_name }}
           DISPATCH_REF: ${{ github.ref }}
-        run: if [ "$EVENT" = workflow_dispatch ]; then test "$DISPATCH_REF" = refs/heads/main; fi
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then test "$DISPATCH_REF" = refs/heads/main; fi
+          case "$MODE" in full|sharded) ;; *) echo 'Unsupported mutation mode' >&2; exit 1 ;; esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || inputs.candidate }}
@@ -120,9 +132,11 @@ jobs:
           BASE: ${{ inputs.base }}
           CANDIDATE: ${{ inputs.candidate }}
           CALIBRATE: ${{ inputs.calibrate }}
+          MODE: ${{ inputs.mode }}
         run: |
           args=(--base "$BASE" --candidate "$CANDIDATE" --base-classes evidence/baseline-build/classes --candidate-classes evidence/candidate-build/classes --base-record evidence/baseline-build/record.json --candidate-record evidence/candidate-build/record.json --output evidence/plan.json)
-          if [ "$CALIBRATE" = true ]; then args+=(--calibrate); fi
+          if [ "$CALIBRATE" = true ]; then MODE=full; args+=(--calibrate); fi
+          args+=(--mode "$MODE")
           python3 controller/tools/mutation.py plan "${args[@]}"
       - name: Upload preparation and failure evidence
         if: always()
@@ -193,55 +207,114 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Require completed dependencies
+      - name: Capture dependency diagnostics before network collection
+        if: always()
         env:
-          EVENT: ${{ github.event_name }}
-          DISPATCH_REF: ${{ github.ref }}
           PREPARE: ${{ needs.prepare.result }}
-          REQUIRED: ${{ needs.prepare.outputs.required }}
           ANALYSIS: ${{ needs.analysis.result }}
+          REQUIRED: ${{ needs.prepare.outputs.required }}
+          MODE: ${{ needs.prepare.outputs.mode }}
           BASE: ${{ inputs.base }}
           CANDIDATE: ${{ inputs.candidate }}
           HEAD: ${{ inputs.head }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          if [ "$EVENT" = workflow_dispatch ]; then test "$DISPATCH_REF" = refs/heads/main; fi
-          test "$PREPARE" = success
-          if [ "$REQUIRED" = true ]; then test "$ANALYSIS" = success; fi
-          if [ "$REQUIRED" != true ]; then printf 'Documentation-only skip: base %s, candidate %s, head %s. No mutation run claimed.\n' "$BASE" "$CANDIDATE" "$HEAD" >> "$GITHUB_STEP_SUMMARY"; fi
+          python3 - <<'PYTHON'
+          import json, os
+          from pathlib import Path
+          context = {key.lower(): os.environ[key] for key in ('PREPARE','ANALYSIS','REQUIRED','MODE','BASE','CANDIDATE','HEAD','RUN_URL')}
+          root = Path('diagnostics')
+          root.mkdir(exist_ok=True)
+          (root / 'context.json').write_text(json.dumps(context, indent=2) + '\n')
+          reason = 'Summary did not complete; inspect dependency and collection results'
+          if context['prepare'] != 'success': reason = 'Preparation did not succeed: ' + context['prepare']
+          elif context['required'] == 'true' and context['analysis'] != 'success': reason = 'Analysis did not succeed: ' + context['analysis']
+          (root / 'status.json').write_text(json.dumps(dict(version=1, context=context, verdict='failed', reason=reason), indent=2) + '\n')
+          PYTHON
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        id: checkout
+        if: ${{ !cancelled() }}
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || inputs.candidate }}
           path: controller
           persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        id: prepared
+        if: always() && (needs.prepare.outputs.required == 'true' || needs.prepare.result != 'success')
+        continue-on-error: true # Final verdict checks outcome; attempt all diagnostic collection first.
+        with:
+          name: mutation-prepared
+          path: reports/prepared
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        id: analysis
+        if: always() && needs.prepare.outputs.required == 'true'
+        continue-on-error: true # Missing evidence cannot pass final validation.
+        with:
+          pattern: mutation-analysis-*
+          path: reports/analysis
+          merge-multiple: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
-        if: needs.prepare.outputs.required == 'true'
+        id: java
+        if: always() && steps.checkout.outcome == 'success' && needs.prepare.outputs.required == 'true' && needs.prepare.result == 'success' && needs.analysis.result == 'success'
         with:
           distribution: temurin
           java-version: '26'
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: needs.prepare.outputs.required == 'true'
-        with:
-          name: mutation-prepared
-          path: reports
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: needs.prepare.outputs.required == 'true'
-        with:
-          pattern: mutation-analysis-*
-          path: reports
-          merge-multiple: true
-      - name: Validate all populations and compare inherited kills
-        if: needs.prepare.outputs.required == 'true'
+      - name: Validate complete populations and artifact assignments
+        id: validate
+        if: always() && needs.prepare.outputs.required == 'true' && needs.prepare.result == 'success' && needs.analysis.result == 'success' && steps.checkout.outcome == 'success' && steps.java.outcome == 'success' && steps.prepared.outcome == 'success' && steps.analysis.outcome == 'success'
+        shell: bash
+        run: python3 controller/tools/mutation.py validate --manifest reports/prepared/plan.json --reports reports --analysis-artifacts reports/analysis --output validated 2>&1 | tee diagnostics/validation.log
+      - name: Compare inherited kills
+        id: compare
+        if: always() && steps.validate.outcome == 'success'
+        shell: bash
+        run: python3 controller/tools/mutation.py compare --baseline validated/baseline --candidate validated/candidate --output validated/comparison.json 2>&1 | tee diagnostics/comparison.log
+      - name: Record validation decision without concealing upstream failures
+        id: report
+        if: always() && steps.checkout.outcome == 'success'
+        env:
+          CHECKOUT: ${{ steps.checkout.outcome }}
+          PREPARED: ${{ steps.prepared.outcome }}
+          ANALYSIS: ${{ steps.analysis.outcome }}
+          JAVA: ${{ steps.java.outcome }}
+          VALIDATE: ${{ steps.validate.outcome }}
+          COMPARE: ${{ steps.compare.outcome }}
         run: |
-          python3 controller/tools/mutation.py validate --manifest reports/plan.json --reports reports --output validated
-          python3 controller/tools/mutation.py compare --baseline validated/baseline --candidate validated/candidate --output validated/comparison.json
-          echo 'Fresh paired mutation checks passed. Unmatched methods still require ledger/PR dispositions; sharding remains disabled pending reviewed calibration.' >> "$GITHUB_STEP_SUMMARY"
-      - name: Upload validated evidence or failure diagnostics
-        if: always() && needs.prepare.outputs.required == 'true'
+          python3 controller/tools/mutation_summary.py --context diagnostics/context.json --reports reports --validated validated --output diagnostics/status.json --checkout "$CHECKOUT" --prepared "$PREPARED" --analysis "$ANALYSIS" --java "$JAVA" --validate "$VALIDATE" --compare "$COMPARE"
+      - name: Upload failure or validation diagnostics
+        id: diagnostics
+        if: always() && (needs.prepare.outputs.required != 'false' || needs.prepare.result != 'success')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mutation-diagnostics
+          path: diagnostics/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Upload completed validated evidence
+        id: validated_upload
+        if: always() && steps.report.outputs.verdict == 'passed' && steps.diagnostics.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: mutation-validated
           path: |
             validated/
-            reports/plan.json
+            reports/prepared/plan.json
           retention-days: 30
           if-no-files-found: error
+      - name: Enforce final acceptance verdict
+        if: always()
+        env:
+          CHECKOUT: ${{ steps.checkout.outcome }}
+          VERDICT: ${{ steps.report.outputs.verdict }}
+          DIAGNOSTICS: ${{ steps.diagnostics.outcome }}
+          VALIDATED: ${{ steps.validated_upload.outcome }}
+        run: |
+          if [ "$CHECKOUT" != success ]; then
+            python3 -c 'import json; print(json.load(open("diagnostics/status.json"))["reason"])'
+            exit 1
+          fi
+          if [ "$VERDICT" = passed ] && { [ "$DIAGNOSTICS" != success ] || [ "$VALIDATED" != success ]; }; then
+            echo 'Required mutation evidence publication failed' >&2
+            exit 1
+          fi
+          python3 controller/tools/mutation_summary.py --enforce diagnostics/status.json
