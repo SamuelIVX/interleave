@@ -199,8 +199,9 @@ function normalizeBytecode(raw){
   const location = x => method(x) && integer(x.bci);
   const identity = x => {
     if(!object(x) || !digest(x.artifactDigest) || !['BYTECODE-SC-1','BYTECODE-SC-2','BYTECODE-SC-3','BYTECODE-SC-4','BYTECODE-SC-5'].includes(x.profileVersion) || !text(x.modelClass) || x.mode!=='BATCHED' ||
-      x.requestedStrategy!=='DFS' || x.effectiveStrategy!=='DFS' || x.fallbackReason!=null || !Array.isArray(x.actors) ||
+      !['DFS','CONTEXT_BOUNDED'].includes(x.requestedStrategy) || x.effectiveStrategy!==x.requestedStrategy || x.fallbackReason!=null || !Array.isArray(x.actors) ||
       x.actors.length<1 || x.actors.length>8 || !Array.isArray(x.checks) || x.checks.length>65536) fail();
+    if(x.requestedStrategy==='CONTEXT_BOUNDED' ? !integer(x.maxPreemptions) || x.maxPreemptions>2147483647 : x.maxPreemptions!=null)fail();
     x.actors.forEach((a,i)=>{if(!object(a) || a.id!==i || !method(a.method) || a.method.descriptor!=='()V')fail();});
     x.checks.forEach(c=>{if(!object(c) || !method(c.method) || c.method.descriptor!=='()Z' || !['ALWAYS','FINAL'].includes(c.when))fail();});
     const ceilings={actorInstructions:4096,actorAllocations:4096,actorHeapCells:65536,maxCallDepth:256,maxArrayLength:4096,maxStringLength:4096,setupInstructions:65536,setupAllocations:4096,setupHeapCells:65536,checkInstructions:16384};
@@ -213,7 +214,7 @@ function normalizeBytecode(raw){
     const keys=Object.keys(a);return keys.length===Object.keys(b).length && keys.every(k=>Object.hasOwn(b,k) && equal(a[k],b[k]));
   };
   const fault = f => {if(!object(f) || !text(f.type) || !location(f.location) || !Array.isArray(f.stack) || !f.stack.length || f.stack.length>256 || !f.stack.every(location))fail();};
-  const cutoff = c => {if(c?.budgetOwner!=null && (!Number.isSafeInteger(c.budgetOwner) || ![-4,-1,0,1,2,3,4,5,6,7].includes(c.budgetOwner)))fail();if(!object(c) || !text(c.reason) || !location(c.location) || !integer(c.limit) || c.limit<1 || !integer(c.required) || c.required<1 || !integer(c.remaining))fail();};
+  const cutoff = c => {if(c?.budgetOwner!=null && (!Number.isSafeInteger(c.budgetOwner) || ![-4,-1,0,1,2,3,4,5,6,7].includes(c.budgetOwner)))fail();if(!object(c) || !text(c.reason) || !location(c.location) || !integer(c.limit) || (c.limit<1 && c.reason!=='PREEMPTION_BOUND') || !integer(c.required) || c.required<1 || !integer(c.remaining))fail();};
   const terminal = (t,replay=false) => {
     const outcomes={COMPLETED:'COMPLETED',DEADLOCK:'DEADLOCK',UNCAUGHT_EXCEPTION:'VIOLATION',CHECK_FALSE:'VIOLATION',CUTOFF:'INCOMPLETE',OBSERVER_ERROR:'INCOMPLETE',OBSERVER_LIMIT:'INCOMPLETE',INTERRUPTED:'INCOMPLETE'};
     if(!object(t) || (!Object.hasOwn(outcomes,t.kind) && !(replay && t.kind==='PREFIX')) || !Array.isArray(t.waits) || t.waits.length>8)fail();
@@ -249,10 +250,12 @@ function normalizeBytecode(raw){
   const trace = t => {
     if(!object(t) || t.programKind!=='BYTECODE' || ['sourceDigest','executedSteps','failure','cutoff'].some(k=>Object.hasOwn(t,k)))fail();
     const d=t.bytecodeEvidence;
-    if(!object(d) || ![1,2,3].includes(d.version))fail();identity(d.identity);
-    if(d.version===3 ? d.identity.profileVersion!=='BYTECODE-SC-5' : d.version===2 ? !['BYTECODE-SC-3','BYTECODE-SC-4'].includes(d.identity.profileVersion) : !['BYTECODE-SC-1','BYTECODE-SC-2'].includes(d.identity.profileVersion))fail();
+    if(!object(d) || ![1,2,3,4].includes(d.version))fail();identity(d.identity);
+    if((d.version===4)!==(d.identity.requestedStrategy==='CONTEXT_BOUNDED'))fail();
+    if(d.version>=3 ? d.identity.profileVersion!=='BYTECODE-SC-5' : d.version===2 ? !['BYTECODE-SC-3','BYTECODE-SC-4'].includes(d.identity.profileVersion) : !['BYTECODE-SC-1','BYTECODE-SC-2'].includes(d.identity.profileVersion))fail();
     if(d.version>=2){
       for(const end of [d.terminal,d.replayObservation].filter(x=>x!=null)){
+        if(end.cutoff?.reason==='PREEMPTION_BOUND' && (d.version!==4 || end.cutoff.limit!==d.identity.maxPreemptions || end.cutoff.required!==1 || end.cutoff.remaining!==0 || end.cutoff.budgetOwner!==end.actor))fail();
         if(end.cutoff && (end.cutoff.budgetOwner==null || end.cutoff.budgetOwner===-4 || end.cutoff.budgetOwner>=d.identity.actors.length))fail();
         if(end.check?.cutoff && end.check.cutoff.budgetOwner!==-4)fail();
       }
@@ -280,10 +283,11 @@ function normalizeBytecode(raw){
     return t;
   };
   if(Array.isArray(raw.threads)){
-    const t=trace(raw);return {trace:t,meta:{programKind:'BYTECODE',verdict:t.outcome,bug:t.bytecodeEvidence.identity.modelClass,storeType:'EXACT',strategy:'DFS'}};
+    const t=trace(raw);return {trace:t,meta:{programKind:'BYTECODE',verdict:t.outcome,bug:t.bytecodeEvidence.identity.modelClass,storeType:'EXACT',strategy:t.bytecodeEvidence.identity.effectiveStrategy,preemptionsUsed:t.bytecodeEvidence.identity.maxPreemptions}};
   }
-  if(raw.programKind!=='BYTECODE' || raw.storeType!=='EXACT' || raw.strategy!=='DFS' || raw.requestedStrategy!=='DFS' || raw.effectiveStrategy!=='DFS' || raw.fallbackReason!=null || raw.symmetryReduction===true || typeof raw.limitExceeded!=='boolean' || typeof raw.hasViolation!=='boolean')fail();
-  identity(raw.bytecodeIdentity);
+  if(raw.programKind!=='BYTECODE' || raw.storeType!=='EXACT' || !['DFS','CONTEXT_BOUNDED'].includes(raw.strategy) || raw.requestedStrategy!==raw.strategy || raw.effectiveStrategy!==raw.strategy || raw.fallbackReason!=null || raw.symmetryReduction===true || typeof raw.limitExceeded!=='boolean' || typeof raw.hasViolation!=='boolean')fail();
+  identity(raw.bytecodeIdentity);if(raw.bytecodeIdentity.effectiveStrategy!==raw.strategy)fail();
+  if(Object.hasOwn(raw,'preemptionsUsed') && raw.preemptionsUsed!==(raw.bytecodeIdentity.maxPreemptions ?? null))fail();
   const buckets=['failingTraces','deadlockedTraces','incompleteTraces','completedTraces'];
   const expected=['VIOLATION','DEADLOCK','INCOMPLETE','COMPLETED'];
   const traces=[];
@@ -292,7 +296,7 @@ function normalizeBytecode(raw){
   const verdict=raw.failingTraces.length || raw.deadlockedTraces.length ? 'VIOLATION' : raw.limitExceeded || raw.incompleteTraces.length ? 'INCOMPLETE' : 'PASS';
   if(raw.verdict!==verdict)fail();
   const selected=traces[0];
-  return {trace:selected,meta:{programKind:'BYTECODE',verdict,bug:raw.bug || raw.bytecodeIdentity.modelClass,storeType:'EXACT',strategy:'DFS',statesExplored:raw.statesExplored,wallTimeMs:raw.wallTimeMs,heapDeltaBytes:raw.heapDeltaBytes,limitExceeded:raw.limitExceeded}};
+  return {trace:selected,meta:{programKind:'BYTECODE',verdict,bug:raw.bug || raw.bytecodeIdentity.modelClass,storeType:'EXACT',strategy:raw.strategy,preemptionsUsed:raw.bytecodeIdentity.maxPreemptions,statesExplored:raw.statesExplored,wallTimeMs:raw.wallTimeMs,heapDeltaBytes:raw.heapDeltaBytes,limitExceeded:raw.limitExceeded}};
 }
 
 /**
@@ -526,6 +530,7 @@ function renderHeader(){
     parts.push(addKV('profile', `BYTECODE ${data.identity.profileVersion}`));
     parts.push(addKV('artifact', data.identity.artifactDigest));
     parts.push(addKV('traversal', `${data.identity.requestedStrategy} → ${data.identity.effectiveStrategy}`));
+    if(data.identity.maxPreemptions!=null)parts.push(addKV('preemption bound', data.identity.maxPreemptions));
     parts.push(addKV('terminal', end.kind));
     if(end.fault)parts.push(addKV('fault', `${capStr(end.fault.type)} at ${at(end.fault.location)}`));
     if(end.cutoff)parts.push(addKV('cutoff', `${capStr(end.cutoff.reason)} actor ${end.actor} at ${at(end.cutoff.location)}; budget owner ${end.cutoff.budgetOwner==null ? 'unrecorded (legacy)' : end.cutoff.budgetOwner===-1 ? 'setup' : end.cutoff.budgetOwner===-4 ? 'observer' : 'actor '+end.cutoff.budgetOwner}; limit ${end.cutoff.limit}, required ${end.cutoff.required}, remaining ${end.cutoff.remaining}`));

@@ -23,7 +23,7 @@ successful loading, changes to that directory cannot alter the frozen program or
 Library entry points are `BytecodeProgramLoader.load(directory,binaryName)`,
 `InterleaveRunner.builder().build().runBytecode(program)` and
 `new TraceReplayer().replayBytecode(program,record)`. Custom immutable `BytecodeLimits` are optional.
-Only exact DFS is available in this release; incompatible strategies, stores, generic properties and
+Exact DFS and context-bounded search are available; incompatible strategies, stores, generic properties and
 symmetry selections reject before invoking callbacks. JSON records retain BYTECODE identity and real
 method/descriptor/BCI locations, with compiler lines when available. Recompile with `-g:none` to omit
 line tables; replay remains based on exact artifact bytes and real BCIs.
@@ -31,7 +31,7 @@ line tables; replay remains based on exact artifact bytes and real BCIs.
 Use fixture-constructor fields for locks. A declaration such as `static final Object LOCK=new Object()`
 requires executable `<clinit>` and rejects, as do ordinary static arrays, enum initialization and
 compiler-generated assertion-status setup. Use declared `@Check` methods instead of Java `assert`.
-CBS/DPOR/bitstate and atomics belong to later selected phases. Weak memory remains unselected. Compiler-generated synchronized
+DPOR/bitstate and atomics belong to later selected phases. Weak memory remains unselected. Compiler-generated synchronized
 cleanup is supported; runtime null/division faults remain modeled behavior rather than loader errors.
 
 The current profile (`BYTECODE-SC-5`) also interprets actor-created application objects, inherited/hidden
@@ -184,3 +184,33 @@ limits; the time limit is checked at scheduling boundaries. The internal exact-s
 64 MiB of canonical key payloads, excluding JVM overhead. Heap delta in reports is an instantaneous
 JVM measurement, not retained-memory evidence. The 94B tiny-fixture measurements justify retaining
 provisional defaults, without establishing performance for larger programs.
+
+
+## Context-bounded exploration
+
+```sh
+./gradlew --max-workers=1 -PpitestThreads=1 run --args='--bytecode examples.bytecode.LostUpdate --class-path build/bytecode-examples --strategy CONTEXT_BOUNDED --max-preemptions 1 --json'
+./gradlew --max-workers=1 -PpitestThreads=1 run --args='--bytecode examples.bytecode.TwoLockDeadlock --class-path build/bytecode-examples --strategy CONTEXT_BOUNDED --max-preemptions 2 --iterative-deepening --json'
+```
+
+Library callers select `InterleaveRunner.builder().strategy(Strategy.CONTEXT_BOUNDED)` and optionally
+`.maxPreemptions(k)` (default2) and `.iterativeDeepening(true)`. DFS remains the omitted strategy.
+A switch away from an enabled prior actor costs one preemption. A forced switch after blocking or
+termination costs zero; pending terminal events remain selectable. Preemption costs are calculated at production batched
+scheduling boundaries, rather than individual bytecodes. Internal instruction-reference costs are
+separate and are not assumed equivalent.
+
+An over-bound choice yields an INCOMPLETE `PREEMPTION_BOUND` prefix with the omitted actor's real
+method/BCI, selected bound and budget owner. That choice executes nothing and spends no actor fuel.
+Other choices continue. Fuel exhaustion still ends its selected prefix rather than freezing an actor.
+A real violation/deadlock remains a finding alongside incomplete prefixes. A resource interruption
+never becomes a modeled cutoff. Bounds0 and above are accepted; negative/overflowed values and CBS
+options on DFS reject before artifact loading.
+
+Each iteration has fresh exact state/context membership. External state/time limits cover the whole
+iterative run; results retain the selected iteration's concrete evidence and report its actual bound.
+The first observed failure bound is not a shortest schedule or an unconditional minimum after an
+interruption. Schema4 adds CBS identity and bound while preserving DFS schema3 JSON. Strict replay
+recomputes enabledness and cost, rejects over-bound executed choices, and authenticates unexecuted
+omissions; the viewer validates shape and displays the strategy/bound but does not execute replay.
+Old producer native streams remain specific to their library build; JSON is the portable route.

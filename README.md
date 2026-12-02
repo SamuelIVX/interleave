@@ -10,21 +10,21 @@ Concurrency bugs — race conditions, deadlocks, missed signals — are notoriou
 
 The selected [#12 bounded Java bytecode workstream](docs/plans/bytecode-contract.md)
 now exposes a **bounded, sequentially consistent bytecode heap profile**: annotated fixed actors,
-exact DFS, monitor deadlocks, declared checks, artifact-bound evidence and strict replay through the
+exact DFS and context-bounded search, monitor deadlocks, declared checks, artifact-bound evidence and strict replay through the
 library, CLI, reports and viewer. Actor-created objects, primitive/reference arrays, aliases, closed hierarchy dispatch, transitive publication and supported exceptions with interpreted resource cleanup are supported. The primitive profile adds long/float/double computation and array elements, category-two slots and lossless raw-bit evidence. Start with the [compiled lost-update and two-lock examples](examples/bytecode/README.md).
 The finite core-library profile adds exact String/wrapper/Math/Objects descriptors, actor-local StringBuilder, safe array cloning and primitive/String concat. The [97 ledger](docs/measurements/97-bytecode-core-library.md) records both delivery stages and their verification;
 the [96 exception ledger](docs/measurements/96-bytecode-exceptions.md) records the exception-profile gates;
 the [95 heap ledger](docs/measurements/95-bytecode-heap.md) records heap acceptance and the extended batching argument;
 [94C](docs/measurements/94C-bytecode-release.md) records initial release compatibility, and
 [94B](docs/measurements/94B-bytecode-concurrency.md) records the earlier setup-only batching measurements.
-Additional bytecode search strategies and atomics remain later phases. Weak-memory work remains unselected.
+[Spec98](docs/specs/active/98-bytecode-cbs.md) adds exact CBS with prefix-ending preemption cutoffs and complete replay/consumer support. Bytecode DPOR, atomics and approximate storage remain later phases. Weak-memory work remains unselected.
 
 The project is a spec-driven proof of concept for small explicit models, bounded `.ilv` source and a
 restricted interpreted Java profile. It does not execute unrestricted Java or claim Java Memory Model coverage.
 
 ## What it does
 
-- **Compiled Java models** — explicitly compile annotated fixtures, then select `--bytecode <binary-name> --class-path <directory>`; exact DFS is the initial supported bytecode strategy.
+- **Compiled Java models** — explicitly compile annotated fixtures, then select `--bytecode <binary-name> --class-path <directory>`; DFS remains the default; `--strategy CONTEXT_BOUNDED --max-preemptions N` selects exact CBS, optionally with `--iterative-deepening`.
 - **Readable source models** — `.ilv` atomic blocks, bounded reusable helpers, branching, repetition and bounded loops share the existing checker and source-aware trace viewer.
 - **Exhaustive DFS** — tries every enabled thread at every reachable configuration.
 - **State hashing** — collapses identical configurations so the search space becomes a DAG instead of a tree.

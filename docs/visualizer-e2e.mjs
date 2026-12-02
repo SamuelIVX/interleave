@@ -207,13 +207,15 @@ async function runTests() {
     assert(verdictIncomplete === 'INCOMPLETE', 'incomplete-only renders INCOMPLETE verdict');
 
     if(process.env.BYTECODE_DIR){
-      for(const [name,verdict] of Object.entries({'lost-update':'VIOLATION',deadlock:'VIOLATION',fault:'VIOLATION',root:'VIOLATION',cutoff:'INCOMPLETE',observer:'INCOMPLETE','no-line':'PASS','long-label':'PASS',heap:'PASS','array-fault':'VIOLATION',interrupted:'INCOMPLETE',report:'VIOLATION',cli:'VIOLATION',exception:'VIOLATION','exception-report':'VIOLATION','exception-cli':'VIOLATION','exception-owner':'INCOMPLETE','exception-completed':'PASS','exception-actor-owner':'INCOMPLETE',primitives:'PASS','primitive-nan':'PASS',library:'PASS','library-cli':'PASS','library-report':'PASS','library-large-cutoff':'INCOMPLETE','library-concat':'PASS'})){
+      for(const [name,verdict] of Object.entries({'lost-update':'VIOLATION',deadlock:'VIOLATION',fault:'VIOLATION',root:'VIOLATION',cutoff:'INCOMPLETE',observer:'INCOMPLETE','no-line':'PASS','long-label':'PASS',heap:'PASS','array-fault':'VIOLATION',interrupted:'INCOMPLETE',report:'VIOLATION',cli:'VIOLATION',exception:'VIOLATION','exception-report':'VIOLATION','exception-cli':'VIOLATION','exception-owner':'INCOMPLETE','exception-completed':'PASS','exception-actor-owner':'INCOMPLETE',primitives:'PASS','primitive-nan':'PASS',library:'PASS','library-cli':'PASS','library-report':'PASS','library-large-cutoff':'INCOMPLETE','library-concat':'PASS','cbs-zero':'INCOMPLETE','cbs-report':'INCOMPLETE','cbs-cli':'INCOMPLETE','cbs-iterative':'VIOLATION'})){
         const payload=readFileSync(resolve(projectRoot,process.env.BYTECODE_DIR,`bytecode-${name}.json`),'utf8');
         await page.locator('#clearBtn').click();await page.locator('#paste').fill(payload);await page.locator('#loadPaste').click();
         assert(!(await page.locator('#error').getAttribute('class')).includes('show'),`${name}: fresh BYTECODE payload accepted`);
         assert(await page.locator('#verdictBadge').textContent()===verdict,`${name}: BYTECODE retains ${verdict}`);
         const meta=await page.locator('#meta').textContent();
         assert(meta.includes('BYTECODE BYTECODE-SC-5') && meta.includes('artifact'),`${name}: artifact profile rendered`);
+        if(name.startsWith('cbs-'))assert(meta.includes('CONTEXT_BOUNDED') && meta.includes('preemption bound'),`${name}: actual CBS strategy and bound rendered`);
+        if(name==='cbs-zero' || name==='cbs-report' || name==='cbs-cli')assert(meta.includes('PREEMPTION_BOUND') && meta.includes('limit 0'),`${name}: unexecuted zero-bound omission rendered`);
         if(name==='deadlock'){
           assert(meta.includes('monitor wait') && meta.includes('waits for'), 'Concrete deadlock ownership rendered');
           assert((await page.locator('#stateStrip').textContent()).includes('owner actor 0; depth 1'),'Selected deadlock snapshot shows held monitor depth');

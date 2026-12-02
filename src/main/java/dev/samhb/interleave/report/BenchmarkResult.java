@@ -254,14 +254,14 @@ public final class BenchmarkResult {
      * @param result actual exact run */
     BenchmarkResult(dev.samhb.interleave.bytecode.BytecodeProgram program, dev.samhb.interleave.TestResult result) {
         this.bytecodeProgram = program; this.bytecodeResult = result;
-        this.symmetryReduction = false; this.sourceModel = false; this.strategy = "DFS";
+        this.symmetryReduction = false; this.sourceModel = false; this.strategy = result.strategy().name();
         this.bugName = program.modelClass(); this.statesExplored = result.statesExplored();
         this.wallTimeMs = result.wallTimeMs(); this.heapDeltaBytes = result.heapDeltaBytes();
         this.verdict = result.hasViolation() || !result.deadlockedTraces().isEmpty() ? "VIOLATION"
             : result.hasIncomplete() || result.limitExceeded() ? "INCOMPLETE" : "PASS";
         this.failingTrace = null; this.storeType = StoreType.EXACT;
         this.estimatedFalsePositiveRate = 0; this.bitstateBitCount = 0; this.bitstateBitDensity = 0;
-        this.preemptionsUsed = null; this.states = List.of(); this.incompleteTraces = List.of(); this.incompleteStates = List.of();
+        this.preemptionsUsed = result.bytecodeIdentity().maxPreemptions(); this.states = List.of(); this.incompleteTraces = List.of(); this.incompleteStates = List.of();
     }
 
     /** Returns the actual frozen model for report-owned replay.

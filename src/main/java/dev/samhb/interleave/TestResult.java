@@ -310,7 +310,7 @@ public final class TestResult implements Serializable {
         if(bytecode!=null) {
             sb.append("  \"programKind\": \"BYTECODE\",\n  \"storeType\": \"EXACT\",\n");
             sb.append("  \"bytecodeIdentity\": ").append(ResultJson.GSON.toJson(bytecode)).append(",\n");
-            sb.append("  \"requestedStrategy\": \"DFS\",\n  \"effectiveStrategy\": \"DFS\",\n  \"fallbackReason\": null,\n");
+            sb.append("  \"requestedStrategy\": ").append(ResultJson.GSON.toJson(bytecode.requestedStrategy())).append(",\n  \"effectiveStrategy\": ").append(ResultJson.GSON.toJson(bytecode.effectiveStrategy())).append(",\n  \"fallbackReason\": null,\n");
             String verdict=hasViolation() || !deadlockedTraces.isEmpty() ? "VIOLATION" : limitExceeded || hasIncomplete() ? "INCOMPLETE" : "PASS";
             sb.append("  \"verdict\": ").append(ResultJson.GSON.toJson(verdict)).append(",\n");
         }

@@ -76,7 +76,8 @@ public final class ReportWriter {
                 var run = row.bytecodeResult();
                 sb.append("## BYTECODE evidence\n\nArtifact: `").append(run.bytecodeIdentity().artifactDigest())
                     .append("` · profile `").append(run.bytecodeIdentity().profileVersion())
-                    .append("` · requested/effective DFS · EXACT · ").append(row.verdict()).append("\n\n");
+                    .append("` · requested/effective ").append(run.bytecodeIdentity().requestedStrategy())
+                    .append(row.preemptionsUsed()==null ? "" : " · bound "+row.preemptionsUsed()).append(" · EXACT · ").append(row.verdict()).append("\n\n");
                 sb.append("Witness details (real method/BCI locations, monitor waits, checks and cutoffs):\n\n```json\n")
                     .append(run.toJson()).append("\n```\n\n");
             }
@@ -172,7 +173,7 @@ public final class ReportWriter {
         var json = new StringBuilder(run.toJson().stripTrailing());
         json.setLength(json.length() - 1);
         json.append(",\n  \"bug\": ").append(GSON.toJson(row.bugName()));
-        json.append(",\n  \"preemptionsUsed\": null");
+        json.append(",\n  \"preemptionsUsed\": ").append(row.preemptionsUsed());
         var failures = !run.failingTraces().isEmpty() ? run.failingTraces() : run.deadlockedTraces();
         if (!failures.isEmpty()) json.append(",\n  \"failingTrace\": ").append(failures.getFirst().toJson());
         if (!run.incompleteTraces().isEmpty()) json.append(",\n  \"incompleteTrace\": ").append(run.incompleteTraces().getFirst().toJson());

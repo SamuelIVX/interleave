@@ -17,14 +17,21 @@ public record BytecodeEvidence(int version,Identity identity,List<Transition> tr
                                Terminal terminal,Terminal replayObservation) implements Serializable {
     /** Freezes aligned evidence and rejects incompatible schemas or a nonterminal original record. */
     public BytecodeEvidence {
-        if(version<1 || version>3)throw new IllegalArgumentException("Unsupported bytecode evidence version");
+        if(version<1 || version>4)throw new IllegalArgumentException("Unsupported bytecode evidence version");
         Objects.requireNonNull(identity);Objects.requireNonNull(terminal);
-        if(version==3 && !identity.profileVersion().equals("BYTECODE-SC-5")
+        if(version>=3 && !identity.profileVersion().equals("BYTECODE-SC-5")
             || version==2 && !Set.of("BYTECODE-SC-3","BYTECODE-SC-4").contains(identity.profileVersion())
             || version==1 && !Set.of("BYTECODE-SC-1","BYTECODE-SC-2").contains(identity.profileVersion()))
             throw new IllegalArgumentException("Unsupported schema/profile pairing");
         if(version>=2) {
             requireBudgetOwner(terminal,identity.actors().size());if(replayObservation!=null)requireBudgetOwner(replayObservation,identity.actors().size());
+        }
+        if((version==4)!=(identity.maxPreemptions()!=null))throw new IllegalArgumentException("CBS requires bytecode evidence schema4");
+        for(var end:replayObservation==null ? List.of(terminal) : List.of(terminal,replayObservation)) {
+            if(end.cutoff()!=null && end.cutoff().reason().equals("PREEMPTION_BOUND")
+                && (identity.maxPreemptions()==null || end.cutoff().limit()!=identity.maxPreemptions()
+                    || end.cutoff().required()!=1 || end.cutoff().remaining()!=0 || !Objects.equals(end.cutoff().budgetOwner(),end.actor())))
+                throw new IllegalArgumentException("Invalid preemption cutoff context");
         }
         transitions=List.copyOf(transitions);snapshots=List.copyOf(snapshots);
         if(version==1 && transitions.stream().flatMap(transition->transition.operations().stream()).anyMatch(operation->
@@ -67,16 +74,33 @@ public record BytecodeEvidence(int version,Identity identity,List<Transition> tr
      * @param mode BATCHED or internal REFERENCE execution granularity
      * @param requestedStrategy requested traversal
      * @param effectiveStrategy actual traversal
-     * @param fallbackReason absent for this release's exact DFS */
+     * @param fallbackReason absent for exact DFS/CBS
+     * @param maxPreemptions actual CBS iteration bound, absent for DFS */
     public record Identity(String artifactDigest,String profileVersion,String modelClass,List<Actor> actors,List<Check> checks,
-                           BytecodeLimits limits,String mode,String requestedStrategy,String effectiveStrategy,String fallbackReason) implements Serializable {
-        /** Freezes declarations and rejects malformed identity or unavailable94C traversal metadata. */
+                           BytecodeLimits limits,String mode,String requestedStrategy,String effectiveStrategy,String fallbackReason,Integer maxPreemptions) implements Serializable {
+        /** Preserves the DFS identity constructor used by earlier producers.
+         * @param artifactDigest frozen manifest digest
+         * @param profileVersion interpreter profile
+         * @param modelClass fixture name
+         * @param actors fixed entries
+         * @param checks pure observers
+         * @param limits execution limits
+         * @param mode scheduling granularity
+         * @param requestedStrategy requested traversal
+         * @param effectiveStrategy actual traversal
+         * @param fallbackReason absent for DFS */
+        public Identity(String artifactDigest,String profileVersion,String modelClass,List<Actor> actors,List<Check> checks,
+                        BytecodeLimits limits,String mode,String requestedStrategy,String effectiveStrategy,String fallbackReason) {
+            this(artifactDigest,profileVersion,modelClass,actors,checks,limits,mode,requestedStrategy,effectiveStrategy,fallbackReason,null);
+        }
+        /** Freezes declarations and rejects malformed identity or unavailable traversal metadata. */
         public Identity {
             digest(artifactDigest);text(profileVersion);text(modelClass);Objects.requireNonNull(limits);
             actors=List.copyOf(actors);checks=List.copyOf(checks);
             if(actors.isEmpty() || actors.size()>8)throw new IllegalArgumentException("Invalid actor count");
             for(int index=0;index<actors.size();index++)if(actors.get(index).id()!=index)throw new IllegalArgumentException("Actor identities must be dense");
-            if(!Set.of("BATCHED","REFERENCE").contains(mode) || !"DFS".equals(requestedStrategy) || !"DFS".equals(effectiveStrategy) || fallbackReason!=null)
+            if(!Set.of("BATCHED","REFERENCE").contains(mode) || !Set.of("DFS","CONTEXT_BOUNDED").contains(requestedStrategy) || !requestedStrategy.equals(effectiveStrategy) || fallbackReason!=null
+                || (requestedStrategy.equals("CONTEXT_BOUNDED") ? maxPreemptions==null || maxPreemptions<0 : maxPreemptions!=null))
                 throw new IllegalArgumentException("Unsupported bytecode strategy or mode");
         }
     }
@@ -178,7 +202,7 @@ public record BytecodeEvidence(int version,Identity identity,List<Transition> tr
          * @param remaining unspent allowance */
         public Cutoff(String reason,BytecodeLocation location,int limit,int required,int remaining){this(reason,location,limit,required,remaining,null);}
         /** Requires genuine resource/location data and a valid explicit or absent legacy owner. */
-        public Cutoff {if(budgetOwner!=null && budgetOwner!= -4 && budgetOwner!= -1 && (budgetOwner<0 || budgetOwner>7))throw new IllegalArgumentException("Invalid budget owner");text(reason);Objects.requireNonNull(location);if(limit<1 || required<1 || required>9007199254740991L || remaining<0)throw new IllegalArgumentException("Invalid cutoff allowance");}
+        public Cutoff {if(budgetOwner!=null && budgetOwner!= -4 && budgetOwner!= -1 && (budgetOwner<0 || budgetOwner>7))throw new IllegalArgumentException("Invalid budget owner");text(reason);Objects.requireNonNull(location);if(limit<0 || (limit==0 && !reason.equals("PREEMPTION_BOUND")) || required<1 || required>9007199254740991L || remaining<0)throw new IllegalArgumentException("Invalid cutoff allowance");}
     }
 
     /** Pure observer failure identity, never an actor exception.
