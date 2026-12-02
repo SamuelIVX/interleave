@@ -299,6 +299,15 @@ if(process.env.BYTECODE_DIR){
     const legacy=structuredClone(raw.failingTraces[0]);legacy.bytecodeEvidence.version=['BYTECODE-SC-3','BYTECODE-SC-4'].includes(profile) ? 2 : 1;legacy.bytecodeEvidence.identity.profileVersion=profile;
     assert.doesNotThrow(()=>normalize(legacy));
   }
+  for(const endpoint of ['terminal','replayObservation']){
+    const legacy=structuredClone(JSON.parse(read(process.env.BYTECODE_DIR+'/bytecode-cutoff.json')).incompleteTraces[0]);
+    legacy.bytecodeEvidence.version=1;legacy.bytecodeEvidence.identity.profileVersion='BYTECODE-SC-1';
+    assert.doesNotThrow(()=>normalize(legacy));
+    const end=structuredClone(legacy.bytecodeEvidence.terminal);
+    end.cutoff.reason='PREEMPTION_BOUND';end.cutoff.limit=0;
+    legacy.bytecodeEvidence[endpoint]=end;
+    assert.throws(()=>normalize(legacy),/BYTECODE/);
+  }
   const cbs=JSON.parse(read(process.env.BYTECODE_DIR+'/bytecode-cbs-zero.json'));
   assert.equal(normalize(cbs).meta.strategy,'CONTEXT_BOUNDED');assert.equal(normalize(cbs).meta.preemptionsUsed,0);
   for(const mutate of [x=>x.preemptionsUsed=2,x=>x.bytecodeIdentity.maxPreemptions=-1,x=>x.bytecodeIdentity.maxPreemptions=0.5,

@@ -208,3 +208,52 @@ Full current-input paired CI acceptance, default/affected mutation aggregates, i
 and any unmatched-method dispositions remain the new PR's remote gate. Local scoped counts above
 remain checkpoint diagnostics. No watcher starts after publication, no resource limit is increased,
 and Spec99 or other deferred work does not start from publishing this PR.
+
+
+## PR156 review and first CI correction
+
+[Run46813990468](https://github.com/SamuelIVX/interleave/actions/runs/46813990468), head2108190 and
+merge candidate7cafbefc2c1e4626bdfca81a69da358d16513742 against base5426b58, failed three checks.
+The ordinary build/default mutation checks and seven of eight affected assignments passed. This
+failed run establishes no complete candidate acceptance or inherited-kill preservation.
+
+- Visualizer compatibility could not open build/bytecode-cbs-zero.json. Its filtered producer command
+  omitted BytecodeCbsReleaseTest.cbsConsumersRetainLimitsAndPrecision, although local full tests had
+  generated those files. Add that exact producer without removing existing selections.
+- Candidate affected shard0 correctly failed R6 on one TIMED_OUT: BytecodeMethod.handler,
+  descriptor(List,int,String,BytecodeHierarchy)int, ConditionalsBoundaryMutator,index27/block10.
+  It changes the handler interval's exclusive end to inclusive. Diagnostic XML contains1618 KILLED,
+  239 SURVIVED,481 NO_COVERAGE and1 TIMED_OUT, not an accepted score. The52m46s job was below the
+  unchanged180-minute cap; this was a per-mutant timeout, not job-limit exhaustion. The log lists
+  blockedAttemptsConsumeNothing first in eligible order; it reports no completed test for this mutant.
+  This establishes timing-sensitive detection, not a proven infinite loop or a measured compiler cause.
+- The affected gate then correctly rejected the failed analysis dependency and retained diagnostics.
+  Its logic is unchanged; no missing validated-artifact workaround or favorable partial union is used.
+
+Supplement blockedAttemptsConsumeNothing with direct half-open handler-range assertions on its real
+compiled catch-all metadata before loading/execution. Test both inclusion at tryStart and exclusion at
+tryEnd in each single-entry candidate list; retain all original monitor/fuel assertions. No production
+interpreter or mutation harness changes are required. The actual targeted boundary-mutator diagnostic
+passes in1m18s:3 KILLED/2 SURVIVED/0 NO_COVERAGE of5, no error statuses. The exact failed identity is
+KILLED by blockedAttemptsConsumeNothing after5 selected tests. The temporary external init script
+narrows only class/mutator diagnostics; source operators, eligible-test filter and timeouts are unchanged.
+These counts are not default/affected acceptance or a final-input aggregate.
+
+The one CodeRabbit web comment is valid: schema1 skipped the PREEMPTION_BOUND context rule. Move the
+version-independent rule outside the version>=2 owner-validation branch, retaining legacy ownership
+compatibility. New normalization regressions reject forged schema1 terminal and replay-observation
+preemption cutoffs while valid legacy records and schema4 bound0 evidence remain accepted. The new
+regression failed before the change and passes after it.
+
+Verification uses the actual workflow producer selection and browser environment, parsed from the
+workflow, with all four prior CBS artifacts moved aside first. Fresh generation passes82 selected Java tests in11s, without failures/errors/skips; all
+required CBS artifacts exist, normalization passes, and real browser checks pass395/395. The isolated
+handler test, actual PIT diagnostic, checksum-verified actionlint, diff and ordinary review pass.
+The complete existing Spec98 CodeRabbit evidence remains; another CLI run is skipped for this minor
+feedback/configuration/test patch. No redundant full local Gradle/PIT or strict Javadoc rerun is needed
+for unchanged production Java. Raw evidence is feedback-* in sibling interleave-98-evidence, including
+failed-candidate0, failed-diagnostics and ci-failed.log.
+
+Fresh complete paired CI is required after these eligible-test changes. Keep the old failed run,
+all non-assertion statuses and uncovered/surviving counts honest; no timeout increase, cached old
+population substitution or CI watcher is introduced.

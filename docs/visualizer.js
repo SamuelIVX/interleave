@@ -253,9 +253,9 @@ function normalizeBytecode(raw){
     if(!object(d) || ![1,2,3,4].includes(d.version))fail();identity(d.identity);
     if((d.version===4)!==(d.identity.requestedStrategy==='CONTEXT_BOUNDED'))fail();
     if(d.version>=3 ? d.identity.profileVersion!=='BYTECODE-SC-5' : d.version===2 ? !['BYTECODE-SC-3','BYTECODE-SC-4'].includes(d.identity.profileVersion) : !['BYTECODE-SC-1','BYTECODE-SC-2'].includes(d.identity.profileVersion))fail();
-    if(d.version>=2){
-      for(const end of [d.terminal,d.replayObservation].filter(x=>x!=null)){
-        if(end.cutoff?.reason==='PREEMPTION_BOUND' && (d.version!==4 || end.cutoff.limit!==d.identity.maxPreemptions || end.cutoff.required!==1 || end.cutoff.remaining!==0 || end.cutoff.budgetOwner!==end.actor))fail();
+    for(const end of [d.terminal,d.replayObservation].filter(x=>x!=null)){
+      if(end.cutoff?.reason==='PREEMPTION_BOUND' && (d.version!==4 || end.cutoff.limit!==d.identity.maxPreemptions || end.cutoff.required!==1 || end.cutoff.remaining!==0 || end.cutoff.budgetOwner!==end.actor))fail();
+      if(d.version>=2){
         if(end.cutoff && (end.cutoff.budgetOwner==null || end.cutoff.budgetOwner===-4 || end.cutoff.budgetOwner>=d.identity.actors.length))fail();
         if(end.check?.cutoff && end.check.cutoff.budgetOwner!==-4)fail();
       }

@@ -90,6 +90,20 @@ class BytecodeResourceTest {
               @Actor(id=0) public void actor() {synchronized(lock){}} @Actor(id=1) public void other() {}
             }
             """);
+        // A handler interval is half-open. Assert its boundaries directly before the more
+        // expensive loader/execution checks, so an inclusive-end mutant fails by assertion.
+        byte[] bytes=Files.readAllBytes(classes.resolve("Fixture.class"));
+        var model=java.lang.classfile.ClassFile.of().parse(bytes);
+        var actor=model.methods().stream().filter(method->method.methodName().equalsString("actor")).findFirst().orElseThrow();
+        var decoded=new BytecodeMethod("Fixture",actor,BytecodeInput.validate(bytes));
+        var hierarchy=new BytecodeHierarchy(Map.of("Fixture",model),Map.of());
+        assertFalse(decoded.code.exceptionHandlers().isEmpty());
+        for(var handler:decoded.code.exceptionHandlers()) {
+            assertTrue(handler.catchType().isEmpty(),"This compiler cleanup fixture must have catch-all handlers");
+            var singleton=List.of(handler);int start=decoded.target(handler.tryStart()),end=decoded.target(handler.tryEnd());
+            assertEquals(decoded.target(handler.handler()),decoded.handler(singleton,start,"java/lang/Throwable",hierarchy));
+            assertEquals(-1,decoded.handler(singleton,end,"java/lang/Throwable",hierarchy),"Handler tryEnd must remain exclusive");
+        }
         var program=BytecodeLoader.load(classes,"Fixture",BytecodeLimits.defaults()); var state=program.initialState();
         while(state.frame(0).method.ops.get(state.frame(0).bci).instruction().opcode()!=java.lang.classfile.Opcode.MONITORENTER)
             state=OpcodeExecutor.step(program,state,0).state();
