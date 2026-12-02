@@ -198,7 +198,7 @@ retain both escaping rejection and successful local use; three clone-writer case
 protect the same transport invariant for no-concurrent-write admission. This corrects the original
 analysis rather than widening the admitted library profile.
 
-The single final `build javadoc` passes2243 Java tests without failures/errors/skips in1m21s
+The earlier follow-up `build javadoc` checkpoint passes2243 Java tests without failures/errors/skips in1m21s
 (`pr152-feedback-integrated.log`, `pr152-feedback-test-counts.json`). Focused admission/scalar/fuel
 checks also pass. No local full PIT, browser rerun or new CLI review was performed for this narrow
 feedback patch; the existing actual feature reviews remain recorded above. Fresh complete paired
@@ -272,6 +272,24 @@ before their corresponding corrections. Final integrated build and strict Javado
 Javadoc passes all doclint groups with warnings as errors (`pr152-second-private.log`). No local full PIT is invoked. A new CodeRabbit CLI review covers this patch because the additional
 review-body correction changes escape admission. It completed on all six changed files with zero findings (`pr152-second-coderabbit.ndjson`);
 existing actual feature/prerequisite reviews remain recorded above.
+
+
+### Integration after calibrated CI adoption
+
+PR155 merged at d9aec43d9fb19120a7d2930fe8b4509c630bb5a8. Merge7961fa1 brings that main revision
+into this PR without conflicts, retaining PR154's deduplication regressions and the calibrated CI
+workflow. Production Java and build.gradle.kts are unchanged from this branch's previous d7ee5f2
+checkpoint. The earlier2243-test follow-up above is explicitly labeled historical; the later2252-test
+result remains its own checkpoint.
+
+The integrated build passes in1m24s with2253 Java tests, zero failures/errors/skips, and56 Python
+tooling tests. Strict production/harness Javadoc tasks validate as up-to-date because their inputs
+are unchanged (`post155-integrated.log`, `post155-test-counts.json` in sibling interleave-97B-evidence).
+This mechanical merge and minor documentation correction receive ordinary review; existing actual
+CodeRabbit evidence is retained without another CLI run. No local full PIT or browser rerun is
+performed. Pushing requests fresh paired acceptance: four fresh baseline and four candidate affected
+assignments, with full build/Javadoc/tests/default PIT once per revision. Prior calibration on main
+is not97B acceptance. No watcher follows publication; complete new-head CI remains pending.
 
 ## Historical97A status and reproduction
 
