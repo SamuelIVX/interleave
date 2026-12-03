@@ -338,8 +338,7 @@ method/operator selection and is not a complete affected/default acceptance popu
 prepared as2391ef7 on fix/throwable-setup-mutation-progress, based on75b686d; Sam explicitly approved pushing it directly to main and updating PR157; remote main advanced from75b686d to2391ef7 without touching the canonical dirty checkout.
 
 
-The candidate scheduler diagnostic passed in2m25s with all three exact failed identities KILLED by
-remainingEffectsAndActionsUseRealContinuations; the completed XML checks the original class/method/
+The candidate scheduler diagnostic passed in2m25s:71 KILLED/7 SURVIVED of78, zero timeout/error/uncovered statuses. All three exact failed identities were KILLED by BytecodePublicationTest.reversedAllocationsAndEscapeRetainCharges in this local test ordering. The DPOR regression now fails on empty reference work instead of waiting indefinitely, including when it is selected first as in CI; the completed XML checks the original class/method/
 mutator/index identities, not merely aggregate counts. Main repair2391ef7 is merged into PR157 with
 ordinary merge history, alongside the bounded DPOR regression. Production, host instrumentation,
 resource defaults, configured operators/tests, job caps and shard policy are unchanged. The earlier
