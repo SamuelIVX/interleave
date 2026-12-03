@@ -25,7 +25,11 @@ class BytecodeDporCertificateTest {
         var copy=state.copy();copy.executions.get(0).frames.getFirst().locals.put(1,new Int(4));
         assertNotEquals(action,BytecodeDporAnalysis.action(copy,0));assertFalse(action.frames().getFirst().locals().containsKey(1));
         assertThrows(UnsupportedOperationException.class,()->action.frames().clear());
-        while(state.heap.values().stream().noneMatch(o->o.fields.values().contains(new Int(1))))state=scheduler.advance(state,0).state();
+        // ALOAD, ICONST and PUTFIELD each require one reference-mode transition.
+        for(int instruction=0;instruction<3;instruction++) {
+            var transition=scheduler.advance(state,0);assertEquals(1,transition.executed().size());state=transition.state();
+        }
+        assertEquals(new Int(1),state.fixtureField("x"));
         assertTrue(BytecodeDporAnalysis.independent(decision,state,0,1));
         assertEquals(List.of(0),BytecodeDporAnalysis.persistent(decision,state,List.of(0,1)));
         assertTrue(BytecodeDporAnalysis.persistent(decision,state,List.of()).isEmpty());

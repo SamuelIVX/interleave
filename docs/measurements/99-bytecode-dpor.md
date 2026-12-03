@@ -297,3 +297,52 @@ unchanged. No redundant full build/Javadoc/browser/PIT or new CodeRabbit CLI run
 comment/test/document edits; the two completed substantive CLI reviews remain the review evidence.
 Eligible tests changed, so fresh complete paired CI must validate the new inputs; earlier mutation
 checkpoints cannot substitute. Review/skip is recorded through agent-setup before pushing.
+
+
+## PR157 CI timeout diagnosis
+
+Run46996595659 at head0f15471 failed baseline shard2 in50m35s and candidate shard2 in43m3s, well below
+the180-minute job cap. Build, default mutation and browser checks passed. Both affected assignments
+failed the assertion-only ratchet on TIMED_OUT statuses, not missing artifacts or job duration.
+The assignments have different class populations and their aggregate scores are not comparable.
+
+Baseline75b686d: OpcodeExecutor.probe NEGATE_CONDITIONALS index243, and OpcodeExecutor.step
+NEGATE_CONDITIONALS indices191/416 plus NON_VOID_METHOD_CALLS index415 timed out. The fastest selected
+high-level test attempted Throwable fixture construction before asserting its result. Mutating
+receiver-monitor readiness/acquisition or intrinsic exit can prevent setup from making progress.
+The baseline contains no Spec99 code; changing only the feature branch cannot repair its pinned tests.
+
+Candidate merge b7f65cc: BytecodeScheduler.advance NEGATE_CONDITIONALS indices102/104 and
+NON_VOID_METHOD_CALLS index100 timed out. remainingEffectsAndActionsUseRealContinuations used an
+unbounded wait for x=1. A no-progress scheduler mutant returned unchanged state and empty work forever.
+That test now executes exactly ALOAD/ICONST/PUTFIELD's three reference transitions, asserts one executed
+operation each and then asserts x=1. This strengthens the behavioral check without increasing limits.
+
+A direct Throwable-constructor event regression builds trusted metadata with the Class-File API rather
+than calling the loader. It checks READY/monitor identity, acquisition, body fuel, exit/release and
+real BCI progress after a fixed number of step calls, so the inherited mutants fail an assertion before
+entering a loader loop. The same one-file regression is prepared separately on the pinned main base
+in interleave-setup-progress. Main publication is not presumed authorized by feature-branch review.
+
+Focused Event/DPOR certificate tests pass. External diagnostic init scripts restrict only classes,
+methods and the two implicated operators for local diagnosis; the configured CI operators, eligible
+tests, timeouts and acceptance policy remain unchanged. Actual diagnostic mutation results and main
+repair disposition are recorded after verification below. No timeout receives kill credit.
+
+
+Pinned-baseline diagnostic with the prepared26-line BytecodeEventTest regression passed in3m26s:
+130 KILLED/11 SURVIVED of141, zero timeout/error/uncovered statuses. All four exact failed CI identities
+are KILLED by throwableSetupIntrinsicProgressIsExplicit, independently checked in the completed XML.
+This diagnostic changes no production code and retains every eligible test; it narrows only local
+method/operator selection and is not a complete affected/default acceptance population. The repair is
+prepared as2391ef7 on fix/throwable-setup-mutation-progress, based on75b686d; Sam explicitly approved pushing it directly to main and updating PR157; remote main advanced from75b686d to2391ef7 without touching the canonical dirty checkout.
+
+
+The candidate scheduler diagnostic passed in2m25s with all three exact failed identities KILLED by
+remainingEffectsAndActionsUseRealContinuations; the completed XML checks the original class/method/
+mutator/index identities, not merely aggregate counts. Main repair2391ef7 is merged into PR157 with
+ordinary merge history, alongside the bounded DPOR regression. Production, host instrumentation,
+resource defaults, configured operators/tests, job caps and shard policy are unchanged. The earlier
+failed CI remains failed evidence; a fresh pinned main/candidate run is required. No new CodeRabbit
+CLI for this small test-only CI repair; prior actual completed reviews are retained and the current
+review/skip is recorded through agent-setup.
