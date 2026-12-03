@@ -11,6 +11,32 @@ import static java.lang.classfile.ClassFile.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BytecodeEventTest {
+    /** Receiver-monitor constructor events make finite progress before any loader setup loop runs. */
+    @Test void throwableSetupIntrinsicProgressIsExplicit() {
+        var parser=ClassFile.of();var fixture=ClassDesc.of("Fixture");var throwable=ClassDesc.of("java.lang.Throwable");
+        var bytes=parser.build(fixture,builder->builder.withSuperclass(throwable)
+            .withMethodBody("<init>",MethodTypeDesc.of(ConstantDescs.CD_void),ACC_PUBLIC,
+                code->code.aload(0).invokespecial(throwable,"<init>",MethodTypeDesc.of(ConstantDescs.CD_void)).return_()));
+        var model=parser.parse(bytes);var method=new BytecodeMethod("Fixture",model.methods().getFirst(),BytecodeInput.validate(bytes));
+        var target=new BytecodeMethod.Id("java/lang/Throwable","<init>","()V");
+        var program=new BytecodeProgram("Fixture",Map.of(method.id,method),Map.of(),List.of(),List.of(),List.of("Fixture"),
+            BytecodeLimits.defaults(),"test",null,new BytecodeHierarchy(Map.of("Fixture",model),Map.of()),Set.of(target));
+        var state=BytecodeState.beforeSetup(program);state.start(SETUP,method,List.of(FIXTURE));
+        var load=OpcodeExecutor.step(program,state,SETUP);assertEquals(OpcodeExecutor.Kind.ADVANCED,load.kind());state=load.state();
+        assertEquals(1,state.executions.get(SETUP).frames.getLast().bci);
+        var probe=OpcodeExecutor.probe(program,state,SETUP);
+        assertEquals(OpcodeExecutor.Availability.READY,probe.availability());assertEquals(FIXTURE,probe.monitor());
+        var enter=OpcodeExecutor.step(program,state,SETUP);assertEquals(OpcodeExecutor.Kind.ADVANCED,enter.kind());state=enter.state();
+        assertEquals(Phase.INTRINSIC_BODY,state.executions.get(SETUP).phase);
+        assertEquals(SETUP,state.heap.get(FIXTURE).monitorOwner);assertEquals(1,state.heap.get(FIXTURE).monitorDepth);
+        var body=OpcodeExecutor.step(program,state,SETUP);assertEquals(OpcodeExecutor.Kind.ADVANCED,body.kind());state=body.state();
+        assertEquals(Phase.INTRINSIC_EXIT,state.executions.get(SETUP).phase);assertEquals(3,state.executions.get(SETUP).instructions);
+        var exit=OpcodeExecutor.step(program,state,SETUP);assertEquals(OpcodeExecutor.Kind.ADVANCED,exit.kind());state=exit.state();
+        assertEquals(Phase.RUNNING,state.executions.get(SETUP).phase);assertEquals(4,state.executions.get(SETUP).frames.getLast().bci);
+        assertNull(state.executions.get(SETUP).intrinsic);assertNull(state.executions.get(SETUP).fault);
+        assertEquals(-2,state.heap.get(FIXTURE).monitorOwner);assertEquals(0,state.heap.get(FIXTURE).monitorDepth);
+    }
+
     /** A final return consumes its last instruction, then yields before normal terminal delivery. */
     @Test void exactReturnYieldsAndDeliversWithoutChargingEvents() {
         var program=program(0,1,CodeBuilder::return_); var state=start(program);
