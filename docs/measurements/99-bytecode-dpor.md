@@ -345,3 +345,54 @@ resource defaults, configured operators/tests, job caps and shard policy are unc
 failed CI remains failed evidence; a fresh pinned main/candidate run is required. No new CodeRabbit
 CLI for this small test-only CI repair; prior actual completed reviews are retained and the current
 review/skip is recorded through agent-setup.
+
+## Observer budget-owner coverage repair
+
+Run47021567030 at PR head27c08c9 had one underlying failure: baseline shard0 recorded a timeout for
+BytecodeEvidence.requireBudgetOwner, NON_VOID_METHOD_CALLS index27 (the first Terminal.check call).
+The aggregate gate correctly rejected unsuccessful analysis. All four candidate assignments and the
+other three baseline assignments passed; the same mutant SURVIVED in candidate shard0. The prior
+seven executor/scheduler timeout identities did not recur. Saved artifacts identify baseline2391ef7
+and merge candidate d1b8749; the exact integration test running at timeout is not established by the
+PIT result, so no narrower timing attribution is claimed.
+
+An in-memory reproduction showed the validation gap: original schema3 evidence rejects an observer
+cutoff charged to actor0, whereas replacing the first check accessor with null accepts that same
+payload. The repair adds BytecodeEvidenceOwnershipTest at the public container constructor, without
+compiling/loading targets, searching, clocks or mocking the validator. Synthetic DTO fixtures are
+explicitly not authenticated execution witnesses. It covers original/replay terminals, required
+observer ownership, declared actor/setup charges, invalid owners, valid ordinary/check terminals and
+schema1 absent-owner compatibility across the schema1–4 pairings supported by main.
+
+Red/green verification temporarily changed only the built class, restored it in a finally block and
+left all production source unchanged. All three owner-aware schema cases failed specifically because
+the mutated validator did not throw IllegalArgumentException. After restoration,15 ownership cases
+and connected replay/deadline cases passed:26 tests, zero failures/errors. Raw evidence is owner-red.xml,
+owner-red.log and owner-green.log in sibling interleave-99-evidence.
+
+One complete outer-class PIT run used the Spec102 local wrapper, one worker/thread and all configured
+operators/eligible tests. It passed in86s. The saved same-main CI population and local result have the
+identical115 class/method/descriptor/operator/index identities:96 KILLED/18 SURVIVED/1 TIMED_OUT became
+109 KILLED/6 SURVIVED, zero timeout/error/uncovered statuses. Every previous assertion kill was retained;
+12 survivors and the exact timeout identity became assertion kills. Index27 is killed by
+observerCutoffsRequireObserverOwnership, schema4. These are outer-class scoped results, not default
+or whole-project acceptance, and no timeout earns kill credit.
+
+Six inherited outer-class survivors remain, without blanket equivalence adjudication or suppression:
+
+| Method | Operator | Instruction index | Mutation |
+|---|---|---:|---|
+| constructor | CONDITIONALS_BOUNDARY | 33 | Changed conditional boundary |
+| constructor | NON_VOID_METHOD_CALLS | 24 | Removed Objects.requireNonNull |
+| constructor | NON_VOID_METHOD_CALLS | 27 | Removed Objects.requireNonNull |
+| constructor | NON_VOID_METHOD_CALLS | 183 | Removed Cutoff.remaining |
+| lambda$new$1 | TRUE_RETURNS | 9 | Always true |
+| text | NON_VOID_METHOD_CALLS | 6 | Removed String.isEmpty |
+
+The approved test-only repair was published to main as d4e9a8a and merged into PR157 using ordinary
+merge history. Post-merge ownership/replay/current-jar DPOR release checks pass26 cases in3s. Existing
+CodeRabbit substantive review evidence is retained; this small test-only CI repair uses connected-source
+review and an agent-setup review/skip record, with no new CLI review claimed. No production, API/schema,
+harness, CI settings, timeouts or mutation floors changed. No redundant full local build/Javadoc/browser
+run was needed for unchanged production. Fresh complete paired CI must validate the final test inputs;
+the failed run remains failed evidence and its aggregate comparison was never accepted.
