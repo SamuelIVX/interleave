@@ -31,7 +31,7 @@ line tables; replay remains based on exact artifact bytes and real BCIs.
 Use fixture-constructor fields for locks. A declaration such as `static final Object LOCK=new Object()`
 requires executable `<clinit>` and rejects, as do ordinary static arrays, enum initialization and
 compiler-generated assertion-status setup. Use declared `@Check` methods instead of Java `assert`.
-Restricted DPOR and narrow SC atomics are implemented; bytecode bitstate belongs to the later101 phase. Weak memory remains unselected. Compiler-generated synchronized
+Restricted DPOR and narrow SC atomics are implemented; owned bytecode bitstate is also supported across DFS/CBS/DPOR. Weak memory remains unselected. Compiler-generated synchronized
 cleanup is supported; runtime null/division faults remain modeled behavior rather than loader errors.
 
 The heap/core-library profile (SC5, or SC6 when atomic intrinsics are reachable) also interprets actor-created application objects, inherited/hidden
@@ -207,7 +207,7 @@ A real violation/deadlock remains a finding alongside incomplete prefixes. A res
 never becomes a modeled cutoff. Bounds0 and above are accepted; negative/overflowed values and CBS
 options on DFS reject before artifact loading.
 
-Each iteration has fresh exact state/context membership. External state/time limits cover the whole
+With EXACT storage, each iteration has fresh exact state/context membership. External state/time limits cover the whole
 iterative run; results retain the selected iteration's concrete evidence and report its actual bound.
 The first observed failure bound is not a shortest schedule or an unconditional minimum after an
 interruption. Schema4 adds CBS identity and bound while preserving DFS schema3 JSON. Strict replay
@@ -217,7 +217,7 @@ Old producer native streams remain specific to their library build; JSON is the 
 
 
 Select `--strategy DPOR` to request exact reduction. LostUpdate uses the admitted primitive fixture
-profile; TwoLockDeadlock uses exact DFS fallback because monitor dependencies are not yet certified.
+profile; with EXACT storage, TwoLockDeadlock uses exact DFS fallback because monitor dependencies are not yet certified.
 Reports show requested/effective traversal and a specific fallback reason. Loops, helpers/dispatch,
 allocations, reference publication, exceptions and core-library operations also fall back, except
 for `Object.<init>()V` during setup. Supported execution behavior stays available; a fallback is not
@@ -251,3 +251,38 @@ both with effective DFS. Exhaustion ends the prefix and reports INCOMPLETE; it n
 This remains an SC interpreter, with no Java Memory Model coverage, weak CAS, callback update methods,
 lazy/acquire/release/opaque accesses, fences or unrestricted JDK execution. See the
 [implementation ledger](../../docs/measurements/100-bytecode-atomics.md) for verification and limits.
+
+## Approximate bytecode storage
+
+Bytecode still defaults to DFS with EXACT storage. Select BITSTATE explicitly to trade completeness
+for one run-owned filter, while keeping the chosen strategy and any DPOR fallback:
+
+```sh
+./gradlew --max-workers=1 -PpitestThreads=1 run --args='--bytecode examples.bytecode.AtomicCounter --class-path build/bytecode-examples --strategy DPOR --store bitstate --bitstate-size 1000003 --bitstate-k 4 --json'
+```
+
+Library selection is `InterleaveRunner.builder().bytecodeBitstate(1_000_003, 4).build().runBytecode(program)`.
+Bits and probes must be positive. This owned selection rejects ordinary `run(Program)`, arbitrary
+properties/store callbacks and symmetry. `BenchmarkHarness` can select both stores and all supported
+strategies explicitly; omitted filters retain DFS/EXACT. Static POR, symmetry and weak-memory bytecode
+semantics remain unsupported.
+
+A filter hit can suppress an unseen state, including a violation. No-failure results therefore say
+APPROXIMATE_PASS, or INCOMPLETE when an actual cutoff/observer/resource stop was found. They never
+claim exact absence. Real violations and deadlocks still have concrete strictly replayable schedules.
+An extremely small filter can leave no concrete witness at all; reports/viewer retain artifact,
+profile, selected strategy, fallback and approximate precision without manufacturing a completion.
+
+The one filter encodes complete values/continuations and the selected strategy context. Each CBS
+iteration starts fresh. Actual modeled cutoffs observed at earlier bounds remain in an approximate
+iterative result if later filtering misses those paths; superseded preemption-bound omissions do not.
+Filter settings and occupancy describe the selected final iteration. The bit budget covers membership,
+not the target heap, active DFS stack, retained witnesses or total JVM memory. The checker preflights
+rounded filter backing plus temporary probe storage against its separate safety budget.
+
+Snapshots and trace schemas are unchanged; SC5/SC6 language/profile identities retain their existing
+meaning. Result JSON adds `bytecodeStorage`; native TestResult streams remain build-specific. Older
+EXACT JSON remains readable. A standalone trace records a concrete path but no originating store;
+the viewer labels its store UNRECORDED rather than inferring an exhaustive run. See the
+[zero-collision/product proof](../../docs/measurements/101-bytecode-bitstate.md) and
+[pinned JPF experiment](../../docs/measurements/101-jpf-compatibility.md).

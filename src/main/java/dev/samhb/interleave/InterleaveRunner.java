@@ -40,6 +40,10 @@ public final class InterleaveRunner implements Serializable {
     private final int symmetryBits;
     /** Approximate probe count, used only when symmetryBits is positive. */
     private final int symmetryHashFunctions;
+    /** Zero selects exact bytecode membership; positive selects one owned filter. */
+    private final int bytecodeBits;
+    /** Positive probe count used only for bytecode bitstate selection. */
+    private final int bytecodeHashFunctions;
     /** Invariant. */
     private final Invariant invariant;
     /** State store factory. */
@@ -68,11 +72,13 @@ public final class InterleaveRunner implements Serializable {
         this.stateStoreFactory = builder.stateStoreFactory;
         this.maxStates = builder.maxStates;
         this.maxTime = builder.maxTime;
+        this.bytecodeBits=builder.bytecodeBits;this.bytecodeHashFunctions=builder.bytecodeHashFunctions;
         this.maxPreemptions = builder.maxPreemptions;
         this.iterativeDeepening = builder.iterativeDeepening;
     }
 
-    /** Runs a frozen bytecode model with declared pure checks and owned exact DFS/CBS storage.
+    /** Runs a frozen bytecode model with declared pure checks and owned DFS/CBS/DPOR storage.
+     * Storage is exact by default; bytecodeBitstate selects approximate membership.
      * Each run owns fresh execution state. Generic properties/stores, symmetry and unavailable strategies
      * reject before any caller callback can run. Public bytecode execution uses reviewed local batching.
      * @param program immutable metadata-only loaded artifact
@@ -82,8 +88,8 @@ public final class InterleaveRunner implements Serializable {
      * @throws ArithmeticException if the selected duration cannot be represented in milliseconds */
     public TestResult runBytecode(dev.samhb.interleave.bytecode.BytecodeProgram program) {
         if((strategy!=Strategy.DFS && strategy!=Strategy.CONTEXT_BOUNDED && strategy!=Strategy.DPOR) || invariant!=null || stateStoreExplicit || symmetryReduction || symmetryBackendExplicit || symmetryBits>0)
-            throw new IllegalArgumentException("Bytecode requires exact DFS/CBS, declared checks and owned storage; generic callbacks and symmetry are unsupported");
-        return dev.samhb.interleave.bytecode.BytecodeRuntime.run(java.util.Objects.requireNonNull(program),maxStates,maxTime,strategy,maxPreemptions,iterativeDeepening);
+            throw new IllegalArgumentException("Bytecode requires DFS/CBS/DPOR, declared checks and owned storage; generic callbacks and symmetry are unsupported");
+        return dev.samhb.interleave.bytecode.BytecodeRuntime.run(java.util.Objects.requireNonNull(program),maxStates,maxTime,strategy,maxPreemptions,iterativeDeepening,bytecodeBits,bytecodeHashFunctions);
     }
 
     /** Creates membership while preventing an unmarked symmetry result through a custom factory.
@@ -141,6 +147,7 @@ public final class InterleaveRunner implements Serializable {
      * @return exploration result, preserving captured traces and marking resource-limit interruption
      */
     TestResult run(Program program, LongSupplier clock) {
+        if(bytecodeBits>0)throw new IllegalArgumentException("bytecodeBitstate applies only to runBytecode");
         long start = clock.getAsLong();
         Runtime runtime = Runtime.getRuntime();
         runtime.gc();
@@ -568,6 +575,10 @@ public final class InterleaveRunner implements Serializable {
         private int symmetryBits;
         /** Probe count for explicitly selected approximate symmetry. */
         private int symmetryHashFunctions;
+        /** Zero selects exact bytecode storage; otherwise the owned logical filter budget. */
+        private int bytecodeBits;
+        /** Probe count for owned bytecode bitstate storage. */
+        private int bytecodeHashFunctions;
         /** Whether a caller supplied a store contract that symmetry must not silently ignore. */
         private boolean stateStoreExplicit;
         /** Invariant. */
@@ -641,6 +652,18 @@ public final class InterleaveRunner implements Serializable {
             this.symmetryBits = bits;
             this.symmetryHashFunctions = hashFunctions;
             return this;
+        }
+
+        /** Selects one fresh owned Bloom filter for each bytecode run/iterative bound.
+         * Positive membership may discard unseen states; the bit budget is not total JVM memory.
+         * Generic run(Program), callbacks/stores and symmetry remain incompatible with this selection.
+         * @param bits positive logical bit capacity
+         * @param hashFunctions positive probe count
+         * @return this builder; repeated calls replace the previous bytecode filter settings
+         * @throws IllegalArgumentException for nonpositive arguments */
+        public Builder bytecodeBitstate(int bits,int hashFunctions) {
+            if(bits<=0 || hashFunctions<=0)throw new IllegalArgumentException("Positive bits and probes required");
+            bytecodeBits=bits;bytecodeHashFunctions=hashFunctions;return this;
         }
 
         /**

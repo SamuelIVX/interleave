@@ -1,10 +1,10 @@
-<!-- Roadmap #12 / 101: implementation milestone specification; no production implementation in this PR. -->
+<!-- Roadmap #12 / 101: implementation milestone. -->
 # Spec 101: Bitstate storage and selected-scope completion
 
 ## Objective
 
 Deliver bitstate storage and selected-scope completion as one coherent stage of bounded Java bytecode checking.
-**Type: delta. Status: specified, not implemented or measured.** The
+**Type: delta. Status: implemented locally; verification status and pending complete remote acceptance are recorded in the [implementation ledger](../../measurements/101-bytecode-bitstate.md).** The
 [shared #12 contract](../../plans/bytecode-contract.md) is normative for common semantics, limits,
 interface signatures, profile exclusions, phase ownership and verification. This spec owns 101 only.
 
@@ -112,8 +112,9 @@ choose existing equivalent modules at implementation after connected-source insp
 - [verified] Planning main is `2a242c4`; the existing engine has immutable Program, forward SourceStep
 continuations and source-specific evidence. The shared contract records inspected integration constraints.
 - [approved decision] This milestone and the shared contract define the selected behavior/release boundary.
-- [unverified] This milestone's bytecode implementation, measurements, compiler/runtime acceptance and
-mutation results. No authoring review establishes those results.
+- [verified] Implementation base is PR #158 merge `0dda70874b3654ecd3f6da4c0bd33fb1cf7599eb`.
+- [verified locally] The implementation ledger records complete-product/precision verification and the actual compiler/JPF experiment. Authoring reviews alone establish none of these results.
+- [pending] Fresh complete paired remote mutation/build acceptance and Sam's review/merge; selected #12 scope is not yet marked fully accepted.
 
 ## Tests
 

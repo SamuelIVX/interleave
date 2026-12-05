@@ -92,7 +92,7 @@ final class BytecodeExplorer {
      * @param encodingCalls canonical encoding invocations
      * @param encodingBytes generated canonical bytes, including duplicates
      * @param encodingNanos measured time in canonical encoding
-     * @param retainedKeyBytes live stored canonical payload bytes
+     * @param retainedKeyBytes stored exact-key bytes or approximate filter backing bytes; excludes JVM overhead
      * @param checkInvocations attempted pure checks
      * @param checkInstructions separate observer instruction work
      * @param sharing actual root/publication traversal work
@@ -102,16 +102,17 @@ final class BytecodeExplorer {
 
     /** Run result with original incompleteness preserved alongside positive witnesses.
      * @param witnesses one concrete schedule per normalized outcome
-     * @param traversalComplete whether all bounded scheduling alternatives were enumerated
+     * @param traversalComplete whether the selected membership traversal finished without external stops
      * @param metrics actual run counters
+     * @param approximate whether membership can omit unseen strategy products
      */
-    record Result(List<Witness> witnesses,boolean traversalComplete,Metrics metrics) {
+    record Result(List<Witness> witnesses,boolean traversalComplete,Metrics metrics,boolean approximate) {
         /** Freezes the result list. */
         Result {witnesses=List.copyOf(witnesses);}
         /** Distinguishes bounded model/observer limits from exhaustive absence within the profile.
          * @return whether traversal finished without any incomplete prefix */
         boolean exhaustive() {
-            return traversalComplete && witnesses.stream().noneMatch(w->w.outcome.kind==Kind.CUTOFF || w.outcome.kind==Kind.INTERRUPTED
+            return !approximate && traversalComplete && witnesses.stream().noneMatch(w->w.outcome.kind==Kind.CUTOFF || w.outcome.kind==Kind.INTERRUPTED
                 || w.outcome.kind==Kind.OBSERVER_ERROR || w.outcome.kind==Kind.OBSERVER_LIMIT);
         }
     }
@@ -150,8 +151,8 @@ final class BytecodeExplorer {
     /** Per-run wall-clock origin, never visible to model checks. */ private long startedMillis;
     /** Immutable initial public view for the current run. */ private BytecodeEvidence.Snapshot initialSnapshot;
     /** Mode-aware selected transitions. */ private final BytecodeScheduler scheduler;
-    /** Hash prefilter buckets retain complete canonical payloads, matching HashingStateStore's exact policy. */
-    private final Map<Integer,List<byte[]>> visited=new HashMap<>();
+    /** Owned exact buckets or one approximate filter, never simultaneous shadows. */
+    private final BytecodeMembership membership;
     /** Concrete outcomes found by this run. */ private final Map<Outcome,Witness> witnesses=new LinkedHashMap<>();
     /** Current admitted state count. */ private long states;
     /** Selected transitions. */ private long transitions;
@@ -202,6 +203,20 @@ final class BytecodeExplorer {
      * @param maxPreemptions optional CBS bound
      * @param dpor admitted program-bound reduction, otherwise null */
     BytecodeExplorer(BytecodeProgram program,BytecodeScheduler.Mode mode,java.time.Duration maxTime,boolean captureEvidence,Integer maxPreemptions,BytecodeDporAnalysis.Decision dpor) {
+        this(program,mode,maxTime,captureEvidence,maxPreemptions,dpor,0,0);
+    }
+
+    /** Selects an owned exact/approximate store without accepting arbitrary caller callbacks.
+     * @param program frozen artifact
+     * @param mode scheduling granularity
+     * @param maxTime external deadline
+     * @param captureEvidence retain concrete snapshots
+     * @param maxPreemptions optional CBS bound
+     * @param dpor admitted reduction certificate
+     * @param bits zero for exact, otherwise filter capacity
+     * @param hashes zero for exact, otherwise positive probes */
+    BytecodeExplorer(BytecodeProgram program,BytecodeScheduler.Mode mode,java.time.Duration maxTime,boolean captureEvidence,Integer maxPreemptions,BytecodeDporAnalysis.Decision dpor,int bits,int hashes) {
+        membership=new BytecodeMembership(bits,hashes);
         if(dpor!=null && (!dpor.admitted() || dpor.program()!=program || maxPreemptions!=null))throw new IllegalArgumentException("Invalid DPOR certificate binding");
         this.dpor=dpor;
         if(maxPreemptions!=null && maxPreemptions<0)throw new IllegalArgumentException("Negative preemption bound");
@@ -209,6 +224,10 @@ final class BytecodeExplorer {
         this.program=Objects.requireNonNull(program);scheduler=new BytecodeScheduler(program,mode);
         this.captureEvidence=captureEvidence;this.maxTimeMillis=maxTime==null ? null : maxTime.toMillis();
     }
+
+    /** Reads the sole filter's actual occupancy after this run.
+     * @return occupied bits, or zero for exact */
+    int occupiedBits(){return membership.occupiedBits();}
 
     /** Runs exact traversal with a64MiB canonical-payload safety budget.
      * @param maxStates admitted state budget
@@ -220,11 +239,16 @@ final class BytecodeExplorer {
      * @param budget checker budgets, distinct from modeled limits
      * @return normalized outcomes and real witnesses */
     Result explore(Budget budget) {
-        Objects.requireNonNull(budget);visited.clear();witnesses.clear();states=transitions=opcodes=instructions=0;
+        Objects.requireNonNull(budget);membership.discardFilter();witnesses.clear();states=transitions=opcodes=instructions=0;
         encodingCalls=encodingBytes=encodingNanos=keyBytes=checkInvocations=checkInstructions=0;traversalComplete=true;
         startedMillis=System.currentTimeMillis();initialSnapshot=null;
         var initial=program.initialState();sharing=BytecodeSharing.refresh(initial);
-        var stack=new ArrayDeque<Frame>();var root=visit(initial,null,budget,-1,0,dpor==null ? null : Set.of());
+        var stack=new ArrayDeque<Frame>();Frame root=null;
+        if(membership.requiredBytes()>budget.maxKeyBytes())interrupt(initial,withSnapshot(initial,null,initial.canonicalBytes()),"KEY_BYTES");
+        else {
+            membership.clear();keyBytes=membership.filterBytes();
+            root=visit(initial,null,budget,-1,0,dpor==null ? null : Set.of());
+        }
         if(root!=null)stack.push(root);
         while(traversalComplete && !stack.isEmpty()) {
             var frame=stack.peek();
@@ -255,7 +279,7 @@ final class BytecodeExplorer {
             var next=visit(transition.state(),path,budget,actor,cost,nextSleep);if(next!=null)stack.push(next);
         }
         return new Result(new ArrayList<>(witnesses.values()),traversalComplete,
-            new Metrics(states,transitions,opcodes,instructions,encodingCalls,encodingBytes,encodingNanos,keyBytes,checkInvocations,checkInstructions,sharing));
+            new Metrics(states,transitions,opcodes,instructions,encodingCalls,encodingBytes,encodingNanos,keyBytes,checkInvocations,checkInstructions,sharing),membership.approximate());
     }
 
     /** Admits one exact state, then classifies its terminal result or enabled choices.
@@ -272,9 +296,7 @@ final class BytecodeExplorer {
         long start=System.nanoTime();byte[] key=state.canonicalBytes();encodingNanos+=System.nanoTime()-start;
         encodingCalls++;encodingBytes+=key.length;
         byte[] canonical=key;
-        // Retain every distinct cost context, including those above the minimum: their future
-        // omitted choices are proof obligations even when positive behavior is dominated.
-        if(maxPreemptions!=null)key=java.nio.ByteBuffer.allocate(canonical.length+8).put(canonical).putInt(lastActor).putInt(cost).array();
+        Integer sleepMask=null;
         if(dpor!=null) {
             if(!BytecodeDporAnalysis.runtimeSafe(dpor,state) || sleep.stream().anyMatch(a->!a.equals(BytecodeDporAnalysis.action(state,a.actor())))) {
                 path=withSnapshot(state,path,canonical);interrupt(state,path,"DPOR_CERTIFICATE_CONTRADICTION");return null;
@@ -282,15 +304,15 @@ final class BytecodeExplorer {
             // Full state contains each action's complete continuation; the membership mask identifies
             // exactly which unchanged continuations sleep. No ordinal/source Step stands in for it.
             int mask=0;for(var action:sleep)mask|=1<<action.actor();
-            key=java.nio.ByteBuffer.allocate(canonical.length+4).put(canonical).putInt(mask).array();
+            sleepMask=mask;
         }
-        final byte[] membership=key;
-        int hash=Arrays.hashCode(key);var bucket=visited.get(hash);
-        if(bucket!=null && bucket.stream().anyMatch(previous->Arrays.equals(previous,membership)))return null;
+        key=membership.encode(canonical,maxPreemptions,lastActor,cost,sleepMask);
+        if(membership.contains(key))return null;
         path=withSnapshot(state,path,canonical);
         if(states>=budget.maxStates()){interrupt(state,path,"MAX_STATES");return null;}
-        if(key.length>budget.maxKeyBytes()-keyBytes){interrupt(state,path,"KEY_BYTES");return null;}
-        visited.computeIfAbsent(hash,ignored->new ArrayList<>()).add(key);states++;keyBytes+=key.length;
+        long required=membership.approximate() ? 0 : key.length;
+        if(required>budget.maxKeyBytes()-keyBytes){interrupt(state,path,"KEY_BYTES");return null;}
+        membership.add(key);states++;keyBytes+=required;
         var observed=BytecodeObservations.evaluate(program,state);
         checkInvocations+=observed.invocations();checkInstructions+=observed.instructions();
         if(observed.outcome()!=null) {

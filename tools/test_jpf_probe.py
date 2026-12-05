@@ -1,0 +1,115 @@
+"""Small normalization/provenance regressions; synthetic text here is not execution evidence."""
+import json
+import sys
+from pathlib import Path
+import tempfile
+import unittest
+
+import jpf_probe as probe
+
+
+class JpfProbeTest(unittest.TestCase):
+    """Check honest completion, logical check identity and actor-only deadlock normalization."""
+
+    def test_json_stdout_keeps_stderr_in_diagnostics(self):
+        """A harmless stderr diagnostic must not corrupt the adapter's JSON data stream."""
+        with tempfile.TemporaryDirectory() as root:
+            log = Path(root) / 'adapter.log'
+            code, text = probe.run([sys.executable, '-c',
+                                   'import sys;print("{\\"ok\\":true}");print("diagnostic",file=sys.stderr)'],
+                                  log, 5, stdout_only=True)
+            self.assertEqual(0, code)
+            self.assertEqual({'ok': True}, json.loads(text))
+            self.assertIn('diagnostic', log.read_text())
+
+    def test_changed_checker_inputs_block_evidence(self):
+        """Rebuilding a supplied checker class invalidates the previously captured provenance."""
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / 'Checker.class'
+            path.write_bytes(b'synthetic-before')
+            before = probe.classpath_inputs(root)
+            path.write_bytes(b'synthetic-after')
+            with self.assertRaises(probe.Blocked):
+                probe.verify_classpath_unchanged(root, before)
+
+    def test_toolchain_and_pin_are_explicit(self):
+        """Unknown tool versions and absent checker inputs cannot receive provenance credit."""
+        self.assertEqual(17, probe.java_major('openjdk version "17.0.21.1"'))
+        self.assertEqual(26, probe.java_major('javac 26.0.2.1'))
+        with self.assertRaises(probe.Blocked):
+            probe.java_major('unidentified tool')
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaises(probe.Blocked):
+                probe.classpath_inputs(str(Path(root) / 'missing'))
+            header = Path(root) / 'synthetic-header.class'
+            header.write_bytes(bytes.fromhex('cafebabe0000003d'))
+            self.assertEqual(61, probe.class_file_major(header))
+            header.write_bytes(b'notaclass')
+            with self.assertRaises(ValueError):
+                probe.class_file_major(header)
+        manifest = json.loads((probe.INPUTS / 'manifest.json').read_text())
+        self.assertEqual('6964d9b27065a778b988ebf619e8c66b9a797ec5', manifest['jpf_revision'])
+        self.assertEqual(17, manifest['common_release'])
+        self.assertEqual([17, 21, 26], manifest['probe_releases'])
+
+    def test_lost_update_requires_complete_search_and_expected_failure(self):
+        """Exit-code-like text alone does not prove a finished or semantically comparable search."""
+        text = '''NORMALIZED:FINAL:2
+NORMALIZED:FINAL:1
+error #1: gov.nasa.jpf.vm.NoUncaughtExceptionsProperty "java.lang.AssertionError: lost-update"
+search: maxDepth=64,constraints=0
+search finished: synthetic
+'''
+        self.assertEqual({'final_values': [1, 2], 'completed': True,
+                          'false_checks': ['Fixture.valid()Z'], 'wait_graphs': []},
+                         probe.normalize_jpf('lost-update', text))
+        for invalid in (text.replace('constraints=0', 'constraints=1'),
+                        text.replace('search finished:', 'aborted:'),
+                        text.replace('AssertionError: lost-update', 'NullPointerException: unexpected')):
+            with self.assertRaises(ValueError):
+                probe.normalize_jpf('lost-update', invalid)
+
+    def test_deadlock_maps_owners_and_excludes_main_joiner(self):
+        """Two duplicate concrete snapshots yield one actor cycle, independent of raw monitor IDs."""
+        snapshot = '''====================================================== snapshot #1
+thread java.lang.Thread:{id:0,name:main,status:WAITING}
+  waiting on: JpfMain$Actor0@20b
+thread JpfMain$Actor0:{id:1,name:actor0,status:BLOCKED}
+  owned locks:java.lang.Object@206
+  blocked on: java.lang.Object@207
+thread JpfMain$Actor1:{id:2,name:actor1,status:BLOCKED}
+  owned locks:java.lang.Object@207
+  blocked on: java.lang.Object@206
+
+====================================================== statistics
+'''
+        self.assertEqual([[[0, 1], [1, 0]]], probe.wait_graphs(snapshot + snapshot))
+        self.assertEqual([], probe.wait_graphs('thread java.lang.Thread:{id:0,name:main,status:WAITING}'))
+
+    def test_expected_assertion_does_not_hide_an_unrelated_failure(self):
+        """A mixed failure population cannot earn compiler-probe compatibility credit."""
+        text = '''error #1: gov.nasa.jpf.vm.NoUncaughtExceptionsProperty "java.lang.AssertionError: expected-probe-assertion"
+search: maxDepth=3,constraints=0
+search finished: synthetic
+'''
+        self.assertTrue(probe.probe_accepted('AssertionProbe', text))
+        self.assertFalse(probe.probe_accepted('VersionProbe', text))
+        self.assertFalse(probe.probe_accepted('AssertionProbe', text +
+            'error #2: gov.nasa.jpf.vm.NoUncaughtExceptionsProperty "java.lang.NullPointerException: unrelated"\n'))
+
+    def test_interleave_preserves_real_check_and_wait_identities(self):
+        """Normalize narrow typed observations while rejecting approximation and incomplete runs."""
+        trace = {'bytecodeEvidence': {'snapshots': [{'fields': {'setup:0.Fixture.value:I': {'type': 'INT', 'raw': '1'}}}],
+                                     'terminal': {'kind': 'CHECK_FALSE', 'check': {'check': {'owner': 'Fixture', 'name': 'valid', 'descriptor': '()Z'}}}}}
+        data = {'storeType': 'EXACT', 'limitExceeded': False, 'completedTraces': [],
+                'failingTraces': [trace], 'deadlockedTraces': [], 'incompleteTraces': []}
+        self.assertEqual({'final_values': [1], 'completed': False, 'false_checks': ['Fixture.valid()Z'], 'wait_graphs': []},
+                         probe.normalize_interleave('lost-update', data))
+        with self.assertRaises(ValueError):
+            probe.normalize_interleave('lost-update', dict(data, storeType='BITSTATE'))
+        with self.assertRaises(ValueError):
+            probe.normalize_interleave('lost-update', dict(data, limitExceeded=True))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,21 @@
+{
+  "_comment": "Pinned external comparison inputs; no automatic installation or network access in the harness.",
+  "jpf_repository": "https://github.com/javapathfinder/jpf-core",
+  "jpf_branch": "java-17",
+  "jpf_revision": "6964d9b27065a778b988ebf619e8c66b9a797ec5",
+  "jpf_host_java_major": 17,
+  "compiler_java_major": 26,
+  "probe_releases": [
+    17,
+    21,
+    26
+  ],
+  "common_release": 17,
+  "max_heap_mib": 512,
+  "process_timeout_seconds": 30,
+  "comparison_timeout_seconds": 30,
+  "depth_limit": 2000,
+  "jdk17_distribution": "Temurin17.0.21.1+2 aarch64 mac",
+  "jdk17_archive_sha256": "2a88ccb044a8fb00957be93245da6357c11b55717511509d147cbcc5d93b2109",
+  "jdk17_archive_url": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_aarch64_mac_hotspot_17.0.21.1_2.tar.gz"
+}

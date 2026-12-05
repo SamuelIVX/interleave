@@ -9,6 +9,24 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BytecodeCompilerMatrixTest {
+    /** Selected compiler lowerings execute consistently at all three non-preview target releases.
+     * @param directory compiler/oracle workspace
+     * @throws Exception for fixture or JVM failures */
+    @Test void supportedCompilerConstructsMatchJvm(@TempDir Path directory) throws Exception {
+        var bodies=Map.of(
+            "string-switch","String s=\"two\";x=switch(s){case \"one\"->1;case \"two\"->7;default->0;};",
+            "array-clone","int[] a={7};int[] b=a.clone();a[0]=0;x=b[0];",
+            "resources","try(Resource resource=new Resource()){x=3;}x+=Resource.closed;");
+        for(int release:new int[]{17,21,26})for(var entry:bodies.entrySet()) {
+            var work=directory.resolve(entry.getKey()+release);var classes=BytecodeFixtures.compile(work,release,
+                "class Resource implements AutoCloseable {static int closed;public void close(){closed=4;}}"+
+                "@Model public class Fixture {public int x;public Fixture(){}@Actor(id=0)public void actor(){"+entry.getValue()+"}}");
+            assertEquals("7",BytecodeFixtures.oracle(work,classes,"Fixture f=new Fixture();f.actor();System.out.print(f.x);"));
+            var program=BytecodeProgramLoader.load(classes,"Fixture");
+            assertEquals(new BytecodeState.Int(7),BytecodeFixtures.run(program,program.initialState(),0).fixtureField("x"));
+        }
+    }
+
     /** Class-file release acceptance never implies arbitrary compiler-generated library support.
      * @param directory compiler workspace
      * @throws Exception for fixture failures */
