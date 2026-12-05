@@ -224,6 +224,11 @@ final class OpcodeExecutor {
             for(int i=0;i<intrinsic.arguments().size()+1;i++)frame.pop();
             execution.intrinsic=intrinsic;execution.phase=Phase.INTRINSIC_BODY;return new Result(state,Kind.ADVANCED);
         }
+        var library=BytecodeIntrinsics.plan(program,state,frame,op);
+        Ref oldAtomic=null;
+        if(library!=null && BytecodeAtomics.handles(library.method()) && !library.receiver().equals(NULL)
+            && state.heap.get(library.receiver()).fields.get(BytecodeAtomics.payload(library.method().owner())) instanceof Ref reference)
+            oldAtomic=reference;
         execution.instructions+=(int)required; // Successful preflight bounds this by the int fuel allowance.
         try {
             if(execute(program,state,execution,frame,op,owner)) frame.bci=op.next();
@@ -231,7 +236,8 @@ final class OpcodeExecutor {
             recordFault(state,execution,frame,fault);
         }
         return new Result(state,execution.phase==Phase.RUNNING ? Kind.ADVANCED : Kind.PENDING,
-            intrinsic!=null && intrinsic.method().name().equals("<init>") && execution.phase==Phase.RUNNING);
+            execution.phase==Phase.RUNNING && (intrinsic!=null && intrinsic.method().name().equals("<init>")
+                || oldAtomic!=null && !oldAtomic.equals(state.heap.get(library.receiver()).fields.get(BytecodeAtomics.payload(library.method().owner())))));
     }
 
     /** Captures original modeled failure identity without host target execution.
@@ -299,10 +305,12 @@ final class OpcodeExecutor {
         if(instruction instanceof NewObjectInstruction allocation) {
             String type=allocation.className().asInternalName();
             var fields=type.equals("java/lang/Object") ? List.<BytecodeProgram.Field>of() : program.hierarchy.instanceFields(type);
-            int cells=(type.equals("java/lang/String") ? 2 : type.equals("java/lang/StringBuilder") ? 3 : BytecodeThrowables.baseCells(program.hierarchy,type))+fields.size();
+            String atomic=BytecodeAtomics.base(program.hierarchy,type);
+            int cells=(atomic!=null ? 2 : type.equals("java/lang/String") ? 2 : type.equals("java/lang/StringBuilder") ? 3 : BytecodeThrowables.baseCells(program.hierarchy,type))+fields.size();
             if(!reserve(program,execution,frame,owner,cells))return false;
             var reference=new Ref(owner,execution.nextSequence++);var object=new ObjectValue(type);
             object.shared=owner==SETUP;fields.forEach(field->object.fields.put(field.id(),field.initial()));
+            if(atomic!=null)object.fields.put(BytecodeAtomics.payload(atomic),BytecodePrimitives.zero(BytecodeAtomics.descriptor(atomic)));
             state.heap.put(reference,object);execution.allocations++;execution.cells+=cells;frame.push(reference);return true;
         }
         if(instruction instanceof InvokeDynamicInstruction invoke) {

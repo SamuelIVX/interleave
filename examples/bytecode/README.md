@@ -31,10 +31,10 @@ line tables; replay remains based on exact artifact bytes and real BCIs.
 Use fixture-constructor fields for locks. A declaration such as `static final Object LOCK=new Object()`
 requires executable `<clinit>` and rejects, as do ordinary static arrays, enum initialization and
 compiler-generated assertion-status setup. Use declared `@Check` methods instead of Java `assert`.
-DPOR/bitstate and atomics belong to later selected phases. Weak memory remains unselected. Compiler-generated synchronized
+Restricted DPOR and narrow SC atomics are implemented; bytecode bitstate belongs to the later101 phase. Weak memory remains unselected. Compiler-generated synchronized
 cleanup is supported; runtime null/division faults remain modeled behavior rather than loader errors.
 
-The current profile (`BYTECODE-SC-5`) also interprets actor-created application objects, inherited/hidden
+The heap/core-library profile (SC5, or SC6 when atomic intrinsics are reachable) also interprets actor-created application objects, inherited/hidden
 fields, constructor chaining, closed virtual/interface dispatch and private nest access. Arrays retain
 exact rank/component types, reference aliases and per-dimension allocation charges; all primitive and reference array loads/stores are supported. Long and double occupy two local slots
 and one logical operand. Long/double shared accesses are single SC accesses in this profile; no
@@ -102,7 +102,7 @@ Throwable `initCause`, cause-only platform constructors and application `fillInS
 reject because they can invoke callbacks outside this narrow intrinsic contract. Error/LinkageError
 metadata supports VM-fault ancestry and catches; it does not admit their arbitrary construction.
 
-Current evidence uses schema3/profileSC5/canonical state5. SC1/SC2 schema1 and SC3/SC4 schema2 JSON evidence remain displayable,
+Current evidence uses schema3 (DFS), schema4 (CBS) or schema5 (requested DPOR), with profileSC5 or atomic profileSC6 and canonical state5. SC1/SC2 schema1 and SC3/SC4 schema2 JSON evidence remain displayable,
 but current strict replay rejects older semantic identities. New cutoffs record the executing actor
 and the charged budget owner separately; legacy absent ownership is never guessed. The source/JSON
 model routes retain their existing semantics. [The96 ledger](../../docs/measurements/96-bytecode-exceptions.md)
@@ -222,3 +222,32 @@ Reports show requested/effective traversal and a specific fallback reason. Loops
 allocations, reference publication, exceptions and core-library operations also fall back, except
 for `Object.<init>()V` during setup. Supported execution behavior stays available; a fallback is not
 an input rejection. ALWAYS checks retain full branching. See the [Spec99 argument and measurements](../../docs/measurements/99-bytecode-dpor.md).
+
+## Narrow sequentially consistent atomics
+
+`AtomicCounter.java` uses interpreted `AtomicInteger.get` and strong `compareAndSet` to increment
+from two fixed actors. Compile explicitly, then request DPOR to see its documented exact DFS fallback:
+
+```sh
+javac --release 17 -g -cp build/libs/interleave-1.0-SNAPSHOT.jar -d build/bytecode-examples examples/bytecode/AtomicCounter.java
+./gradlew --max-workers=1 -PpitestThreads=1 run --args='--bytecode examples.bytecode.AtomicCounter --class-path build/bytecode-examples --strategy DPOR --json'
+```
+
+AtomicInteger, AtomicBoolean and AtomicReference support only default/value constructors, `get`,
+`set` and strong `compareAndSet`, with the exact descriptors in [Spec100](../../docs/specs/active/100-bytecode-atomics.md#acceptance-criteria).
+Each invocation is indivisible and costs two instruction-fuel units; failed CAS still reads and costs
+two units. An allocation costs one allocation and two cells (header plus payload), permanently
+charged to its allocator. AtomicReference compares identity, including null; successful replacements into a shared receiver
+publish the complete reachable graph, while failed CAS never publishes its unused replacement.
+Checks can read through `get`; constructors and mutations remain impure.
+
+Programs with reachable atomic intrinsics use `BYTECODE-SC-6`; earlier non-atomic programs retain
+`BYTECODE-SC-5` and their artifact fingerprints. Heap fields, reference aliases and exact resource
+state travel through existing lossless snapshots and strict JSON/native replay. The payload schema
+is unchanged. DFS and CBS support bounded retries. Cyclic DPOR requests report
+`CYCLIC_OR_BACKWARD_CONTROL_FLOW`; acyclic atomic requests report `UNSUMMARIZED_ATOMIC_EFFECTS`,
+both with effective DFS. Exhaustion ends the prefix and reports INCOMPLETE; it never freezes an actor.
+
+This remains an SC interpreter, with no Java Memory Model coverage, weak CAS, callback update methods,
+lazy/acquire/release/opaque accesses, fences or unrestricted JDK execution. See the
+[implementation ledger](../../docs/measurements/100-bytecode-atomics.md) for verification and limits.

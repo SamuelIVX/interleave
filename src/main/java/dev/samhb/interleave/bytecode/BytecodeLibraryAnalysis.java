@@ -204,7 +204,17 @@ final class BytecodeLibraryAnalysis {
             for(var source:receiver.origins()){var target=allocated(work,op.bci(),source.type());result=join(result,target);for(var copy:target.origins())element(copy,elements.getOrDefault(source,ONE));}
         } else {
             var resolved=program.hierarchy.method(owner,name,descriptor);
-            if(owner.equals("java/lang/StringBuilder") && name.equals("append"))result=receiver;
+            if(resolved.owner().equals("java/util/concurrent/atomic/AtomicReference")) {
+                var slot=BytecodeAtomics.payload(resolved.owner());
+                if(name.equals("get"))result=join(result,fields.getOrDefault(slot,ONE));
+                else if(!args.isEmpty()) {
+                    // Both CAS branches are possible statically; runtime publication stays success-only.
+                    var value=args.getLast();if(escaped.addAll(value.origins()))changed=true;
+                    var prior=fields.getOrDefault(slot,ONE);var next=join(prior,value);
+                    if(!next.equals(prior)){fields.put(slot,next);changed=true;}
+                }
+            }
+            else if(owner.equals("java/lang/StringBuilder") && name.equals("append"))result=receiver;
             else if(owner.equals("java/util/Objects") && name.equals("requireNonNull"))result=args.getFirst();
             else if(name.equals("getSuppressed") && BytecodePlatform.throwableIntrinsic(resolved))result=allocated(work,op.bci(),"[Ljava/lang/Throwable;");
             else {

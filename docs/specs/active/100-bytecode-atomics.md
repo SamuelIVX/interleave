@@ -1,10 +1,10 @@
-<!-- Roadmap #12 / 100: implementation milestone specification; no production implementation in this PR. -->
+<!-- Roadmap #12 / 100: implementation milestone. -->
 # Spec 100: Narrow sequentially consistent atomic variables
 
 ## Objective
 
 Deliver narrow sequentially consistent atomic variables as one coherent stage of bounded Java bytecode checking.
-**Type: delta. Status: specified, not implemented or measured.** The
+**Type: delta. Status: implemented locally; verification and pending acceptance are recorded in the [implementation ledger](../../measurements/100-bytecode-atomics.md).** The
 [shared #12 contract](../../plans/bytecode-contract.md) is normative for common semantics, limits,
 interface signatures, profile exclusions, phase ownership and verification. This spec owns 100 only.
 
@@ -36,7 +36,7 @@ complete implementation and consumers merge.
 THE SYSTEM SHALL use modeled payloads with SC atomic visible transitions, exact old-value tests and
 specified return values. Failed CAS SHALL still read/observe and consume its intrinsic work.
 2. **R2 — Identity/publication.** WHEN AtomicReference CAS compares expected with current, THE SYSTEM
-SHALL compare modeled identity, including null, never equals. Successful set/CAS SHALL promote
+SHALL compare modeled identity, including null, never equals. Successful set/CAS into a shared receiver SHALL promote
 transitive referenced objects before publication; failed CAS SHALL not publish the replacement.
 3. **R3 — Bounds and DPOR.** WHEN retry loops occur, THE SYSTEM SHALL allow DFS/CBS within fuel and
 fall back exhaustively for DPOR due to cyclic control flow. Acyclic atomic programs SHALL require a
@@ -68,8 +68,7 @@ intrinsic fuel unit; constructors/get/set/CAS each execute atomically. Null rece
 publication chains and failed-publication negatives match independent expected outcomes. No spurious
 failure for strong CAS; volatile metadata does not claim a Java Memory Model implementation.
 - R3: bounded terminating CAS retries can succeed; contention/spin paths can cutoff, preserving exact
-actor/reason/location/limit. DPOR fallback is visible; sufficient acyclic programs use only justified
-summaries. Re-run earlier DPOR resource certificates against newly supported registry entries.
+actor/reason/location/limit. DPOR fallback is visible; acyclic atomic programs conservatively fall back until a separate complete cost/dependency proof justifies admission. Re-run earlier DPOR resource certificates against newly supported registry entries.
 - R4: strict replay rejects changed expected/current identity and return result; fresh producer artifacts
 render atomic objects and fallback without hiding incompleteness. Unsupported overload fixtures reject.
 
@@ -103,8 +102,9 @@ choose existing equivalent modules at implementation after connected-source insp
 - [verified] Planning main is `2a242c4`; the existing engine has immutable Program, forward SourceStep
 continuations and source-specific evidence. The shared contract records inspected integration constraints.
 - [approved decision] This milestone and the shared contract define the selected behavior/release boundary.
-- [unverified] This milestone's bytecode implementation, measurements, compiler/runtime acceptance and
-mutation results. No authoring review establishes those results.
+- [verified] Implementation starts from PR #157 merge `ca91f60868dbdc49b240f4a563074b793d1b36f6`.
+- [verified locally] The implementation ledger records actual verification status, including tests, consumers, review and scoped mutation feedback. Fresh paired CI acceptance remains pending until the implementation PR runs.
+- [deferred] JPF compatibility and full selected-workstream closure remain owned by101.
 
 ## Tests
 

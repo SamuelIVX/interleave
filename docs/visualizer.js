@@ -198,7 +198,7 @@ function normalizeBytecode(raw){
   const method = x => object(x) && ['owner','name','descriptor'].every(k=>text(x[k]));
   const location = x => method(x) && integer(x.bci);
   const identity = x => {
-    if(!object(x) || !digest(x.artifactDigest) || !['BYTECODE-SC-1','BYTECODE-SC-2','BYTECODE-SC-3','BYTECODE-SC-4','BYTECODE-SC-5'].includes(x.profileVersion) || !text(x.modelClass) || x.mode!=='BATCHED' ||
+    if(!object(x) || !digest(x.artifactDigest) || !['BYTECODE-SC-1','BYTECODE-SC-2','BYTECODE-SC-3','BYTECODE-SC-4','BYTECODE-SC-5','BYTECODE-SC-6'].includes(x.profileVersion) || !text(x.modelClass) || x.mode!=='BATCHED' ||
       !['DFS','DPOR','CONTEXT_BOUNDED'].includes(x.requestedStrategy) || !Array.isArray(x.actors) ||
       x.actors.length<1 || x.actors.length>8 || !Array.isArray(x.checks) || x.checks.length>65536) fail();
     if(x.requestedStrategy==='DPOR' ? !((x.effectiveStrategy==='DPOR' && x.fallbackReason==null) || (x.effectiveStrategy==='DFS' && text(x.fallbackReason) && x.fallbackReason.trim().length>0)) : x.effectiveStrategy!==x.requestedStrategy || x.fallbackReason!=null)fail();
@@ -254,7 +254,7 @@ function normalizeBytecode(raw){
     if(!object(d) || ![1,2,3,4,5].includes(d.version))fail();identity(d.identity);
     if((d.version===5)!==(d.identity.requestedStrategy==='DPOR'))fail();
     if((d.version===4)!==(d.identity.requestedStrategy==='CONTEXT_BOUNDED'))fail();
-    if(d.version>=3 ? d.identity.profileVersion!=='BYTECODE-SC-5' : d.version===2 ? !['BYTECODE-SC-3','BYTECODE-SC-4'].includes(d.identity.profileVersion) : !['BYTECODE-SC-1','BYTECODE-SC-2'].includes(d.identity.profileVersion))fail();
+    if(d.version>=3 ? !['BYTECODE-SC-5','BYTECODE-SC-6'].includes(d.identity.profileVersion) : d.version===2 ? !['BYTECODE-SC-3','BYTECODE-SC-4'].includes(d.identity.profileVersion) : !['BYTECODE-SC-1','BYTECODE-SC-2'].includes(d.identity.profileVersion))fail();
     for(const end of [d.terminal,d.replayObservation].filter(x=>x!=null)){
       if(end.interruption==='DPOR_CERTIFICATE_CONTRADICTION' && (d.identity.requestedStrategy!=='DPOR' || d.identity.effectiveStrategy!=='DPOR'))fail();
       if(end.cutoff?.reason==='PREEMPTION_BOUND' && (d.version!==4 || end.cutoff.limit!==d.identity.maxPreemptions || end.cutoff.required!==1 || end.cutoff.remaining!==0 || end.cutoff.budgetOwner!==end.actor))fail();

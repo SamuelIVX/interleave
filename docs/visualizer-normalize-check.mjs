@@ -308,6 +308,13 @@ if(process.env.BYTECODE_DIR){
     legacy.bytecodeEvidence[endpoint]=end;
     assert.throws(()=>normalize(legacy),/BYTECODE/);
   }
+  const atomic=JSON.parse(read(process.env.BYTECODE_DIR+'/bytecode-atomic-dpor.json'));
+  assert.equal(normalize(atomic).trace.bytecodeEvidence.identity.profileVersion,'BYTECODE-SC-6');
+  assert.equal(normalize(atomic).trace.bytecodeEvidence.identity.fallbackReason,'UNSUMMARIZED_ATOMIC_EFFECTS');
+  const unknownAtomic=structuredClone(atomic);unknownAtomic.bytecodeIdentity.profileVersion='BYTECODE-SC-7';
+  for(const key of ['completedTraces','failingTraces','incompleteTraces'])
+    for(const trace of unknownAtomic[key] || [])trace.bytecodeEvidence.identity.profileVersion='BYTECODE-SC-7';
+  assert.throws(()=>normalize(unknownAtomic),/BYTECODE/);
   const dpor=JSON.parse(read(process.env.BYTECODE_DIR+'/bytecode-dpor-admitted.json'));
   assert.equal(normalize(dpor).trace.bytecodeEvidence.version,5);
   for(const mutate of [x=>x.benchmarks[0].effectiveStrategy='DFS',x=>x.benchmarks[0].fallbackReason='fake',x=>x.benchmarks[0].completedTraces[0].bytecodeEvidence.version=3]){

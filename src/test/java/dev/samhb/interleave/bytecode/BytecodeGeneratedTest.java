@@ -155,6 +155,31 @@ class BytecodeGeneratedTest {
         }
     }
 
+    /** Atomic vectors reuse the independent JVM, scheduling oracle and saved deletion shrinker.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test void generatedAtomicsMatchJvmWithShrinking(@TempDir Path directory) throws Exception {
+        long seed=0x1002026L;var random=new Random(seed);
+        for(int sample=0;sample<6;sample++) {
+            int initial=random.nextInt(41)-20;var operations=new ArrayList<String>();
+            for(int index=0;index<4;index++) {
+                int n=random.nextInt(17)-8;
+                operations.add(switch(random.nextInt(3)) {
+                    case 0->"{java.util.concurrent.atomic.AtomicInteger a=new java.util.concurrent.atomic.AtomicInteger(x);if(a.compareAndSet(x,"+n+"))x=a.get();a.set(x+1);x=a.get();}";
+                    case 1->"{java.util.concurrent.atomic.AtomicBoolean a=new java.util.concurrent.atomic.AtomicBoolean(x<0);if(a.compareAndSet(false,true))x+="+n+";else x-="+n+";}";
+                    default->"{Object first=new Object(),other=new Object();java.util.concurrent.atomic.AtomicReference<Object> a=new java.util.concurrent.atomic.AtomicReference<>(first);if(a.compareAndSet(other,null))x=0;if(a.compareAndSet(first,other))x^="+n+";}";
+                });
+            }
+            int release=new int[]{17,21,26}[sample%3];
+            if(!primitiveMatches(directory.resolve("atomic"+sample),release,source(initial,operations))) {
+                int selected=sample;int[] attempt={0};Path regression=Path.of("build/bytecode-regressions/atomic-seed-"+seed+"-case-"+sample+"/Fixture.java");
+                savePrimitiveRegression(regression,initial,operations,candidate->{try{return !primitiveMatches(directory.resolve("atomic-shrink"+selected+"-"+attempt[0]++),release,source(initial,candidate));}
+                    catch(Exception failure){throw new IllegalStateException(failure);}});
+                fail("Atomic differential mismatch; saved "+regression);
+            }
+        }
+    }
+
     /** Checks sequential JVM results and both scheduling modes against the instruction enumerator.
      * @param directory isolated compiler workspace
      * @param release target class-file release
@@ -213,10 +238,10 @@ class BytecodeGeneratedTest {
      * @param directory compiler workspace
      * @throws Exception for resource/compiler/oracle failures */
     @Test void savedRegressionSourcesMatchJvm(@TempDir Path directory) throws Exception {
-        for(String name:List.of("arithmetic","cleanup","library-sharing")) for(int release:new int[]{17,21,26}) {
+        for(String name:List.of("arithmetic","cleanup","library-sharing","atomic-sharing")) for(int release:new int[]{17,21,26}) {
             try(var input=getClass().getResourceAsStream("/bytecode/foundation/regressions/"+name+"/Fixture.java")) {
                 assertNotNull(input); String source=new String(input.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
-                assertTrue(name.equals("library-sharing") ? primitiveMatches(directory.resolve(name+release),release,source) : matches(directory.resolve(name+release),release,source));
+                assertTrue(name.endsWith("sharing") ? primitiveMatches(directory.resolve(name+release),release,source) : matches(directory.resolve(name+release),release,source));
             }
         }
     }

@@ -692,7 +692,7 @@ final class BytecodeLoader {
         try {
             var digest=MessageDigest.getInstance("SHA-256");
             var sink=new DataOutputStream(new DigestOutputStream(OutputStream.nullOutputStream(),digest));
-            sink.writeUTF(BytecodeProgram.PROFILE_VERSION); sink.writeInt(bytes.size());
+            sink.writeUTF(BytecodeProgram.profileVersion(intrinsics)); sink.writeInt(bytes.size());
             for (var entry : bytes.entrySet()) {
                 byte[] name=entry.getKey().getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 sink.writeInt(name.length); sink.write(name); sink.writeInt(entry.getValue().length); sink.write(entry.getValue());
