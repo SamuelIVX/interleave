@@ -33,3 +33,7 @@ _Avoid_: source span for bytecode evidence.
 **Acceptance aggregate**: A complete validated mutation population for one immutable revision and one consistent set of production, test and runtime inputs. It may combine disjoint execution assignments; focused feedback under changed inputs is a separate observation.
 
 **Preemption**: A scheduling change away from a still-enabled prior actor. Blocking or termination forces a zero-cost switch; a pending terminal event remains enabled until selected. CBS retains last actor and exact cost alongside canonical model state.
+
+**Strategy product**: A modeled state together with search context that can affect future traversal, such as CBS's prior actor/cost or DPOR's sleeping continuations.
+
+**Bitstate membership**: Approximate lookup through Bloom probes. A positive can suppress an unseen strategy product and miss behavior; it does not invent a concrete execution witness.

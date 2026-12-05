@@ -1,0 +1,219 @@
+<!-- Spec101 local implementation evidence; complete fresh remote acceptance remains a separate gate. -->
+# Spec101 — bytecode bitstate products and selected-scope integration
+
+## Baseline and acceptance status
+
+Base: PR #158 merge `0dda70874b3654ecd3f6da4c0bd33fb1cf7599eb`, verified against remote main.
+The isolated `interleave-bytecode-bitstate` worktree preserves the dirty canonical checkout. The
+first public CLI regression failed because the prior release rejected bitstate; production edits
+followed that red observation. The deferred PR158 observer test is corrected here as requested.
+
+**Implemented locally; fresh complete remote acceptance and Sam's review/merge remain pending.**
+The adopted Spec102 fresh pinned-base/candidate CI supplies full builds/Javadoc/tests and separate
+default/affected mutation acceptance. Local focused scores are not substitutes or whole-project
+baselines. No earlier mutation count or JPF compatibility assumption is reused as fresh evidence.
+
+This stage adds storage and consumers, not language or reduction semantics. SC5/SC6 profiles, model
+limits, exact DFS reference, CBS rules and conservative DPOR admission remain unchanged. Static POR,
+symmetry, weak memory, collections, dynamic actors, executable application initializers and the
+deferred research ideas remain unsupported. Selected #12 is not marked fully accepted by this PR.
+
+## Owned storage and interfaces
+
+`BytecodeMembership` owns either exact canonical buckets or one `BitstateFilter`, the same primitive
+used by existing bitstate storage. In approximate mode the exact-map field is null: no canonical
+visited map, cost-dominance table or exact sleep-context shadow is allocated. Active DFS frames,
+concrete witnesses and public snapshots remain ordinary execution/evidence data, not alternate
+membership. Exact maps retain full byte equality after hash filtering.
+
+`InterleaveRunner.Builder.bytecodeBitstate(bits, hashFunctions)` accepts positive settings and owns
+fresh membership per run and CBS iteration. Ordinary `run(Program)`, arbitrary properties/store
+factories and symmetry reject before callbacks execute. Default bytecode selection stays DFS/EXACT.
+The CLI accepts explicit `--store bitstate --bitstate-size N --bitstate-k K`; invalid, duplicate,
+missing or incompatible flags reject. The harness supports explicit strategy/store sets; null
+filters retain the old default rather than silently widening it.
+
+Filter backing rounds to64-bit words. The existing separate checker membership safety allowance
+preflights that backing and one temporary probe-index array before allocation. Insufficient space
+ends traversal honestly with KEY_BYTES/INCOMPLETE, not a modeled actor cutoff. Maximum-int settings
+are checked with independent payload arithmetic; bounded small-budget execution tests detect removal
+of preflight without asking mutation runs to allocate enormous arrays. Retained-byte metrics count
+the backing only; probe scratch and all JVM headers/heap/stack/witness memory are distinct.
+
+Each run discards prior storage before preflight, including an early root abort, so reused explorers
+cannot expose stale occupancy. The owning runner has immutable settings and allocates independent
+explorers for concurrent calls. No mutable filter or model state escapes through library APIs.
+
+## Complete strategy products and preservation argument
+
+Canonical model state already encodes every typed primitive/raw floating value, alias and allocation
+identity, heap/static field, frame/stack/BCI, monitor depth/owner, sharedness history and resource
+counter. No language semantics, executor, batching boundary or snapshot codec changes here.
+
+Approximate membership appends search context to those complete bytes:
+
+| Domain tag | Additional fields after canonical model bytes |
+|---|---|
+| DFS:0 | None; the selected program/limits are immutable and storage is run-owned |
+| CBS:1 | Selected bound, previous actor and exact accumulated cost, each int32 |
+| DPOR:2 | Sleeping-actor mask, int32; complete actor continuations already occur in canonical state |
+
+The tag precedes canonical bytes. Requested DPOR with effective DFS uses the DFS membership domain;
+the requested/effective identity and fallback reason still belong to evidence/report metadata.
+CBS and optimized DPOR are distinct selections, never one combined product. Exact runs retain their
+historical isolated-map key layout and byte-budget accounting: canonical bytes alone, plus prior
+actor/cost for CBS or sleep mask for DPOR. Their strategy/bound is immutable per fresh map. This
+preserves existing exact budget fixtures and semantics while explicitly separating filter domains.
+
+For admitted DPOR, a mask denotes unchanged continuations only: runtime certificate/action checks
+still run before membership. The Spec99 preservation argument and resource bounds remain required;
+this change admits no new optimized program and appends no cutoff sentinel. Possible exhaustion,
+unknown effects, atomics and cycles retain their existing exhaustive fallback.
+
+The filter replaces only the membership decision. A negative admits the actual state; a positive
+may omit a branch. It never creates a transition, observer result, deadlock or terminal event.
+Therefore approximation can lose behavior but cannot manufacture a concrete witness. State/context
+encoding still matters: it defines the actual universe queried, including fuel and cost distinctions.
+`Result.exhaustive()` cannot become true merely because an approximate worklist finished.
+
+Approximate iterative search cannot infer bound sufficiency from the absence of observed preemption
+omissions: filtering may have hidden them. It continues to the requested maximum unless a real
+failure or external traversal stop ends it. Exact search retains its proven no-omission early exit.
+
+Each CBS bound gets one fresh filter; previous filters are not retained as membership. Widening a
+bound can change collisions. Actual modeled cutoffs/observer errors found at an earlier bound are
+therefore retained as concrete evidence even if the final filter misses them. A real lower-bound
+prefix remains valid under a higher bound: only its bound identity is rebound; the recorded choices,
+operations, snapshots and terminal remain unchanged and must pass strict replay. Superseded
+PREEMPTION_BOUND omissions are not carried forward. Positive failures stop widening as before.
+This evidence collection is a terminal-witness list, not an exact visited/context shadow.
+
+The eight-bit regression exposed this necessity: K0 found an instruction-fuel cutoff, while a fresh
+K1 filter could omit that path. The fix retains it and verifies replay. The test sweeps logical
+capacities2–128 and requires actual observed cases, avoiding a vacuous assertion.
+
+## Independent finite-universe certificate
+
+`BytecodeBitstateProductTest.independentZeroCollisionUniverseMatchesExact` enumerates the finite
+two-actor disjoint-write fixture using opcode/event stepping and the existing independent structural
+string key, not production scheduling, reduction or membership. Its49 instruction states include
+all production batched boundaries. It independently writes strategy bytes through DataOutputStream:
+one DFS context, nine CBS contexts (bounds0/1, all prior actors and costs) and four DPOR sleep subsets
+per state. The conservative686-key universe deliberately includes unreachable combinations.
+The test shares the existing canonical codec and opcode executor; it independently enumerates and
+deduplicates states, encodes strategy products, derives probes and proves the finite-universe property.
+It is not an independent reimplementation of the entire bytecode interpreter.
+
+For1,000,003 bits and4 probes, the independent counter counts distinct key owners at each bit. Every
+key has at least one probe touched by no other key in the entire universe. Thus, for any key u and
+any insertion subset/order not containing u, its private probe is unset and contains(u) is false.
+This constructive argument covers cross-domain interference and every ordering, not merely the
+observed search's insertion sequence. The oracle and both storage modes then agree on normalized
+DFS/CBS/admitted-DPOR observations for this fixture; trace counts are not the comparison target.
+
+An independent Python calculation over the exported686 keys confirmed zero counterfactual false
+positives. It uses unsigned32-bit arithmetic plus explicit signed conversion, separately from the
+Java filter. The raw universe SHA256 is
+`846a7413f0af71b24601258abfb90c0d2386cd606ebb72a1894480ab0a0b9aad`.
+Backing is125,008 bytes:15,625 whole words plus one partial word, independently cross-checked by
+rounding the125,001-byte ceiling to an eight-byte word. No arbitrary efficiency percentage is asserted.
+
+This is a fixture-specific certificate, not a claim that a large production filter never collides.
+A separate one-bit test deliberately loses a real violation. It reports APPROXIMATE_PASS with no
+invented completion, retains identity and occupancy, and produces repeatable isolated runs. Found
+positive witnesses under ordinary settings still replay; positive-witness consumer tests do not
+assert whole exact/approximate outcome-set equality for uncertified fixtures.
+
+## Evidence, results and compatibility
+
+`TestResult.BytecodeStorage` binds immutable artifact/strategy identity, logical bits/probes and actual
+occupancy. It exists even when filtering retains no terminal witness. Binding cannot later replace
+that storage or upgrade approximate precision through reporting helpers. Density and idealized
+probe-coincidence estimates are not calibrated exploration coverage. In iterative CBS the settings
+and occupancy describe the final selected filter; state/time work remains whole-run accounting.
+
+No-failure results are APPROXIMATE_PASS or genuine INCOMPLETE, never exact PASS. Actual violations
+and deadlocks remain concrete. Exact-only attestation excludes approximate rows from absence/agreement
+claims, but replays every found witness for both stores. An empty approximate witness list is honest
+and requires explicit validated run/storage identity; an empty exact run still fails attestation.
+
+Strict replay authenticates a concrete schedule independently of membership: it never reruns the
+filter to justify absence. Existing trace schemas3/4/5 and SC5/SC6 semantics are unchanged. Result JSON
+adds storage metadata and preserves legacy exact JSON without that field. Native TestResult streams
+remain writer-build-specific; new fields intentionally change their inferred serialization identity.
+Standalone trace JSON lacks originating storage metadata, so the viewer says UNRECORDED for that
+path rather than inventing an exact run. Result/report wrappers retain original run precision.
+
+The consumer matrix emits fresh real producers for DFS/CBS/DPOR, exact/bitstate, admitted/fallback,
+lost-update/deadlock/cutoff cases and wide/raw floating values. Native results round-trip; JSON witness
+replay remains strict. The browser handles empty approximate results without fabricated snapshots,
+and rejects exact precision upgrades, invalid occupancy and missing approximate storage metadata.
+Its CI filtered producer list includes the new tests; unchanged source/JSON/symmetry browser cases
+remain part of the same suite.
+
+## Compiler and JPF evidence
+
+The Java17/21/26 matrix executes string switches, array clone, nestmates and try-with-resources;
+enums, assertions and records remain rejected by the selected Interleave profile. Non-preview pattern
+switches are unavailable at17 and rejected by this profile at21/26. Class-file release acceptance is
+not a promise of unrestricted compiler-generated library support.
+
+[The pinned JPF experiment](101-jpf-compatibility.md) records actual setup/probes, source and class
+digests, commands and normalized common observations. Its committed harness performs no downloads
+or global installation, verifies its supplied pin/toolchains, bounds subprocesses and records
+accepted/blocked/failed honestly. Seven Python normalization/provenance/stream tests are included in ordinary
+Gradle check discovery. JPF's wider supported construct probes do not widen Interleave's profile.
+The finite common lost-update/deadlock comparison passes; a final candidate rerun remains a separate
+record from the initial/base comparison. No whole-language, JMM or performance equivalence is claimed.
+
+## Verification and review ledger
+
+All local Gradle commands include `--max-workers=1 -PpitestThreads=1`; only one heavy local job runs
+at a time. JDK26 builds Interleave; the externally pinned JPF build uses its verified isolated JDK17.
+Raw logs and generated comparison records remain in sibling `interleave-101-evidence`, not Git.
+
+| Gate | Status / actual evidence |
+|---|---|
+| Initial public red | Prior CLI rejects bitstate; deferred retained-parent observer test passes |
+| Products / collisions | Independent686-key certificate and Python cross-check pass; one-bit missed violation remains approximate |
+| Exact compatibility | Exact state-budget fixtures, existing CBS and restricted DPOR tests pass |
+| Consumers | Public strategy/store/profile matrix, native/JSON replay and CLI cases pass |
+| Initial integrated build | Initial and final full build/strict Javadoc pass. Post-review full Java XML:2,326 entries, zero failures/errors/skips; all63 Python checks pass |
+| Browser | Expanded/final matrix545 checks pass with zero console errors; exact CI producer selection exercised after removing stale new artifacts |
+| Compiler matrix | Supported/rejected17/21/26 cases pass |
+| Pinned JPF | Post-review candidate harness accepted:26 probes and both common comparisons pass; unchanged checker/JPF input hashes verified, actual provenance retained |
+| Local scoped mutation feedback | Final98/98 KILLED:79 BytecodeMembership +19 BytecodeStorage; zero SURVIVED/NO_COVERAGE/error statuses. This is not whole-project acceptance |
+| Fresh complete paired remote acceptance | Pending implementation PR CI, including final test inputs |
+| Fresh reader / connected-code review / actual CodeRabbit CLI | Fresh reader confirmed four documentation corrections. Two actual CodeRabbit CLI reviews emitted review_completed; dispositions below |
+
+The deferred PR158 comment4812009574 was valid: the public snapshot precedes the initial ALWAYS
+observation. `atomicObserverFuelIsIndependent` now retains a parent, calls BytecodeChecks.evaluate,
+asserts the actual observer LIMIT/work and checks that parent's actor count afterward; it also keeps
+the separate public evidence/replay checks. No claim that the old assertion proved isolation remains.
+
+## Completed review and mutation feedback
+
+The first actual CodeRabbit CLI0.8.1 review completed with five findings. The bounded follow-up
+completed with two conditional findings. Raw NDJSON files are `coderabbit.ndjson` and
+`coderabbit-followup.ndjson` in the external evidence directory. No ordinary review substitutes for
+those completed invocations.
+
+| Review finding | Disposition and actual check |
+|---|---|
+| Major: approximate iterative search stopped when no preemption omission survived filtering | Fixed: only exact membership can infer sufficiency from no omissions. One-bit regression advances through bounds0/1/2, selects2 and admits three roots; original exact exits remain covered |
+| Minor: result strategy could conflict with requested identity | Fixed: require requested strategy, allowing requested DPOR/effective DFS fallback. Negative and valid-fallback regressions pass |
+| Minor: inline Javadoc block tags were not recognized | Corrected tags/descriptions in external Java fixtures/adapters/probes. Recompiled/reprobed actual inputs; revised class/source digests are recorded rather than reusing pre-formatting hashes |
+| Major, conditional: checker inputs could change during probes | Inputs must remain immutable. Added final checker-classpath and JPF-jar hash checks; detected changes cannot receive accepted status. A real temporary-file change regression passes. Replacement-and-restoration races remain outside the immutable-input contract |
+| Minor: stderr diagnostics corrupted adapter JSON parsing | Fixed: both streams remain in diagnostic logs, only stdout is parsed as JSON. Real-process JSON/stdout plus stderr regression passes |
+| Follow-up major, conditional: approximate report row might say EXACT/PASS | Existing constructor uses bound storage metadata and writer preserves run JSON; typed rows, CLI, normalization and browser cases verify BITSTATE/APPROXIMATE_PASS. No production change needed |
+| Follow-up major, conditional: JPF might stop after first error | Owned comparison.jpf sets search.multiple_errors=true and is supplied to every invocation. Completed zero-constraint raw searches include multiple deadlock error paths; no first-error exhaustion claim is used. No change needed |
+
+First scoped mutation feedback covered102 mutants:97 KILLED and5 SURVIVED, with zero uncovered/error
+statuses. Two survivors exposed duplicate exact-map clears; removed the redundant reset. A test-only
+key wrapper was removed so the independent oracle checks the actual store encoder. Literal exact
+DPOR/filter-domain vectors and mandatory-identity validation now kill the remaining gaps. The revised
+population contains98 mutants, all KILLED; changed population sizes are not presented as a fixed-list
+kill-count comparison. Other affected production classes still require the complete fresh remote census.
+
+Post-review source cleanup was confined to this storage lifecycle/test seam; focused storage/exact
+budget checks, the final scoped census and integrated build pass. No third CLI loop was used.

@@ -121,7 +121,7 @@ if (program != null) {
                     var traces = new java.util.ArrayList<dev.samhb.interleave.TraceRecord>();
                     traces.addAll(run.failingTraces()); traces.addAll(run.deadlockedTraces());
                     traces.addAll(run.completedTraces()); traces.addAll(run.incompleteTraces());
-                    if (traces.isEmpty() || run.bytecodeIdentity() == null) return SoundnessCheck.failed("Missing BYTECODE evidence");
+                    if ((traces.isEmpty() && result.storeType()!=StoreType.BITSTATE) || run.bytecodeIdentity() == null) return SoundnessCheck.failed("Missing BYTECODE evidence");
                     var replayer = new TraceReplayer();
                     for (var trace : traces) replayer.replayBytecode(result.bytecodeProgram(), trace);
                 } catch (RuntimeException invalid) {

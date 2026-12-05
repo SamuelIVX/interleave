@@ -15,6 +15,27 @@ import dev.samhb.interleave.core.ResourceLimitReason;
  * A changed UID deliberately prevents older readers from silently dropping symmetry metadata.
  */
 public final class TestResult implements Serializable {
+    /** Bytecode run identity and owned storage measurements, retained even when filtering finds no witness.
+     * @param identity validated artifact/profile/strategy identity
+     * @param bits zero for exact, otherwise positive logical filter capacity
+     * @param hashFunctions zero for exact, otherwise positive probes
+     * @param occupiedBits actual occupied logical positions, never a coverage guarantee */
+    public record BytecodeStorage(dev.samhb.interleave.core.BytecodeEvidence.Identity identity,int bits,int hashFunctions,int occupiedBits) implements Serializable {
+        /** Rejects inconsistent storage or occupancy metadata. */
+        public BytecodeStorage {
+            java.util.Objects.requireNonNull(identity);
+            if(bits<0 || hashFunctions<0 || (bits==0)!=(hashFunctions==0) || occupiedBits<0 || occupiedBits>bits)
+                throw new IllegalArgumentException("Invalid bytecode storage metadata");
+        }
+        /** Reports the actual logical bit density, not calibrated exploration coverage.
+         * @return zero for exact, otherwise occupied bits divided by logical capacity */
+        public double density(){return bits==0 ? 0 : (double)occupiedBits/bits;}
+        /** Estimates probe coincidence under an idealized independent-hash assumption.
+         * @return zero for exact, otherwise density to the probe count; not a coverage guarantee */
+        public double estimatedFalsePositiveRate(){return bits==0 ? 0 : Math.pow(density(),hashFunctions);}
+    }
+    /** Owned bytecode selection, absent for legacy/source results. */
+    private final BytecodeStorage bytecodeStorage;
     /** True only for checked model orbit search results. */
     private final boolean symmetryReduction;
     /** Strategy. */
@@ -74,6 +95,7 @@ public final class TestResult implements Serializable {
         this.sourceModel = false;
         this.resourceLimitReason = null;
         this.resourcePrefix = null;
+        this.bytecodeStorage = null;
     }
 
     /** Copies immutable results while attaching per-run reporting identity.
@@ -86,6 +108,19 @@ public final class TestResult implements Serializable {
      * @throws IllegalArgumentException if the supplied run metadata contradicts a captured prefix
      */
     private TestResult(TestResult result, boolean sourceModel, ResourceLimitReason reason, Boolean approximate, boolean symmetryReduction, ResourcePrefix resourcePrefix) {
+        this(result,sourceModel,reason,approximate,symmetryReduction,resourcePrefix,result.bytecodeStorage);
+    }
+
+    /** Copies an immutable result and binds explicit bytecode storage without manufacturing a trace.
+     * @param result original outcome buckets
+     * @param sourceModel source reporting classification
+     * @param reason actual external interruption
+     * @param approximate known membership precision
+     * @param symmetryReduction checked symmetry flag
+     * @param resourcePrefix source-only captured resource path
+     * @param bytecodeStorage owned bytecode identity and measurements, otherwise null */
+    private TestResult(TestResult result,boolean sourceModel,ResourceLimitReason reason,Boolean approximate,boolean symmetryReduction,ResourcePrefix resourcePrefix,BytecodeStorage bytecodeStorage) {
+        this.bytecodeStorage=bytecodeStorage;
         this.strategy = result.strategy; this.statesExplored = result.statesExplored; this.wallTimeMs = result.wallTimeMs;
         this.heapDeltaBytes = result.heapDeltaBytes; this.failingTraces = result.failingTraces;
         this.deadlockedTraces = result.deadlockedTraces; this.completedTraces = result.completedTraces;
@@ -96,6 +131,7 @@ public final class TestResult implements Serializable {
             throw new IllegalArgumentException("Resource prefix requires matching source resource-stop metadata");
         }
         this.resourcePrefix = resourcePrefix;
+        if(bytecodeStorage!=null)bytecodeIdentity();
     }
 
     /**
@@ -182,6 +218,21 @@ public final class TestResult implements Serializable {
         this(strategy, statesExplored, wallTimeMs, heapDeltaBytes,
              failingTraces, deadlockedTraces, completedTraces, List.of(), limitExceeded);
     }
+
+    /** Binds the owned bytecode selection, including approximate runs with no retained witness.
+     * @param storage immutable validated selection and measurements
+     * @return owned result retaining the actual precision and artifact identity
+     * @throws IllegalArgumentException for incompatible source/symmetry/trace metadata or rebinding captured storage
+     * @throws NullPointerException for null storage */
+    public TestResult withBytecodeStorage(BytecodeStorage storage) {
+        java.util.Objects.requireNonNull(storage);
+        if(bytecodeStorage!=null && !bytecodeStorage.equals(storage))throw new IllegalArgumentException("Bytecode storage metadata is already bound");
+        return new TestResult(this,sourceModel,resourceLimitReason,storage.bits()>0,symmetryReduction,resourcePrefix,storage);
+    }
+
+    /** Returns immutable bytecode storage metadata, otherwise null for ordinary results.
+     * @return owned selection, including filter statistics when approximate */
+    public BytecodeStorage bytecodeStorage(){return bytecodeStorage;}
 
     /**
      * Returns strategy for this test result.
@@ -285,16 +336,18 @@ public final class TestResult implements Serializable {
 
     /** Returns the common frozen BYTECODE identity, or null for legacy/source results.
      * This validates all buckets rather than trusting a single selected display trace.
-     * @return consistent exact bytecode identity when present
+     * @return consistent bytecode identity when present, independently of membership precision
      * @throws IllegalArgumentException for mixed artifacts/profiles or incompatible run metadata */
     public dev.samhb.interleave.core.BytecodeEvidence.Identity bytecodeIdentity() {
-        dev.samhb.interleave.core.BytecodeEvidence.Identity identity=null;boolean legacy=false;
+        dev.samhb.interleave.core.BytecodeEvidence.Identity identity=bytecodeStorage==null ? null : bytecodeStorage.identity();boolean legacy=false;
         for(var bucket:List.of(failingTraces,deadlockedTraces,completedTraces,incompleteTraces))for(var trace:bucket) {
             var data=trace.bytecodeEvidence();
             if(data==null){legacy=true;continue;}
             if(identity==null)identity=data.identity();else if(!identity.equals(data.identity()))throw new IllegalArgumentException("Mixed bytecode identities");
         }
-        if(identity!=null && (legacy || sourceModel || symmetryReduction || !Boolean.FALSE.equals(approximate)))throw new IllegalArgumentException("Conflicting bytecode run metadata");
+        if(identity!=null && (strategy==null || !identity.requestedStrategy().equals(strategy.name())))
+            throw new IllegalArgumentException("Conflicting bytecode requested strategy");
+        if(identity!=null && (legacy || sourceModel || symmetryReduction || (approximate==null || Boolean.TRUE.equals(approximate) && bytecodeStorage==null || bytecodeStorage!=null && (bytecodeStorage.bits()>0)!=approximate)))throw new IllegalArgumentException("Conflicting bytecode run metadata");
         return identity;
     }
 
@@ -308,10 +361,11 @@ public final class TestResult implements Serializable {
         sb.append("{\n");
         var bytecode=bytecodeIdentity();
         if(bytecode!=null) {
-            sb.append("  \"programKind\": \"BYTECODE\",\n  \"storeType\": \"EXACT\",\n");
+            sb.append("  \"programKind\": \"BYTECODE\",\n  \"storeType\": \"" ).append(Boolean.TRUE.equals(approximate) ? "BITSTATE" : "EXACT").append("\",\n");
+            if(bytecodeStorage!=null)sb.append("  \"bytecodeStorage\": ").append(ResultJson.GSON.toJson(bytecodeStorage)).append(",\n");
             sb.append("  \"bytecodeIdentity\": ").append(ResultJson.GSON.toJson(bytecode)).append(",\n");
             sb.append("  \"requestedStrategy\": ").append(ResultJson.GSON.toJson(bytecode.requestedStrategy())).append(",\n  \"effectiveStrategy\": ").append(ResultJson.GSON.toJson(bytecode.effectiveStrategy())).append(",\n  \"fallbackReason\": ").append(ResultJson.GSON.toJson(bytecode.fallbackReason())).append(",\n");
-            String verdict=hasViolation() || !deadlockedTraces.isEmpty() ? "VIOLATION" : limitExceeded || hasIncomplete() ? "INCOMPLETE" : "PASS";
+            String verdict=hasViolation() || !deadlockedTraces.isEmpty() ? "VIOLATION" : limitExceeded || hasIncomplete() ? "INCOMPLETE" : Boolean.TRUE.equals(approximate) ? "APPROXIMATE_PASS" : "PASS";
             sb.append("  \"verdict\": ").append(ResultJson.GSON.toJson(verdict)).append(",\n");
         }
         if (symmetryReduction) sb.append("  \"symmetryReduction\": true,\n");

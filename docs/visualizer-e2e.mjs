@@ -207,13 +207,23 @@ async function runTests() {
     assert(verdictIncomplete === 'INCOMPLETE', 'incomplete-only renders INCOMPLETE verdict');
 
     if(process.env.BYTECODE_DIR){
-      for(const [name,verdict] of Object.entries({'lost-update':'VIOLATION',deadlock:'VIOLATION',fault:'VIOLATION',root:'VIOLATION',cutoff:'INCOMPLETE',observer:'INCOMPLETE','no-line':'PASS','long-label':'PASS',heap:'PASS','array-fault':'VIOLATION',interrupted:'INCOMPLETE',report:'VIOLATION',cli:'VIOLATION',exception:'VIOLATION','exception-report':'VIOLATION','exception-cli':'VIOLATION','exception-owner':'INCOMPLETE','exception-completed':'PASS','exception-actor-owner':'INCOMPLETE',primitives:'PASS','primitive-nan':'PASS',library:'PASS','library-cli':'PASS','library-report':'PASS','library-large-cutoff':'INCOMPLETE','library-concat':'PASS','cbs-zero':'INCOMPLETE','cbs-report':'INCOMPLETE','cbs-cli':'INCOMPLETE','cbs-iterative':'VIOLATION','dpor-admitted':'PASS','dpor-cycle':'PASS','dpor-cost':'PASS','dpor-limit':'INCOMPLETE',atomic:'PASS','atomic-cbs':'PASS','atomic-dpor':'PASS','atomic-report':'PASS','atomic-cli':'PASS','atomic-cutoff':'INCOMPLETE'})){
+      const bytecodeCases={'lost-update':'VIOLATION',deadlock:'VIOLATION',fault:'VIOLATION',root:'VIOLATION',cutoff:'INCOMPLETE',observer:'INCOMPLETE','no-line':'PASS','long-label':'PASS',heap:'PASS','array-fault':'VIOLATION',interrupted:'INCOMPLETE',report:'VIOLATION',cli:'VIOLATION',exception:'VIOLATION','exception-report':'VIOLATION','exception-cli':'VIOLATION','exception-owner':'INCOMPLETE','exception-completed':'PASS','exception-actor-owner':'INCOMPLETE',primitives:'PASS','primitive-nan':'PASS',library:'PASS','library-cli':'PASS','library-report':'PASS','library-large-cutoff':'INCOMPLETE','library-concat':'PASS','cbs-zero':'INCOMPLETE','cbs-report':'INCOMPLETE','cbs-cli':'INCOMPLETE','cbs-iterative':'VIOLATION','dpor-admitted':'PASS','dpor-cycle':'PASS','dpor-cost':'PASS','dpor-limit':'INCOMPLETE',atomic:'PASS','atomic-cbs':'PASS','atomic-dpor':'PASS','atomic-report':'PASS','atomic-cli':'PASS','atomic-cutoff':'INCOMPLETE'};
+      for(const model of ['admitted','fallback'])for(const strategy of ['DFS','CONTEXT_BOUNDED','DPOR'])for(const store of ['EXACT','BITSTATE'])
+        bytecodeCases[`bitstate-${model}-${strategy}-${store}`]=model==='admitted' && strategy==='CONTEXT_BOUNDED' ? 'INCOMPLETE' : store==='BITSTATE' ? 'APPROXIMATE_PASS' : 'PASS';
+      Object.assign(bytecodeCases,{'bitstate-empty':'APPROXIMATE_PASS','bitstate-lost-update-DPOR-BITSTATE':'VIOLATION',
+        'bitstate-deadlock-DPOR-BITSTATE':'VIOLATION','bitstate-cutoff-DPOR-BITSTATE':'INCOMPLETE','bitstate-cli-fallback':'APPROXIMATE_PASS','bitstate-wide-DPOR-BITSTATE':'APPROXIMATE_PASS'});
+      for(const [name,verdict] of Object.entries(bytecodeCases)){
         const payload=readFileSync(resolve(projectRoot,process.env.BYTECODE_DIR,`bytecode-${name}.json`),'utf8');
         await page.locator('#clearBtn').click();await page.locator('#paste').fill(payload);await page.locator('#loadPaste').click();
         assert(!(await page.locator('#error').getAttribute('class')).includes('show'),`${name}: fresh BYTECODE payload accepted`);
         assert(await page.locator('#verdictBadge').textContent()===verdict,`${name}: BYTECODE retains ${verdict}`);
         const meta=await page.locator('#meta').textContent();
-        assert(meta.includes(`BYTECODE BYTECODE-SC-${name.startsWith('atomic') ? 6 : 5}`) && meta.includes('artifact'),`${name}: artifact profile rendered`);
+        assert(meta.includes(`BYTECODE BYTECODE-SC-${name.startsWith('atomic') || name.includes('fallback') ? 6 : 5}`) && meta.includes('artifact'),`${name}: artifact profile rendered`);
+        if(name.startsWith('bitstate-')){
+          assert(meta.includes(name.endsWith('EXACT') ? 'EXACT' : 'BITSTATE'),`${name}: storage precision rendered`);
+          if(name==='bitstate-empty')assert(meta.includes('No concrete witness retained'),`${name}: no witness is fabricated`);
+          if(name.includes('fallback') && name.includes('DPOR') || name==='bitstate-cli-fallback')assert(meta.includes('DPOR → DFS') && meta.includes('UNSUMMARIZED_ATOMIC_EFFECTS'),`${name}: approximate fallback rendered`);
+        }
         if(name.startsWith('atomic')){
           await page.locator('#timeline tbody tr').last().click();
           assert((await page.locator('#stateStrip').textContent()).includes('@java/util/concurrent/atomic/AtomicReference.value'),`${name}: atomic payload rendered`);
@@ -228,10 +238,10 @@ async function runTests() {
           await page.locator('#timeline tbody tr[data-idx="0"]').click();
           assert(!(await page.locator('#stateStrip').textContent()).includes('owner actor '),'Initial configuration shows unowned monitors');
         }
-        if(name==='primitives' || name==='primitive-nan'){
+        if(name==='primitives' || name==='primitive-nan' || name==='bitstate-wide-DPOR-BITSTATE'){
           await page.locator('#timeline tbody tr').last().click();
           const state=await page.locator('#stateStrip').textContent();
-          for(const raw of name==='primitives' ? ['-9223372036854775808','80000000','7ff0000000000000'] : ['7fc12345','7ff823456789abcd'])
+          for(const raw of name!=='primitive-nan' ? ['-9223372036854775808','80000000','7ff0000000000000'] : ['7fc12345','7ff823456789abcd'])
             assert(state.includes(raw),`${name}: raw ${raw} rendered without numeric coercion`);
         }
         if(name==='library-large-cutoff')assert(meta.includes('2600000005'),'Large concat work remains an exact cutoff number');
@@ -245,7 +255,7 @@ async function runTests() {
         if(name==='fault')assert(meta.includes('ArithmeticException') && meta.includes('BCI'), 'Modeled fault location rendered');
         if(name==='cutoff')assert(meta.includes('required') && meta.includes('remaining'), 'Exact cutoff allowance rendered');
         if(name==='interrupted')assert(meta.includes('original run INCOMPLETE'),'External stop remains incomplete');
-        if(!['root','observer','interrupted'].includes(name))assert((await page.locator('#timeline').textContent()).includes('BCI'),'Timeline uses real method/BCI labels');
+        if(!['root','observer','interrupted','bitstate-empty'].includes(name))assert((await page.locator('#timeline').textContent()).includes('BCI'),'Timeline uses real method/BCI labels');
       }
       const unsafe=JSON.parse(readFileSync(resolve(projectRoot,process.env.BYTECODE_DIR,'bytecode-no-line.json'),'utf8'));
       const t=unsafe.completedTraces[0];
