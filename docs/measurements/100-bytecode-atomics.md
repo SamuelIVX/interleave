@@ -139,3 +139,13 @@ AtomicTest/CasLoopTest and normalization checks passing. Production code is unch
 completed review and 65/65 scoped mutation census; no redundant CLI/PIT/full-build rerun was used
 for these small review follow-ups. Complete fresh remote CI acceptance still applies to the final
 production and test inputs.
+
+## PR158 minor review follow-up
+
+CodeRabbit comment4808620597 correctly identified that `atomicObserverFuelIsIndependent` inspected a
+fresh `program.initialState()` instead of the returned execution. The assertion now checks the typed
+actor0 instruction counter in the returned trace's final evidence snapshot and expects INT0. The
+focused test passes with both required local Gradle limits; `git diff --check` passes. No production
+behavior changed. This small assertion correction skips repeat CLI/PIT/full-build runs under Sam's
+minor-feedback policy; the completed implementation review above remains the actual CodeRabbit
+evidence, and fresh paired remote acceptance still applies to the changed test inputs.

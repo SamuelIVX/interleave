@@ -196,7 +196,8 @@ class BytecodeAtomicTest {
         assertTrue(result.hasIncomplete());assertFalse(result.hasViolation());
         var trace=result.incompleteTraces().getFirst();var cutoff=trace.bytecodeEvidence().terminal().check().cutoff();
         assertEquals(-4,cutoff.budgetOwner());assertEquals(3,cutoff.limit());assertEquals(2,cutoff.required());assertEquals(1,cutoff.remaining());
-        assertEquals(0,program.initialState().executions.get(0).instructions);
+        assertEquals(new dev.samhb.interleave.core.BytecodeEvidence.Value("INT","0"),
+            trace.bytecodeEvidence().snapshots().getLast().locals().get("0").get("instructions"));
         assertEquals(trace.states(),new dev.samhb.interleave.search.TraceReplayer().replayBytecode(program,trace).states());
     }
 }
