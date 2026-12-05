@@ -31,7 +31,7 @@ final class BytecodeIntrinsics {
             case "java/lang/Object"->Set.of("equals(Ljava/lang/Object;)Z","hashCode()I").contains(signature);
             case "java/lang/Math"->MATH.contains(signature);
             case "java/util/Objects"->OBJECTS.contains(signature);
-            default->BytecodeWrappers.handles(id) || BytecodeBuilders.handles(id) || id.owner().startsWith("[") && signature.equals("clone()Ljava/lang/Object;");
+            default->BytecodeAtomics.handles(id) || BytecodeWrappers.handles(id) || BytecodeBuilders.handles(id) || id.owner().startsWith("[") && signature.equals("clone()Ljava/lang/Object;");
         };
     }
 
@@ -41,6 +41,7 @@ final class BytecodeIntrinsics {
     static boolean pure(BytecodeMethod.Id id) {
         if(!handles(id) || id.owner().startsWith("[") || id.name().equals("<init>") || id.name().equals("concat"))return false;
         if(BytecodeBuilders.handles(id))return id.name().equals("length");
+        if(BytecodeAtomics.handles(id))return id.name().equals("get");
         if(id.name().equals("valueOf"))return id.owner().equals("java/lang/Boolean") || id.descriptor().equals("(Z)Ljava/lang/String;");
         return true;
     }
@@ -111,6 +112,7 @@ final class BytecodeIntrinsics {
     static Value execute(BytecodeProgram program,BytecodeState state,Execution execution,int owner,Call call) {
         var id=call.method();var args=call.arguments();String name=id.name();
         if(call.receiver()!=null)OpcodeExecutor.object(state,call.receiver());
+        if(BytecodeAtomics.handles(id))return BytecodeAtomics.execute(state,call);
         if(BytecodeBuilders.handles(id))return BytecodeBuilders.execute(program,state,execution,owner,call);
         if(id.owner().startsWith("[")) {
             var source=state.heap.get(call.receiver());int cells=1+source.elements.size();

@@ -77,6 +77,8 @@ final class BytecodeDporAnalysis {
         var summaries=new TreeMap<BytecodeMethod.Id,Summary>(METHOD_ORDER);
         long work=0;for(var method:program.methods.values()){work=add(work,method.ops.size());if(work>100000)return new Decision(program,"ANALYSIS_WORK_LIMIT",summaries,true);}
         String cycle=cycles(program);if(cycle!=null)return new Decision(program,cycle,summaries,true);
+        if(program.intrinsics.stream().anyMatch(BytecodeAtomics::handles))
+            return new Decision(program,"UNSUMMARIZED_ATOMIC_EFFECTS",summaries,true);
         boolean observeAll=program.checks.stream().anyMatch(BytecodeProgram.Check::always);
         try {
             var constructor=new BytecodeMethod.Id(program.model,"<init>","()V");var budget=new AnalysisBudget();

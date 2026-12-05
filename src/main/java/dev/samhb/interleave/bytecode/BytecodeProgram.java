@@ -118,7 +118,14 @@ public final class BytecodeProgram {
 
     /** Returns the frozen execution-profile version used to authenticate evidence.
      * @return bounded sequentially consistent profile identifier */
-    public String profileVersion(){return PROFILE_VERSION;}
+    public String profileVersion(){return profileVersion(intrinsics);}
+
+    /** Selects an additive atomic profile while preserving existing artifact fingerprints.
+     * @param intrinsics closed admitted platform operations
+     * @return exact semantic profile identifier */
+    static String profileVersion(Set<BytecodeMethod.Id> intrinsics) {
+        return intrinsics.stream().anyMatch(BytecodeAtomics::handles) ? "BYTECODE-SC-6" : PROFILE_VERSION;
+    }
 
     /** Returns the immutable selected execution allowances.
      * @return validated per-owner limits */
