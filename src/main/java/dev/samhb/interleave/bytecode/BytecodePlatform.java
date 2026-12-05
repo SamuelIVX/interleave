@@ -9,7 +9,7 @@ import static dev.samhb.interleave.bytecode.BytecodeLoader.problem;
 /** Parses java.base resources only; metadata availability does not admit arbitrary JDK execution. */
 final class BytecodePlatform {
     /** Types whose references are admitted by the current profile. */
-    private static final Set<String> ADMITTED=Set.of("java/lang/StringBuilder","java/lang/Object","java/lang/Integer","java/lang/Boolean",
+    private static final Set<String> ADMITTED=Set.of("java/util/concurrent/atomic/AtomicInteger","java/util/concurrent/atomic/AtomicBoolean","java/util/concurrent/atomic/AtomicReference","java/lang/StringBuilder","java/lang/Object","java/lang/Integer","java/lang/Boolean",
         "java/lang/Byte","java/lang/Short","java/lang/Long","java/lang/Character","java/lang/Float","java/lang/Double","java/lang/Math","java/util/Objects","java/lang/Throwable","java/lang/Exception","java/lang/RuntimeException",
         "java/lang/NullPointerException","java/lang/ArithmeticException","java/lang/IllegalMonitorStateException",
         "java/lang/ClassCastException","java/lang/NegativeArraySizeException","java/lang/ArrayIndexOutOfBoundsException",

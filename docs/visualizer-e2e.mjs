@@ -207,13 +207,18 @@ async function runTests() {
     assert(verdictIncomplete === 'INCOMPLETE', 'incomplete-only renders INCOMPLETE verdict');
 
     if(process.env.BYTECODE_DIR){
-      for(const [name,verdict] of Object.entries({'lost-update':'VIOLATION',deadlock:'VIOLATION',fault:'VIOLATION',root:'VIOLATION',cutoff:'INCOMPLETE',observer:'INCOMPLETE','no-line':'PASS','long-label':'PASS',heap:'PASS','array-fault':'VIOLATION',interrupted:'INCOMPLETE',report:'VIOLATION',cli:'VIOLATION',exception:'VIOLATION','exception-report':'VIOLATION','exception-cli':'VIOLATION','exception-owner':'INCOMPLETE','exception-completed':'PASS','exception-actor-owner':'INCOMPLETE',primitives:'PASS','primitive-nan':'PASS',library:'PASS','library-cli':'PASS','library-report':'PASS','library-large-cutoff':'INCOMPLETE','library-concat':'PASS','cbs-zero':'INCOMPLETE','cbs-report':'INCOMPLETE','cbs-cli':'INCOMPLETE','cbs-iterative':'VIOLATION','dpor-admitted':'PASS','dpor-cycle':'PASS','dpor-cost':'PASS','dpor-limit':'INCOMPLETE'})){
+      for(const [name,verdict] of Object.entries({'lost-update':'VIOLATION',deadlock:'VIOLATION',fault:'VIOLATION',root:'VIOLATION',cutoff:'INCOMPLETE',observer:'INCOMPLETE','no-line':'PASS','long-label':'PASS',heap:'PASS','array-fault':'VIOLATION',interrupted:'INCOMPLETE',report:'VIOLATION',cli:'VIOLATION',exception:'VIOLATION','exception-report':'VIOLATION','exception-cli':'VIOLATION','exception-owner':'INCOMPLETE','exception-completed':'PASS','exception-actor-owner':'INCOMPLETE',primitives:'PASS','primitive-nan':'PASS',library:'PASS','library-cli':'PASS','library-report':'PASS','library-large-cutoff':'INCOMPLETE','library-concat':'PASS','cbs-zero':'INCOMPLETE','cbs-report':'INCOMPLETE','cbs-cli':'INCOMPLETE','cbs-iterative':'VIOLATION','dpor-admitted':'PASS','dpor-cycle':'PASS','dpor-cost':'PASS','dpor-limit':'INCOMPLETE',atomic:'PASS','atomic-cbs':'PASS','atomic-dpor':'PASS','atomic-report':'PASS','atomic-cli':'PASS','atomic-cutoff':'INCOMPLETE'})){
         const payload=readFileSync(resolve(projectRoot,process.env.BYTECODE_DIR,`bytecode-${name}.json`),'utf8');
         await page.locator('#clearBtn').click();await page.locator('#paste').fill(payload);await page.locator('#loadPaste').click();
         assert(!(await page.locator('#error').getAttribute('class')).includes('show'),`${name}: fresh BYTECODE payload accepted`);
         assert(await page.locator('#verdictBadge').textContent()===verdict,`${name}: BYTECODE retains ${verdict}`);
         const meta=await page.locator('#meta').textContent();
-        assert(meta.includes('BYTECODE BYTECODE-SC-5') && meta.includes('artifact'),`${name}: artifact profile rendered`);
+        assert(meta.includes(`BYTECODE BYTECODE-SC-${name.startsWith('atomic') ? 6 : 5}`) && meta.includes('artifact'),`${name}: artifact profile rendered`);
+        if(name.startsWith('atomic')){
+          await page.locator('#timeline tbody tr').last().click();
+          assert((await page.locator('#stateStrip').textContent()).includes('@java/util/concurrent/atomic/AtomicReference.value'),`${name}: atomic payload rendered`);
+          if(['atomic-dpor','atomic-report','atomic-cli','atomic-cutoff'].includes(name))assert(meta.includes('DPOR → DFS') && meta.includes('UNSUMMARIZED_ATOMIC_EFFECTS'),`${name}: atomic fallback rendered`);
+        }
         if(name.startsWith('dpor-'))assert(meta.includes(name==='dpor-admitted' ? 'DPOR → DPOR' : 'DPOR → DFS') && (name==='dpor-admitted' || meta.includes('fallback')),`${name}: requested/effective traversal and fallback rendered`);
         if(name.startsWith('cbs-'))assert(meta.includes('CONTEXT_BOUNDED') && meta.includes('preemption bound'),`${name}: actual CBS strategy and bound rendered`);
         if(name==='cbs-zero' || name==='cbs-report' || name==='cbs-cli')assert(meta.includes('PREEMPTION_BOUND') && meta.includes('limit 0'),`${name}: unexecuted zero-bound omission rendered`);
