@@ -125,18 +125,18 @@ class BytecodeReleaseTest {
         assertEquals(0,good.getKey(),good.getValue());
         var report=com.google.gson.JsonParser.parseString(good.getValue()).getAsJsonObject();
         assertEquals("BYTECODE",report.getAsJsonArray("benchmarks").get(0).getAsJsonObject().get("programKind").getAsString());
-        for(var extra:java.util.List.of(new String[]{"--strategy","DPOR"},new String[]{"--store","bitstate"},
+        for(var extra:java.util.List.of(new String[]{"--strategy","STATIC_POR"},new String[]{"--store","bitstate"},
                 new String[]{"--symmetry"},new String[]{"--simplify-cutoff"},new String[]{"--all"},
                 new String[]{"--bytecode","Other"},new String[]{"--max-preemptions","0"})) {
             var args=new java.util.ArrayList<String>(java.util.List.of("--bytecode","Fixture","--class-path",classes.toString()));
             args.addAll(java.util.List.of(extra));var bad=cli(directory,args.toArray(String[]::new));
             assertEquals(1,bad.getKey(),bad.getValue());assertTrue(bad.getValue().contains("BYTECODE"),bad.getValue());
         }
-        for(var extra:java.util.List.of(new String[]{"--strategy","DPOR"},new String[]{"--store","bitstate"})) {
+        for(var extra:java.util.List.of(new String[]{"--strategy","STATIC_POR"},new String[]{"--store","bitstate"})) {
             var args=new java.util.ArrayList<String>(java.util.List.of("--bytecode","Fixture","--class-path",directory.resolve("missing").toString()));
             args.addAll(java.util.List.of(extra));var bad=cli(directory,args.toArray(String[]::new));
             assertEquals(1,bad.getKey(),bad.getValue());
-            assertTrue(bad.getValue().contains("BYTECODE supports exact DFS or CONTEXT_BOUNDED"),bad.getValue());
+            assertTrue(bad.getValue().contains("BYTECODE supports exact DFS, DPOR or CONTEXT_BOUNDED"),bad.getValue());
         }
         assertEquals(1,cli(directory,"--bytecode","Fixture").getKey());
         assertEquals(1,cli(directory,"--class-path",classes.toString()).getKey());
@@ -253,7 +253,7 @@ class BytecodeReleaseTest {
     @Test void bytecodeRunnerRejectsForeignCallbacksAndStrategies(@TempDir Path directory) throws Exception {
         var program=BytecodeProgramLoader.load(BytecodeFixtures.compile(directory,17,
             "@Model public class Fixture {public Fixture(){}@Actor(id=0)public void a(){}}"),"Fixture");
-        for(var strategy:dev.samhb.interleave.Strategy.values())if(strategy!=dev.samhb.interleave.Strategy.DFS && strategy!=dev.samhb.interleave.Strategy.CONTEXT_BOUNDED)
+        for(var strategy:dev.samhb.interleave.Strategy.values())if(strategy!=dev.samhb.interleave.Strategy.DFS && strategy!=dev.samhb.interleave.Strategy.CONTEXT_BOUNDED && strategy!=dev.samhb.interleave.Strategy.DPOR)
             assertThrows(IllegalArgumentException.class,()->InterleaveRunner.builder().strategy(strategy).build().runBytecode(program));
         assertThrows(IllegalArgumentException.class,()->InterleaveRunner.builder().invariant((state,config)->{throw new AssertionError("foreign property invoked");}).build().runBytecode(program));
         assertThrows(IllegalArgumentException.class,()->InterleaveRunner.builder().stateStoreFactory(()->{throw new AssertionError("foreign store invoked");}).build().runBytecode(program));

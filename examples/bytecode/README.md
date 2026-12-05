@@ -23,7 +23,7 @@ successful loading, changes to that directory cannot alter the frozen program or
 Library entry points are `BytecodeProgramLoader.load(directory,binaryName)`,
 `InterleaveRunner.builder().build().runBytecode(program)` and
 `new TraceReplayer().replayBytecode(program,record)`. Custom immutable `BytecodeLimits` are optional.
-Exact DFS and context-bounded search are available; incompatible strategies, stores, generic properties and
+Exact DFS, context-bounded search and conservatively admitted DPOR are available; incompatible strategies, stores, generic properties and
 symmetry selections reject before invoking callbacks. JSON records retain BYTECODE identity and real
 method/descriptor/BCI locations, with compiler lines when available. Recompile with `-g:none` to omit
 line tables; replay remains based on exact artifact bytes and real BCIs.
@@ -214,3 +214,11 @@ interruption. Schema4 adds CBS identity and bound while preserving DFS schema3 J
 recomputes enabledness and cost, rejects over-bound executed choices, and authenticates unexecuted
 omissions; the viewer validates shape and displays the strategy/bound but does not execute replay.
 Old producer native streams remain specific to their library build; JSON is the portable route.
+
+
+Select `--strategy DPOR` to request exact reduction. LostUpdate uses the admitted primitive fixture
+profile; TwoLockDeadlock uses exact DFS fallback because monitor dependencies are not yet certified.
+Reports show requested/effective traversal and a specific fallback reason. Loops, helpers/dispatch,
+allocations, reference publication, exceptions and core-library operations also fall back, except
+for `Object.<init>()V` during setup. Supported execution behavior stays available; a fallback is not
+an input rejection. ALWAYS checks retain full branching. See the [Spec99 argument and measurements](../../docs/measurements/99-bytecode-dpor.md).

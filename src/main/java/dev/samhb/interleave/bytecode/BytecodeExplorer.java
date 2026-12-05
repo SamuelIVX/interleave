@@ -1,4 +1,4 @@
-/** Internal exact DFS/CBS over complete bytecode states; source Configuration and its forward PCs stay unchanged. */
+/** Internal exact DFS/CBS and admitted DPOR over complete bytecode states; source Configuration and its forward PCs stay unchanged. */
 package dev.samhb.interleave.bytecode;
 
 import java.util.*;
@@ -130,16 +130,19 @@ final class BytecodeExplorer {
         /** Pure enabled original actor identities. */ final List<Integer> choices;
         /** Last selected actor, or -1 at the root. */ final int lastActor;
         /** Exact preemption cost reaching this frame. */ final int cost;
+        /** Dynamic sleep context, extended only while this frame enumerates siblings. */ final Set<BytecodeDporAnalysis.Action> sleep;
         /** Next untried actor choice. */ int next;
         /** Creates one stack frame.
          * @param state committed state
          * @param path concrete prefix
          * @param choices enabled choices
          * @param lastActor prior selected actor
-         * @param cost accumulated preemptions */
-        Frame(BytecodeState state,Path path,List<Integer> choices,int lastActor,int cost){this.state=state;this.path=path;this.choices=choices;this.lastActor=lastActor;this.cost=cost;}
+         * @param cost accumulated preemptions
+         * @param sleep complete incoming dynamic sleep context */
+        Frame(BytecodeState state,Path path,List<Integer> choices,int lastActor,int cost,Set<BytecodeDporAnalysis.Action> sleep){this.state=state;this.path=path;this.choices=choices;this.lastActor=lastActor;this.cost=cost;this.sleep=sleep==null ? null : new HashSet<>(sleep);}
     }
 
+    /** Optional proved bytecode reduction, never a source future-list adapter. */ private final BytecodeDporAnalysis.Decision dpor;
     /** Optional exact context bound; null preserves ordinary DFS membership. */ private final Integer maxPreemptions;
     /** Immutable validated artifact. */ private final BytecodeProgram program;
     /** Public evidence capture is opt-in; internal measurements retain their existing work. */ private final boolean captureEvidence;
@@ -188,6 +191,19 @@ final class BytecodeExplorer {
      * @param captureEvidence retain public snapshots
      * @param maxPreemptions nonnegative bound, or null for DFS */
     BytecodeExplorer(BytecodeProgram program,BytecodeScheduler.Mode mode,java.time.Duration maxTime,boolean captureEvidence,Integer maxPreemptions) {
+        this(program,mode,maxTime,captureEvidence,maxPreemptions,null);
+    }
+
+    /** Binds optional reduction to the exact immutable artifact and excludes CBS composition.
+     * @param program immutable model
+     * @param mode fixed granularity
+     * @param maxTime external deadline
+     * @param captureEvidence retain public views
+     * @param maxPreemptions optional CBS bound
+     * @param dpor admitted program-bound reduction, otherwise null */
+    BytecodeExplorer(BytecodeProgram program,BytecodeScheduler.Mode mode,java.time.Duration maxTime,boolean captureEvidence,Integer maxPreemptions,BytecodeDporAnalysis.Decision dpor) {
+        if(dpor!=null && (!dpor.admitted() || dpor.program()!=program || maxPreemptions!=null))throw new IllegalArgumentException("Invalid DPOR certificate binding");
+        this.dpor=dpor;
         if(maxPreemptions!=null && maxPreemptions<0)throw new IllegalArgumentException("Negative preemption bound");
         this.maxPreemptions=maxPreemptions;
         this.program=Objects.requireNonNull(program);scheduler=new BytecodeScheduler(program,mode);
@@ -208,13 +224,21 @@ final class BytecodeExplorer {
         encodingCalls=encodingBytes=encodingNanos=keyBytes=checkInvocations=checkInstructions=0;traversalComplete=true;
         startedMillis=System.currentTimeMillis();initialSnapshot=null;
         var initial=program.initialState();sharing=BytecodeSharing.refresh(initial);
-        var stack=new ArrayDeque<Frame>();var root=visit(initial,null,budget,-1,0);
+        var stack=new ArrayDeque<Frame>();var root=visit(initial,null,budget,-1,0,dpor==null ? null : Set.of());
         if(root!=null)stack.push(root);
         while(traversalComplete && !stack.isEmpty()) {
             var frame=stack.peek();
             if(frame.next==frame.choices.size()){stack.pop();continue;}
             String stop=stopReason();if(stop!=null){interrupt(frame.state,frame.path,stop);break;}
             int actor=frame.choices.get(frame.next++);BytecodeScheduler.Transition transition;
+            Set<BytecodeDporAnalysis.Action> nextSleep=null;
+            if(dpor!=null) {
+                nextSleep=new HashSet<>();
+                var action=BytecodeDporAnalysis.action(frame.state,actor);
+                if(frame.sleep.contains(action))continue;
+                for(var sleeping:frame.sleep)if(BytecodeDporAnalysis.independent(dpor,frame.state,actor,sleeping.actor()))nextSleep.add(sleeping);
+                frame.sleep.add(action);
+            }
             int cost=frame.cost;
             if(maxPreemptions!=null && actor!=frame.lastActor && frame.choices.contains(frame.lastActor)) {
                 if(cost==maxPreemptions) {
@@ -228,7 +252,7 @@ final class BytecodeExplorer {
             transitions++;instructions+=transition.instructions();sharing=sharing.plus(transition.sharing());
             opcodes+=transition.executed().stream().filter(e->e.opcode()!=null).count();
             var path=new Path(frame.path,new Selection(actor,transition.executed()),null);
-            var next=visit(transition.state(),path,budget,actor,cost);if(next!=null)stack.push(next);
+            var next=visit(transition.state(),path,budget,actor,cost,nextSleep);if(next!=null)stack.push(next);
         }
         return new Result(new ArrayList<>(witnesses.values()),traversalComplete,
             new Metrics(states,transitions,opcodes,instructions,encodingCalls,encodingBytes,encodingNanos,keyBytes,checkInvocations,checkInstructions,sharing));
@@ -240,8 +264,9 @@ final class BytecodeExplorer {
      * @param budget checker budgets
      * @param lastActor last selected actor
      * @param cost exact accumulated preemptions
+     * @param sleep complete incoming sleep actions
      * @return an expandable frame, otherwise null */
-    private Frame visit(BytecodeState state,Path path,Budget budget,int lastActor,int cost) {
+    private Frame visit(BytecodeState state,Path path,Budget budget,int lastActor,int cost,Set<BytecodeDporAnalysis.Action> sleep) {
         String stop=stopReason();
         if(stop!=null){path=withSnapshot(state,path,state.canonicalBytes());interrupt(state,path,stop);return null;}
         long start=System.nanoTime();byte[] key=state.canonicalBytes();encodingNanos+=System.nanoTime()-start;
@@ -250,6 +275,15 @@ final class BytecodeExplorer {
         // Retain every distinct cost context, including those above the minimum: their future
         // omitted choices are proof obligations even when positive behavior is dominated.
         if(maxPreemptions!=null)key=java.nio.ByteBuffer.allocate(canonical.length+8).put(canonical).putInt(lastActor).putInt(cost).array();
+        if(dpor!=null) {
+            if(!BytecodeDporAnalysis.runtimeSafe(dpor,state) || sleep.stream().anyMatch(a->!a.equals(BytecodeDporAnalysis.action(state,a.actor())))) {
+                path=withSnapshot(state,path,canonical);interrupt(state,path,"DPOR_CERTIFICATE_CONTRADICTION");return null;
+            }
+            // Full state contains each action's complete continuation; the membership mask identifies
+            // exactly which unchanged continuations sleep. No ordinal/source Step stands in for it.
+            int mask=0;for(var action:sleep)mask|=1<<action.actor();
+            key=java.nio.ByteBuffer.allocate(canonical.length+4).put(canonical).putInt(mask).array();
+        }
         final byte[] membership=key;
         int hash=Arrays.hashCode(key);var bucket=visited.get(hash);
         if(bucket!=null && bucket.stream().anyMatch(previous->Arrays.equals(previous,membership)))return null;
@@ -261,9 +295,13 @@ final class BytecodeExplorer {
         checkInvocations+=observed.invocations();checkInstructions+=observed.instructions();
         if(observed.outcome()!=null) {
             if(observed.outcome().kind()==Kind.INTERRUPTED)traversalComplete=false;
-            recordOutcome(state,path,observed.outcome());return null;
+            recordOutcome(state,path,observed.outcome());
+            if(dpor!=null && Set.of(Kind.CUTOFF,Kind.OBSERVER_ERROR,Kind.OBSERVER_LIMIT,Kind.DEADLOCK,Kind.UNCAUGHT_EXCEPTION).contains(observed.outcome().kind()))
+                interrupt(state,path,"DPOR_CERTIFICATE_CONTRADICTION");
+            return null;
         }
-        return new Frame(state,path,scheduler.choices(state),lastActor,cost);
+        var enabled=scheduler.choices(state);
+        return new Frame(state,path,dpor==null ? enabled : BytecodeDporAnalysis.persistent(dpor,state,enabled),lastActor,cost,sleep);
     }
 
     /** Describes an enabled choice omitted before execution; neither probes nor witnesses charge fuel.

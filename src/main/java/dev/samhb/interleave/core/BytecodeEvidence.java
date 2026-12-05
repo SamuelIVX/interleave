@@ -7,7 +7,7 @@ import java.io.Serializable;
 import java.util.*;
 
 /** Complete recorded bytecode execution with independently authenticated prefix replay observations.
- * @param version wire/native payload schema, currently3
+ * @param version wire/native payload schema, currently5
  * @param identity frozen artifact, model declarations, profile, limits and mode
  * @param transitions actual original actor selections and executed operations
  * @param snapshots immutable initial and transition-boundary snapshots
@@ -17,7 +17,7 @@ public record BytecodeEvidence(int version,Identity identity,List<Transition> tr
                                Terminal terminal,Terminal replayObservation) implements Serializable {
     /** Freezes aligned evidence and rejects incompatible schemas or a nonterminal original record. */
     public BytecodeEvidence {
-        if(version<1 || version>4)throw new IllegalArgumentException("Unsupported bytecode evidence version");
+        if(version<1 || version>5)throw new IllegalArgumentException("Unsupported bytecode evidence version");
         Objects.requireNonNull(identity);Objects.requireNonNull(terminal);
         if(version>=3 && !identity.profileVersion().equals("BYTECODE-SC-5")
             || version==2 && !Set.of("BYTECODE-SC-3","BYTECODE-SC-4").contains(identity.profileVersion())
@@ -26,8 +26,12 @@ public record BytecodeEvidence(int version,Identity identity,List<Transition> tr
         if(version>=2) {
             requireBudgetOwner(terminal,identity.actors().size());if(replayObservation!=null)requireBudgetOwner(replayObservation,identity.actors().size());
         }
+        if((version==5)!=identity.requestedStrategy().equals("DPOR"))throw new IllegalArgumentException("DPOR requires bytecode evidence schema5");
         if((version==4)!=(identity.maxPreemptions()!=null))throw new IllegalArgumentException("CBS requires bytecode evidence schema4");
         for(var end:replayObservation==null ? List.of(terminal) : List.of(terminal,replayObservation)) {
+            if("DPOR_CERTIFICATE_CONTRADICTION".equals(end.interruption())
+                && (!identity.requestedStrategy().equals("DPOR") || !identity.effectiveStrategy().equals("DPOR")))
+                throw new IllegalArgumentException("Analysis abort requires admitted DPOR");
             if(end.cutoff()!=null && end.cutoff().reason().equals("PREEMPTION_BOUND")
                 && (identity.maxPreemptions()==null || end.cutoff().limit()!=identity.maxPreemptions()
                     || end.cutoff().required()!=1 || end.cutoff().remaining()!=0 || !Objects.equals(end.cutoff().budgetOwner(),end.actor())))
@@ -74,7 +78,7 @@ public record BytecodeEvidence(int version,Identity identity,List<Transition> tr
      * @param mode BATCHED or internal REFERENCE execution granularity
      * @param requestedStrategy requested traversal
      * @param effectiveStrategy actual traversal
-     * @param fallbackReason absent for exact DFS/CBS
+     * @param fallbackReason specific exhaustive reason for unproved DPOR; otherwise absent
      * @param maxPreemptions actual CBS iteration bound, absent for DFS */
     public record Identity(String artifactDigest,String profileVersion,String modelClass,List<Actor> actors,List<Check> checks,
                            BytecodeLimits limits,String mode,String requestedStrategy,String effectiveStrategy,String fallbackReason,Integer maxPreemptions) implements Serializable {
@@ -99,7 +103,11 @@ public record BytecodeEvidence(int version,Identity identity,List<Transition> tr
             actors=List.copyOf(actors);checks=List.copyOf(checks);
             if(actors.isEmpty() || actors.size()>8)throw new IllegalArgumentException("Invalid actor count");
             for(int index=0;index<actors.size();index++)if(actors.get(index).id()!=index)throw new IllegalArgumentException("Actor identities must be dense");
-            if(!Set.of("BATCHED","REFERENCE").contains(mode) || !Set.of("DFS","CONTEXT_BOUNDED").contains(requestedStrategy) || !requestedStrategy.equals(effectiveStrategy) || fallbackReason!=null
+            boolean dpor=requestedStrategy.equals("DPOR");
+            boolean traversal=dpor ? (effectiveStrategy.equals("DPOR") && fallbackReason==null)
+                || (effectiveStrategy.equals("DFS") && fallbackReason!=null && !fallbackReason.isBlank())
+                : Set.of("DFS","CONTEXT_BOUNDED").contains(requestedStrategy) && requestedStrategy.equals(effectiveStrategy) && fallbackReason==null;
+            if(!Set.of("BATCHED","REFERENCE").contains(mode) || !traversal
                 || (requestedStrategy.equals("CONTEXT_BOUNDED") ? maxPreemptions==null || maxPreemptions<0 : maxPreemptions!=null))
                 throw new IllegalArgumentException("Unsupported bytecode strategy or mode");
         }
@@ -249,7 +257,7 @@ public record BytecodeEvidence(int version,Identity identity,List<Transition> tr
                 || (check!=null)!=Set.of("CHECK_FALSE","OBSERVER_ERROR","OBSERVER_LIMIT").contains(kind)
                 || kind.equals("DEADLOCK")!=!waits.isEmpty() || (interruption!=null)!=kind.equals("INTERRUPTED"))throw new IllegalArgumentException("Conflicting bytecode terminal causes");
             if(check!=null && !check.kind().equals(switch(kind){case "CHECK_FALSE"->"FALSE";case "OBSERVER_ERROR"->"ERROR";default->"LIMIT";}))throw new IllegalArgumentException("Wrong observer classification");
-            if(interruption!=null && !Set.of("MAX_STATES","MAX_TIME","KEY_BYTES","CANCELLED").contains(interruption))throw new IllegalArgumentException("Unknown checker interruption");
+            if(interruption!=null && !Set.of("MAX_STATES","MAX_TIME","KEY_BYTES","CANCELLED","DPOR_CERTIFICATE_CONTRADICTION").contains(interruption))throw new IllegalArgumentException("Unknown checker interruption");
         }
     }
 

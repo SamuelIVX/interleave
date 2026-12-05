@@ -3,7 +3,7 @@
 
 ## Objective and status
 
-**Selected; 94A/94B/94C/95/96 merged;97 primitive execution PR in progress;97 library work remains open.** Approved scope: controlled interpretation of compiled Java for fixed
+**Selected; 94A/94B/94C/95/96/97/98 merged;99 restricted DPOR in progress.** Approved scope: controlled interpretation of compiled Java for fixed
 actors under bounded sequential consistency (SC). The first public release must find a real lost update
 and a two-lock deadlock through loading, search, evidence, strict replay, library/CLI, reports and viewer.
 No target-code host-JVM fallback is permitted. This is not unrestricted Java or full Java Memory Model coverage.
@@ -15,7 +15,7 @@ evidence. The [94A implementation ledger](../measurements/94A-bytecode-foundatio
 loader/single-actor evidence; [the94B ledger](../measurements/94B-bytecode-concurrency.md) records
 internal concurrent execution, batching preservation and measured setup-only sharedness costs. The [94C ledger](../measurements/94C-bytecode-release.md) records public library/CLI, replay and consumer
 verification. The [95 ledger](../measurements/95-bytecode-heap.md) records dynamic heap/sharedness
-measurements and local heap-profile acceptance. Restricted DPOR and JPF gates remain pending. [Vocabulary](../../CONTEXT.md) owns domain terms; this document
+measurements and local heap-profile acceptance. [The99 ledger](../measurements/99-bytecode-dpor.md) records restricted DPOR admission, preservation and local reduction evidence; its remote acceptance and the later JPF gate remain pending. [Vocabulary](../../CONTEXT.md) owns domain terms; this document
 owns common behavior, interface seams, verification and phase boundaries.
 
 ## Sequential delivery and ownership

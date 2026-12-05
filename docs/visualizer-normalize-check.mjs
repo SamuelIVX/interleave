@@ -250,7 +250,7 @@ assert.equal(normalize({...resource,replay:{...replay,states:[replay.states[0],{
 // Fresh BYTECODE producers preserve run precision and distinct instruction locations.
 if(process.env.BYTECODE_DIR){
   assert.equal(read(resolve(root,process.env.BYTECODE_DIR,'bytecode-lost-update.json')),read(process.env.BYTECODE_DIR+'/bytecode-lost-update.json'),'Configured relative and absolute BYTECODE directories identify the same artifact');
-  const expected={'lost-update':'VIOLATION',deadlock:'VIOLATION',fault:'VIOLATION',root:'VIOLATION',cutoff:'INCOMPLETE',observer:'INCOMPLETE','no-line':'PASS','long-label':'PASS',heap:'PASS','array-fault':'VIOLATION',interrupted:'INCOMPLETE',report:'VIOLATION',cli:'VIOLATION',exception:'VIOLATION','exception-report':'VIOLATION','exception-cli':'VIOLATION','exception-owner':'INCOMPLETE','exception-completed':'PASS','exception-actor-owner':'INCOMPLETE',primitives:'PASS','primitive-nan':'PASS','cbs-zero':'INCOMPLETE','cbs-report':'INCOMPLETE','cbs-cli':'INCOMPLETE','cbs-iterative':'VIOLATION'};
+  const expected={'lost-update':'VIOLATION',deadlock:'VIOLATION',fault:'VIOLATION',root:'VIOLATION',cutoff:'INCOMPLETE',observer:'INCOMPLETE','no-line':'PASS','long-label':'PASS',heap:'PASS','array-fault':'VIOLATION',interrupted:'INCOMPLETE',report:'VIOLATION',cli:'VIOLATION',exception:'VIOLATION','exception-report':'VIOLATION','exception-cli':'VIOLATION','exception-owner':'INCOMPLETE','exception-completed':'PASS','exception-actor-owner':'INCOMPLETE',primitives:'PASS','primitive-nan':'PASS','cbs-zero':'INCOMPLETE','cbs-report':'INCOMPLETE','cbs-cli':'INCOMPLETE','cbs-iterative':'VIOLATION','dpor-admitted':'PASS','dpor-cycle':'PASS','dpor-cost':'PASS','dpor-limit':'INCOMPLETE'};
   for(const [name,verdict] of Object.entries(expected)){
     const raw=JSON.parse(read(process.env.BYTECODE_DIR+'/bytecode-'+name+'.json'));
     const value=normalize(raw);assert.equal(value.meta.verdict,verdict,name);
@@ -308,6 +308,14 @@ if(process.env.BYTECODE_DIR){
     legacy.bytecodeEvidence[endpoint]=end;
     assert.throws(()=>normalize(legacy),/BYTECODE/);
   }
+  const dpor=JSON.parse(read(process.env.BYTECODE_DIR+'/bytecode-dpor-admitted.json'));
+  assert.equal(normalize(dpor).trace.bytecodeEvidence.version,5);
+  for(const mutate of [x=>x.benchmarks[0].effectiveStrategy='DFS',x=>x.benchmarks[0].fallbackReason='fake',x=>x.benchmarks[0].completedTraces[0].bytecodeEvidence.version=3]){
+    const invalid=structuredClone(dpor);mutate(invalid);assert.throws(()=>normalize(invalid),/BYTECODE/);
+  }
+  const blank=structuredClone(dpor.benchmarks[0].completedTraces[0]);
+  blank.bytecodeEvidence.identity.effectiveStrategy='DFS';blank.bytecodeEvidence.identity.fallbackReason=' ';
+  assert.throws(()=>normalize(blank),/BYTECODE/);
   const cbs=JSON.parse(read(process.env.BYTECODE_DIR+'/bytecode-cbs-zero.json'));
   assert.equal(normalize(cbs).meta.strategy,'CONTEXT_BOUNDED');assert.equal(normalize(cbs).meta.preemptionsUsed,0);
   for(const mutate of [x=>x.preemptionsUsed=2,x=>x.bytecodeIdentity.maxPreemptions=-1,x=>x.bytecodeIdentity.maxPreemptions=0.5,
