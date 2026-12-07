@@ -344,6 +344,14 @@ library definitions and the actual nonprogress/payload mutant shapes. Merge this
 into main before fresh paired 97B acceptance. Retain timeout/memory statuses as non-kills, the current
 job limit and all existing production semantics; do not accept old/new-harness comparisons.
 
+PR #159 exposed a further library progress prerequisite: negating the convergence branch can
+repeat a stable pass with `changed == false`. The PIT-only progress assertion must check the
+actual taken backedge rather than only a true flag. Preserve finite original behavior and require
+the exact logical assertion on the stable-pass mutation. This changes the harness protocol: publish
+its isolated correction to main before comparing refreshed #159 revisions, retain incompatible
+old/new-harness runs as failed, and require fresh calibration before accepting sharded results under
+the new protocol. No production semantics, protocol-equality check or timeout policy is relaxed.
+
 The selected follow-up repairs failure collection and proposes LPT adoption on merge. Successful
 [run 46558862949](https://github.com/SamuelIVX/interleave/actions/runs/46558862949), pinned to
 `9443125d3a47b50c0010554a8cd2025ed521d179`, validates both full populations and two exact shard trials
