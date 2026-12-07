@@ -112,7 +112,10 @@ weak-memory, allocation-bound or JDK equivalence.
 [tools/jpf_probe.py](../../tools/jpf_probe.py) is a local verification harness, not production search.
 It accepts explicit paths to an already built pinned JPF checkout, JDK17, JDK26 compiler/runtime,
 Interleave classpath and an owned output directory. It performs no downloads, builds, installation
-or global configuration changes. The bundled [manifest](../../tools/jpf/manifest.json) pins inputs;
+or global configuration changes. The bundled [manifest](../../tools/jpf/manifest.json) enforces the JPF revision and tool major versions;
+its three `jdk17_*` distribution/archive fields record historical provenance of the original local
+experiment and are not verified installation pins. A different supplied Java17 build is permitted
+and its actual version is recorded; acceptance does not claim that it came from that archive.
 the [configuration](../../tools/jpf/comparison.jpf) enables multiple-error search and an explicit
 depth limit. The output includes source digests, checker class/jar digests, JPF jar digests, all probes,
 common class hashes and both normalized observation dictionaries.
@@ -180,3 +183,20 @@ The deadlock class remains
 Within each experiment both tools load the identical common class. Earlier hashes/records above
 remain historical observations, not claimed identities for the revised source. Normalized expected
 outcomes remain unchanged. No complete upstream suite or performance/JMM equivalence is claimed.
+
+
+## PR159 remote-review revalidation
+
+The harness now rejects any failed required probe before entering comparisons and verifies each
+Interleave lost-update trace's outcome/value association (completion at2, false check at1).
+The two added synthetic regressions bring the harness unit suite to nine; full Python checks total65.
+Archive distribution, URL and SHA256 fields in the manifest are historical original-experiment
+provenance, not enforced installation pins. The JPF revision and actual tool major checks remain
+enforced, and reports preserve the supplied tool version strings.
+
+After the review/CI repair's integrated build (2,327 Java entries, zero failures/errors/skips), the
+actual harness rerun into `interleave-101-evidence/pr159-reviewed-jpf` completed with `status: accepted`:
+all26 probe rows accepted, both normalized comparisons equal, and checker_inputs_verified_unchanged
+true. The supplied JDK was the same Temurin17.0.21.1+2 used previously; no claim is made that the
+portable harness authenticated its installation against the archived distribution. Previous records
+remain historical. Fresh complete paired remote mutation acceptance remains pending.

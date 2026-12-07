@@ -1,5 +1,5 @@
 {
-  "_comment": "Pinned external comparison inputs; no automatic installation or network access in the harness.",
+  "_comment": "JPF revision and tool major versions are enforced. jdk17_distribution, jdk17_archive_sha256 and jdk17_archive_url are historical provenance of the original local experiment, not enforced installation pins. No automatic installation or network access.",
   "jpf_repository": "https://github.com/javapathfinder/jpf-core",
   "jpf_branch": "java-17",
   "jpf_revision": "6964d9b27065a778b988ebf619e8c66b9a797ec5",

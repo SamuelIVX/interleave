@@ -108,8 +108,10 @@ For1,000,003 bits and4 probes, the independent counter counts distinct key owner
 key has at least one probe touched by no other key in the entire universe. Thus, for any key u and
 any insertion subset/order not containing u, its private probe is unset and contains(u) is false.
 This constructive argument covers cross-domain interference and every ordering, not merely the
-observed search's insertion sequence. The oracle and both storage modes then agree on normalized
-DFS/CBS/admitted-DPOR observations for this fixture; trace counts are not the comparison target.
+observed search's insertion sequence. Exact and approximate BytecodeExplorer runs then agree on normalized
+DFS/CBS/admitted-DPOR observations for this fixture. The oracle key selects the finite universe;
+this test does not compare search outcomes against independent oracle observations. Trace counts
+are not the comparison target.
 
 An independent Python calculation over the exported686 keys confirmed zero counterfactual false
 positives. It uses unsigned32-bit arithmetic plus explicit signed conversion, separately from the
@@ -161,7 +163,7 @@ not a promise of unrestricted compiler-generated library support.
 [The pinned JPF experiment](101-jpf-compatibility.md) records actual setup/probes, source and class
 digests, commands and normalized common observations. Its committed harness performs no downloads
 or global installation, verifies its supplied pin/toolchains, bounds subprocesses and records
-accepted/blocked/failed honestly. Seven Python normalization/provenance/stream tests are included in ordinary
+accepted/blocked/failed honestly. Nine Python normalization/provenance/stream/acceptance tests are included in ordinary
 Gradle check discovery. JPF's wider supported construct probes do not widen Interleave's profile.
 The finite common lost-update/deadlock comparison passes; a final candidate rerun remains a separate
 record from the initial/base comparison. No whole-language, JMM or performance equivalence is claimed.
@@ -217,3 +219,46 @@ kill-count comparison. Other affected production classes still require the compl
 
 Post-review source cleanup was confined to this storage lifecycle/test seam; focused storage/exact
 budget checks, the final scoped census and integrated build pass. No third CLI loop was used.
+
+
+## PR159 review and CI repair
+
+Run47581655190 failed candidate shard1 because BytecodeLibraryAnalysis.validate's final convergence
+branch (NEGATE_CONDITIONALS, original index163/block48, line72) was TIMED_OUT. The aggregate gate
+correctly rejected the incomplete analysis; all other shards and the ordinary build/browser/default
+mutation checks passed. This is a non-assertion detection, not a mutation kill.
+
+The existing PIT-only library progress transformer checked the value of `changed` before the
+branch. Negating the branch can repeat a stable pass with `changed == false`, bypassing that guard.
+The transformer now checks strict monotone growth on the branch actually taken back to the next
+pass, preserving the original or mutated branch decision. Production analysis is unchanged. A
+synthetic stable-pass regression failed the old guard's15-second safety watchdog and passes with
+the exact logical AssertionError after the correction. The watchdog failure is not detection credit.
+An initial proposed production-pass extraction was discarded after the integrated harness identified
+its checkpoint dependency; it is not part of the final patch.
+
+Four remote review findings were addressed: the finite-universe paragraph now limits the oracle
+claim to enumeration; Interleave normalization requires completion at2 and false checks at1 per
+trace; every required compiler probe must pass before comparison acceptance; JDK archive fields
+are explicitly historical provenance rather than installation identity enforced by the harness.
+The Python regressions include exchanged terminal values and a non-floor failed probe with all rows
+retained for diagnostics. Follow-up verification results are recorded below after execution.
+
+Method-scoped local PIT on `BytecodeLibraryAnalysis.validate` retained all configured operators and
+eligible covering tests. It completed in1m36s:31 KILLED,2 SURVIVED, zero NO_COVERAGE/TIMED_OUT/error
+statuses,33 total. Its33 mutation identities exactly match the same method in the failed CI shard:
+all30 prior KILLED remain killed, the original index163/block48 NEGATE_CONDITIONALS is now KILLED
+by `BytecodeIntrinsicBudgetTest.builderGrowthAndStringLengthCutoffsAreAtomic`, and the same two
+survivors remain (NON_VOID_METHOD_CALLS index196; VOID_METHOD_CALLS index90). No equivalence waiver
+or complete fresh paired acceptance is claimed. Local method selection used an external temporary
+Gradle init script only; repository scope, test eligibility, operators, timeouts and floors are unchanged.
+
+Actual CodeRabbit CLI0.8.1 review of the final eight-file patch completed with zero findings. An earlier
+completed zero-finding review covered the discarded production-pass proposal and is not substituted
+for the final patch review. No further CLI loop is needed for verification-only ledger updates.
+
+Final integrated build/strict Javadoc passed in1m32s:2,327 Java entries, zero failures/errors/skips;
+all65 Python checks passed (including nine JPF harness cases). The real stricter harness rerun in
+`interleave-101-evidence/pr159-reviewed-jpf` accepted all26 probes and both comparisons with
+unchanged checker/JPF input hashes. Browser checks were not repeated for this harness/Python/docs-only
+patch; the initial545-check browser evidence remains historical. Fresh complete paired CI is pending.

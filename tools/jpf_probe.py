@@ -102,6 +102,13 @@ def probe_accepted(name: str, text: str) -> bool:
     return not errors and 'no errors detected' in text
 
 
+def require_probes(rows: list[dict]) -> None:
+    """Reject any required failed probe while preserving every row for diagnostic publication."""
+    checked(bool(rows), 'Required compiler probes are missing')
+    failed = [str(row['release']) + ':' + row['probe'] for row in rows if not row['accepted']]
+    checked(not failed, 'Required compiler probes failed: ' + ', '.join(failed))
+
+
 def wait_graphs(text: str) -> list[list[list[int]]]:
     """Normalize named actor waits from real JPF deadlock snapshots, excluding the main joiner."""
     graphs = set()
@@ -153,7 +160,11 @@ def normalize_interleave(name: str, data: dict) -> dict:
                 fields = [value for key, value in evidence['snapshots'][-1]['fields'].items()
                           if key.endswith('.Fixture.value:I')]
                 checked(len(fields) == 1 and fields[0]['type'] == 'INT', 'Missing typed final counter')
-                values.add(int(fields[0]['raw']))
+                value = int(fields[0]['raw'])
+                checked((bucket == 'completedTraces' and value == 2)
+                        or (bucket == 'failingTraces' and value == 1),
+                        'Unexpected lost-update outcome/value association')
+                values.add(value)
             if bucket == 'failingTraces':
                 terminal = evidence['terminal']
                 checked(terminal['kind'] == 'CHECK_FALSE', 'Unexpected interpreted runtime fault')
@@ -214,6 +225,7 @@ def experiment(args: argparse.Namespace, report: dict) -> None:
             assertion = source.stem == 'AssertionProbe' and accepted
             report['probes'].append({'release': release, 'major': major, 'probe': source.stem, 'accepted': accepted,
                                      'expected_assertion': assertion, 'class_sha256': digest(classes / (source.stem + '.class'))})
+    require_probes(report['probes'])
     floor = next(row for row in report['probes'] if row['release'] == manifest['common_release'] and row['probe'] == 'VersionProbe')
     if not floor['accepted']:
         raise Blocked('Pinned JPF cannot execute the selected common release >=17')

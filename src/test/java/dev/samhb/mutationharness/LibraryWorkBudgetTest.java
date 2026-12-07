@@ -19,7 +19,7 @@ class LibraryWorkBudgetTest {
      * @throws Exception for fixture failures */
     @Test void preservesFiniteLibraryWork() throws Exception {
         var classes=compile();
-        for(String mode:List.of("outer-facts-inputs","outer-facts-returns","outer-facts-fields","outer-facts-elements","outer-facts-escaped","outer-facts-writers","outer-facts-clones","merge","builder","builder-zero")) {
+        for(String mode:List.of("outer-facts-inputs","outer-facts-returns","outer-facts-fields","outer-facts-elements","outer-facts-escaped","outer-facts-writers","outer-facts-clones","outer-facts-stable","merge","builder","builder-zero")) {
             assertEquals("NORMAL",run(classes,false,mode));assertEquals("NORMAL",run(classes,true,mode));
         }
     }
@@ -37,6 +37,21 @@ class LibraryWorkBudgetTest {
                 } else code.with(item);
             })));
         assertEquals(1,changes[0]);assertEquals("LOGICAL_ASSERTION",run(classes,true,"outer-bound"));
+    }
+
+    /** A negated fixed-point condition cannot repeat a stable pass without an assertion.
+     * @throws Exception for fixture failures */
+    @Test void detectsNegatedStablePassBackedge() throws Exception {
+        var classes=compile();var file=ClassFile.of();var target=classes.resolve("dev/samhb/interleave/bytecode/BytecodeLibraryAnalysis.class");
+        int[] changes={0};boolean[] convergence={false};
+        Files.write(target,file.transformClass(file.parse(Files.readAllBytes(target)),ClassTransform.transformingMethodBodies(
+            method->method.methodName().equalsString("validate"),(code,item)->{
+                if(item instanceof FieldInstruction field && field.opcode()==Opcode.GETFIELD && field.name().equalsString("changed"))convergence[0]=true;
+                if(convergence[0] && item instanceof BranchInstruction branch) {
+                    assertEquals(Opcode.IFNE,branch.opcode());code.branch(Opcode.IFEQ,branch.target());changes[0]++;convergence[0]=false;
+                } else code.with(item);
+            })));
+        assertEquals(1,changes[0]);assertEquals("LOGICAL_ASSERTION",run(classes,true,"outer-stable-bound"));
     }
 
     /** A queue entry requires new frame facts even if its original equality guard is corrupted.

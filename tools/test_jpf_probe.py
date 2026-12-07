@@ -1,4 +1,5 @@
 """Small normalization/provenance regressions; synthetic text here is not execution evidence."""
+import copy
 import json
 import sys
 from pathlib import Path
@@ -68,6 +69,36 @@ search finished: synthetic
                         text.replace('AssertionError: lost-update', 'NullPointerException: unexpected')):
             with self.assertRaises(ValueError):
                 probe.normalize_jpf('lost-update', invalid)
+
+    def test_all_required_probes_must_pass(self):
+        """A non-floor failure rejects otherwise successful probes and comparison observations."""
+        rows = [{'release': 17, 'probe': 'VersionProbe', 'accepted': True},
+                {'release': 26, 'probe': 'RecordProbe', 'accepted': False}]
+        before = copy.deepcopy(rows)
+        with self.assertRaisesRegex(ValueError, 'RecordProbe'):
+            probe.require_probes(rows)
+        self.assertEqual(before, rows, 'Failed rows remain available for diagnostics')
+        rows[1]['accepted'] = True
+        probe.require_probes(rows)
+        with self.assertRaises(ValueError):
+            probe.require_probes([])
+
+    def test_lost_update_rejects_exchanged_terminal_values(self):
+        """Matching aggregate values cannot conceal a false-check/completion value swap."""
+        def trace(value, kind):
+            """Build one typed terminal observation without invoking a JVM."""
+            return {'bytecodeEvidence': {'snapshots': [{'fields': {
+                'setup:0.Fixture.value:I': {'type': 'INT', 'raw': str(value)}}}],
+                'terminal': {'kind': kind, 'check': {'check': {
+                    'owner': 'Fixture', 'name': 'valid', 'descriptor': '()Z'}}}}}
+        data = {'storeType': 'EXACT', 'completedTraces': [trace(2, 'COMPLETED')],
+                'failingTraces': [trace(1, 'CHECK_FALSE')], 'deadlockedTraces': []}
+        self.assertEqual([1, 2], probe.normalize_interleave('lost-update', data)['final_values'])
+        swapped = copy.deepcopy(data)
+        swapped['completedTraces'][0]['bytecodeEvidence']['snapshots'][-1]['fields']['setup:0.Fixture.value:I']['raw'] = '1'
+        swapped['failingTraces'][0]['bytecodeEvidence']['snapshots'][-1]['fields']['setup:0.Fixture.value:I']['raw'] = '2'
+        with self.assertRaisesRegex(ValueError, 'outcome/value'):
+            probe.normalize_interleave('lost-update', swapped)
 
     def test_deadlock_maps_owners_and_excludes_main_joiner(self):
         """Two duplicate concrete snapshots yield one actor cycle, independent of raw monitor IDs."""
