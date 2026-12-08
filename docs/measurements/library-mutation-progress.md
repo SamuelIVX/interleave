@@ -139,3 +139,74 @@ passes again in 1m 14s (2,200 Java tests; zero failures, errors or skips), recor
 `harness-final-review-build.log`; no additional CLI review or mutation run is needed for that narrow
 feedback patch.
 Full fresh paired CI and inherited-kill acceptance remain pending.
+
+
+## Stable-pass convergence prerequisite for PR159
+
+This follow-up starts from main `0dda70874b3654ecd3f6da4c0bd33fb1cf7599eb` in isolated
+`interleave-library-convergence-protocol`. The earlier sections retain the original PR152 evidence;
+their counts and rollout status are historical. This correction carries only the PIT-only transformer
+and its trusted synthetic regression fixtures from PR159 commit294b629, plus this record and the
+Spec102 dependency note. It introduces no production/library/CLI changes.
+
+### Cause and preserved failed evidence
+
+PR159 run47581655190 candidate shard1 recorded BytecodeLibraryAnalysis.validate
+NEGATE_CONDITIONALS index163/block48 (original line72) as TIMED_OUT. The original transformer checked
+rank growth only when reading `changed == true`; a negated final branch can instead repeat a stable
+pass with a false flag. The host checker then loops without reaching the logical assertion.
+
+Commit294b629 corrected that assertion on the feature branch. Run47730342581 consequently stopped
+before affected PIT execution with `Baseline/candidate protocols differ`; its aggregate gate then
+correctly rejected failed preparation. The saved records differ only in five compiled LibraryWorkBudget
+harness classes. Candidate-only local diagnostics do not satisfy that paired gate. Both failed runs
+remain failures; no detection credit is given to timeouts or watchdog expiry.
+
+### Correction and rollout boundary
+
+Capture the independent monotone rank at the existing false-flag pass entry. At convergence, follow
+the actual original or PIT-mutated conditional branch: only a taken backedge must show strict rank
+growth before repeating the original target. This preserves both branch decisions and finite original
+outcomes, catches a stable false-flag backedge, and keeps the existing binding checks and JVM schema.
+
+The trusted synthetic fixture adds a stable profile that performs no new summary work. Its finite
+control executes with and without the agent. Negating its actual convergence branch must produce
+exactly `Library analysis made no monotone progress`. The child watchdog reaps an accidental loop;
+watchdog expiry is a failed test, never a killed mutant. Existing fact-family, frame and builder cases
+remain intact. Current-main production class hashes are captured before applying the correction.
+
+This prerequisite intentionally changes analysis protocol. Its automatic paired old/new-harness
+comparison is expected to fail closed; it is a separately reviewed prerequisite, not a claimed green
+paired acceptance. Sam controls its publication to main. After merge, refresh PR159 against that main,
+verify identical resolved protocols, and perform fresh full-reference/shard calibration under the new
+protocol before relying on sharded acceptance. Neither full mode nor a rerun makes incompatible
+protocols comparable. No workflow, test selector, operator, timeout, floor or comparator is changed.
+
+### Verification record
+
+Fresh current-main `classes` compilation passed in4s and captured343 production class hashes.
+The stable-pass regression failed against that original main harness in18s because its15-second child
+watchdog expired; this is failed red evidence, not detection credit. After the correction, the full
+build and strict production/private-harness Javadoc pass in1m28s:2,317 Java tests, zero failures,
+errors or skips, and all56 Python checks pass. All343 production class hashes remain identical to
+the fresh baseline. The production library JAR excludes mutation-harness classes; the separate
+mutation-harness JAR remains the intended test-only artifact.
+
+Fresh method-scoped PIT on `BytecodeLibraryAnalysis.validate` passed in1m33s using this branch's
+main-based test inputs and corrected harness:33 mutations,31 KILLED,2 SURVIVED, zero NO_COVERAGE,
+TIMED_OUT, MEMORY_ERROR or RUN_ERROR. The exact NEGATE_CONDITIONALS index163/block48 is KILLED by
+`BytecodeIntrinsicBudgetTest.builderGrowthAndStringLengthCutoffsAreAtomic`. Survivors remain
+NON_VOID_METHOD_CALLS index196 and VOID_METHOD_CALLS index90; no equivalence waiver or whole-project
+score is claimed. The temporary external init script selects only this method; every configured
+operator and eligible covering test remains selected. This scoped result is not paired acceptance.
+Previous PR159 results remain supporting historical evidence, not this branch's acceptance.
+
+Actual CodeRabbit CLI0.8.1 reviewed all five changed files and completed with zero findings. Connected
+source/fixture review found no remaining issue. Subsequent edits only record completed verification;
+no repeat CLI or heavy check is needed for those ledger additions. Diff/local Markdown-link and
+secret checks pass. Browser/JPF checks were not repeated because this prerequisite changes neither
+consumer nor comparison-harness code.
+
+Raw red/build/mutation/review logs, production hashes and scoped XML are preserved outside Git in
+`interleave-101-evidence/convergence-prerequisite`. Fresh calibration and complete paired acceptance
+remain unperformed and required after the owner-reviewed protocol prerequisite reaches main.
