@@ -52,9 +52,9 @@ final class LibraryWorkBudget {
         return merge(file,file.parse(outer(file,model)),redefinition);
     }
 
-    /** Asserts strict growth whenever the original fixed-point flag requests another pass.
+    /** Asserts strict growth whenever the actual fixed-point branch requests another pass.
      * Rank counts map/set entries and immutable origin memberships, not elapsed work. Each legitimate
-     * changed=true adds at least one fact; roots and all seven summaries participate.
+     * repeated pass adds at least one fact; roots and all seven summaries participate.
      * @param file checker class-file service
      * @param model validated definition
      * @return definition with pass-progress assertions */
@@ -63,10 +63,12 @@ final class LibraryWorkBudget {
         var result=file.transformClass(model,ClassTransform.transformingMethodBodies(m->matches(m,"validate",VALIDATE),CodeTransform.ofStateful(()->new CodeTransform(){
             /** Invocation-local rank and checker reference; no fields are added. */
             private int before,after,instance,flag;
+            /** The original convergence read must be followed by its conditional backedge. */
+            private boolean convergence;
             /** Allocates scratch slots before the original first pass.
              * @param code destination method */
             @Override public void atStart(CodeBuilder code){before=code.allocateLocal(TypeKind.LONG);after=code.allocateLocal(TypeKind.LONG);instance=code.allocateLocal(TypeKind.REFERENCE);flag=code.allocateLocal(TypeKind.INT);code.lconst_0().lstore(before);}
-            /** Captures pass entry at changed=false and checks the original convergence read.
+            /** Captures pass entry at changed=false and checks the actual taken convergence backedge.
              * @param code destination method
              * @param item original or singly mutated element */
             @Override public void accept(CodeBuilder code,CodeElement item) {
@@ -76,10 +78,19 @@ final class LibraryWorkBudget {
                         code.iload(flag).ifThen(Opcode.IFEQ,reset->analysisRank(reset,instance,before));return;
                     }
                     if(field.opcode()==Opcode.GETFIELD) {
-                        checks[0]++;code.dup().astore(instance);code.with(item);code.dup().ifThen(Opcode.IFNE,check->{
-                            analysisRank(check,instance,after);check.lload(after).lload(before).lcmp().ifThen(Opcode.IFLE,LibraryWorkBudget::progressFailure);
-                        });return;
+                        convergence=true;code.dup().astore(instance);code.with(item);return;
                     }
+                }
+                if(convergence && item instanceof BranchInstruction branch) {
+                    if(branch.opcode()!=Opcode.IFNE && branch.opcode()!=Opcode.IFEQ)
+                        throw new IllegalArgumentException("Unexpected convergence branch");
+                    convergence=false;checks[0]++;
+                    // Follow the real branch, including PIT's negated condition. A stable false
+                    // flag can otherwise repeat forever without reaching the old true-only guard.
+                    code.ifThen(branch.opcode(),check->{
+                        analysisRank(check,instance,after);check.lload(after).lload(before).lcmp().ifThen(Opcode.IFLE,LibraryWorkBudget::progressFailure);
+                        check.goto_(branch.target());
+                    });return;
                 }
                 code.with(item);
             }
