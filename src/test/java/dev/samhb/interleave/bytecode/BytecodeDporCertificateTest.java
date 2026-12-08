@@ -48,6 +48,41 @@ class BytecodeDporCertificateTest {
         }
     }
 
+    /** Fixed access locations exercise both Boolean merge operand orders despite randomized map order.
+     * @param directory compiler workspace
+     * @throws Exception for compiler/class-file failures */
+    @Test void complementaryAccessesRetainWritesInEitherMergeOrder(@TempDir Path directory) throws Exception {
+        var orders=new HashSet<List<Boolean>>();
+        for(boolean writeFirst:new boolean[]{false,true}) {
+            var classes=BytecodeFixtures.compile(directory.resolve(Boolean.toString(writeFirst)),26,
+                "@Model public class Fixture {public int x;public Fixture(){}@Actor(id=0)public void a(){}@Actor(id=1)public void b(){int n=x;}}");
+            var path=classes.resolve("Fixture.class");var file=java.lang.classfile.ClassFile.of();
+            var fixture=java.lang.constant.ClassDesc.of("Fixture");
+            java.nio.file.Files.write(path,file.transformClass(file.parse(java.nio.file.Files.readAllBytes(path)),(builder,item)->{
+                if(item instanceof java.lang.classfile.MethodModel method && method.methodName().equalsString("a"))
+                    builder.transformMethod(method,(out,element)->{
+                        if(element instanceof java.lang.classfile.CodeModel)out.withCode(code->{
+                            // Both blocks are six bytes with their field access at offset two.
+                            // Swapping read/write roles keeps Map.copyOf's BCI keys identical.
+                            for(int block=0;block<2;block++) {
+                                if((block==0)==writeFirst)code.aload(0).iconst_1().putfield(fixture,"x",java.lang.constant.ConstantDescs.CD_int).nop();
+                                else code.aload(0).nop().getfield(fixture,"x",java.lang.constant.ConstantDescs.CD_int).pop();
+                            }
+                            code.return_();
+                        });else out.with(element);
+                    });else builder.with(item);
+            }));
+            var program=BytecodeLoader.load(classes,"Fixture",BytecodeLimits.defaults());
+            var decision=BytecodeDporAnalysis.analyze(program);assertTrue(decision.admitted());
+            var accesses=decision.summaries().get(program.actors.get(0)).accesses();
+            assertEquals(Set.of(2,8),accesses.keySet());
+            orders.add(accesses.values().stream().map(BytecodeDporAnalysis.Access::write).toList());
+            assertFalse(BytecodeDporAnalysis.independent(decision,program.initialState(),0,1),"A remaining write conflicts with the other actor's read");
+        }
+        assertEquals(Set.of(List.of(false,true),List.of(true,false)),orders,
+            "The fixtures must actually exercise both orders, rather than rely on one JVM's map salt");
+    }
+
     /** Unexpected runtime payloads cannot pass the no-failure/no-monitor certificate premise.
      * @param directory compiler workspace
      * @throws Exception for compiler failures */

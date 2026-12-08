@@ -293,3 +293,42 @@ was dispatched on main with base=candidate=ca8079b, mode=full and calibrate=true
 and two shard trials have no claimed result yet. Calibration success and review are required before
 accepting sharded evidence under this changed protocol. Complete fresh paired PR159 acceptance is
 also pending. No watcher or further calibration dispatch is started after publication.
+
+
+## Inherited-kill repair after the refreshed pair
+
+Run47980930741 passed preparation, complete protocol validation and all eight affected PIT shards.
+The final inherited-kill comparison rejected one regression: BytecodeDporAnalysis.lambda$future$0,
+NON_VOID_METHOD_CALLS index7/block2 (remove the right Boolean.booleanValue), changed KILLED to
+SURVIVED. The other matched kills, including the default population, were preserved. Archived
+baseline affected totals are8,040 KILLED/995 SURVIVED/685 NO_COVERAGE; candidate totals are8,225/
+1,011/709. These different production populations are not compared as percentages. Reconstructed
+validation/comparison records are in sibling `interleave-101-evidence/ci47980930741`; the failed
+run remains failed, and new complete input-revision evidence is required after the test repair.
+
+The existing repeated-access fixture could mask the removed right-hand write flag when the copied
+access map visits the write first. Correct Boolean OR is order-independent, but mutant detection
+was not. The new complementary fixtures are genuine admitted bytecodes: read and write blocks have
+equal length and the same field-access BCIs2 and8, with their roles exchanged. Each must remain
+dependent on a competing reader, and the test additionally asserts that both merge operand orders
+were actually covered. Earlier fixture cases remain intact. A temporary semantic mutant ignoring
+the right operand failed the new dependency assertion in2s; production source was restored exactly.
+No production analysis ordering, dependency rule, harness, timeout or comparator changes are made.
+
+Separately, calibration47980590442 is not successful: all eight shard trials passed, but both full
+reference jobs exceeded the existing180-minute cap. Their annotations explicitly report the maximum
+execution time. Complete calibration and acceptance remain unestablished. No cap increase or
+unchanged-run retry was performed; full-reference runtime investigation remains outstanding.
+
+The integrated build passes in1m27s:2,328 Java tests, zero failures/errors/skips, and66 Python checks
+actually reran/passed. Strict Javadoc remained UP-TO-DATE. The method-scoped PIT diagnostic completes
+in1m2s:6/6 KILLED, zero SURVIVED/NO_COVERAGE/error statuses. Its six mutation identities match the
+same method in the failed CI evidence. The new test kills both Boolean-unboxing removals (including
+index7/block2) and Boolean boxing removal; no production changes are needed. All configured operators
+and eligible covering tests remain selected, using an external temporary method-selection init script.
+This scoped result is not complete fresh paired acceptance.
+
+Connected-code review and red/green/PIT verification cover this35-line test-only repair; repeated
+CodeRabbit CLI, browser and actual JPF runs were skipped under the minor-feedback policy, preserving
+completed implementation/prerequisite CLI evidence. Diff/local-link/secret checks apply to the final
+patch. This regression repair does not turn the failed old run or cancelled calibration green.
