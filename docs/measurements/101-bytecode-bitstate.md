@@ -163,7 +163,7 @@ not a promise of unrestricted compiler-generated library support.
 [The pinned JPF experiment](101-jpf-compatibility.md) records actual setup/probes, source and class
 digests, commands and normalized common observations. Its committed harness performs no downloads
 or global installation, verifies its supplied pin/toolchains, bounds subprocesses and records
-accepted/blocked/failed honestly. Nine Python normalization/provenance/stream/acceptance tests are included in ordinary
+accepted/blocked/failed honestly. Ten Python normalization/provenance/stream/acceptance tests are included in ordinary
 Gradle check discovery. JPF's wider supported construct probes do not widen Interleave's profile.
 The finite common lost-update/deadlock comparison passes; a final candidate rerun remains a separate
 record from the initial/base comparison. No whole-language, JMM or performance equivalence is claimed.
@@ -180,8 +180,8 @@ Raw logs and generated comparison records remain in sibling `interleave-101-evid
 | Products / collisions | Independent686-key certificate and Python cross-check pass; one-bit missed violation remains approximate |
 | Exact compatibility | Exact state-budget fixtures, existing CBS and restricted DPOR tests pass |
 | Consumers | Public strategy/store/profile matrix, native/JSON replay and CLI cases pass |
-| Initial integrated build | Initial and final full build/strict Javadoc pass. Post-review full Java XML:2,326 entries, zero failures/errors/skips; all63 Python checks pass |
-| Browser | Expanded/final matrix545 checks pass with zero console errors; exact CI producer selection exercised after removing stale new artifacts |
+| Historical pre-repair integrated build | Before the PR159 repair: full build/strict Javadoc pass; Java XML:2,326 entries, zero failures/errors/skips;63 Python checks pass. Later verification below supersedes these totals |
+| Historical pre-repair browser |545 checks pass with zero console errors; exact CI producer selection exercised after removing stale new artifacts. This consumer evidence was not repeated for harness/Python/docs-only repairs |
 | Compiler matrix | Supported/rejected17/21/26 cases pass |
 | Pinned JPF | Post-review candidate harness accepted:26 probes and both common comparisons pass; unchanged checker/JPF input hashes verified, actual provenance retained |
 | Local scoped mutation feedback | Final98/98 KILLED:79 BytecodeMembership +19 BytecodeStorage; zero SURVIVED/NO_COVERAGE/error statuses. This is not whole-project acceptance |
@@ -262,3 +262,34 @@ all65 Python checks passed (including nine JPF harness cases). The real stricter
 `interleave-101-evidence/pr159-reviewed-jpf` accepted all26 probes and both comparisons with
 unchanged checker/JPF input hashes. Browser checks were not repeated for this harness/Python/docs-only
 patch; the initial545-check browser evidence remains historical. Fresh complete paired CI is pending.
+
+
+## Refresh after the prerequisite merged
+
+PR160 merged as `ca8079b17a98b8d54f87ada92afab4852be20e0e`; PR159 incorporates main through merge
+commit31ca7a4, preserving review history. The merged main harness source and this branch's source
+are identical, and all22 locally compiled mutation-harness class hashes match the prerequisite
+build. This establishes local harness-byte equality; the remote preflight must still validate the
+complete resolved protocol. Failed old/new-harness runs above remain failed.
+
+The two minor review comments are addressed: the earlier2,326-Java/63-Python and545-browser table
+rows are explicitly historical pre-repair evidence. Probe validation preserves explicit empty-list
+and missing-floor diagnostics, then classifies a rejected common-release VersionProbe as
+`blocked`/exit2 before checking other required probes (`failed`/exit1). A deterministic regression
+runs real main/report orchestration with only external command IO simulated, verifies both cases'
+exit code and saved/printed status, and retains all26 probe diagnostics. The floor case reproduced
+exit1 before the correction; all ten JPF unit tests pass afterward. Synthetic responses remain unit
+fixtures, not a new JPF compatibility experiment.
+
+Post-merge `build javadoc` succeeds in12s. All66 Python checks actually reran and passed; unchanged
+Java test/compilation and strict Javadoc tasks were UP-TO-DATE, retaining2,327 Java entries with zero
+failures/errors/skips. No fresh Java rerun is claimed. No production Java or harness source changed
+in these minor fixes. Browser, local PIT, actual JPF and CodeRabbit CLI repeats were skipped for this
+narrow Python-status/documentation patch; completed implementation/prerequisite reviews remain
+recorded. Diff/local-link/secret checks apply to the final patch.
+
+Fresh calibration [run47980590442](https://github.com/SamuelIVX/interleave/actions/runs/47980590442)
+was dispatched on main with base=candidate=ca8079b, mode=full and calibrate=true. Its full references
+and two shard trials have no claimed result yet. Calibration success and review are required before
+accepting sharded evidence under this changed protocol. Complete fresh paired PR159 acceptance is
+also pending. No watcher or further calibration dispatch is started after publication.

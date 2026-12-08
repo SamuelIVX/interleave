@@ -102,9 +102,13 @@ def probe_accepted(name: str, text: str) -> bool:
     return not errors and 'no errors detected' in text
 
 
-def require_probes(rows: list[dict]) -> None:
-    """Reject any required failed probe while preserving every row for diagnostic publication."""
+def require_probes(rows: list[dict], common_release: int) -> None:
+    """Block an unavailable common runtime, reject other failures and retain all diagnostic rows."""
     checked(bool(rows), 'Required compiler probes are missing')
+    floor = next((row for row in rows if row['release'] == common_release and row['probe'] == 'VersionProbe'), None)
+    checked(floor is not None, 'Required common-release VersionProbe is missing')
+    if not floor['accepted']:
+        raise Blocked('Pinned JPF cannot execute the selected common release >=17')
     failed = [str(row['release']) + ':' + row['probe'] for row in rows if not row['accepted']]
     checked(not failed, 'Required compiler probes failed: ' + ', '.join(failed))
 
@@ -225,10 +229,7 @@ def experiment(args: argparse.Namespace, report: dict) -> None:
             assertion = source.stem == 'AssertionProbe' and accepted
             report['probes'].append({'release': release, 'major': major, 'probe': source.stem, 'accepted': accepted,
                                      'expected_assertion': assertion, 'class_sha256': digest(classes / (source.stem + '.class'))})
-    require_probes(report['probes'])
-    floor = next(row for row in report['probes'] if row['release'] == manifest['common_release'] and row['probe'] == 'VersionProbe')
-    if not floor['accepted']:
-        raise Blocked('Pinned JPF cannot execute the selected common release >=17')
+    require_probes(report['probes'], manifest['common_release'])
     report['comparisons'] = []
     adapter = args.output / 'adapter'
     adapter.mkdir(exist_ok=True)

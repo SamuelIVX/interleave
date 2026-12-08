@@ -1,10 +1,13 @@
 """Small normalization/provenance regressions; synthetic text here is not execution evidence."""
+import contextlib
 import copy
+import io
 import json
 import sys
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 import jpf_probe as probe
 
@@ -76,12 +79,68 @@ search finished: synthetic
                 {'release': 26, 'probe': 'RecordProbe', 'accepted': False}]
         before = copy.deepcopy(rows)
         with self.assertRaisesRegex(ValueError, 'RecordProbe'):
-            probe.require_probes(rows)
+            probe.require_probes(rows, 17)
         self.assertEqual(before, rows, 'Failed rows remain available for diagnostics')
         rows[1]['accepted'] = True
-        probe.require_probes(rows)
-        with self.assertRaises(ValueError):
-            probe.require_probes([])
+        probe.require_probes(rows, 17)
+        with self.assertRaisesRegex(ValueError, 'compiler probes are missing'):
+            probe.require_probes([], 17)
+        with self.assertRaisesRegex(ValueError, 'common-release VersionProbe is missing'):
+            probe.require_probes([rows[1]], 17)
+
+    def test_main_classifies_rejected_required_probes(self):
+        """Run real orchestration/status publication with only external process IO simulated."""
+        manifest = json.loads((probe.INPUTS / 'manifest.json').read_text())
+        for rejected, expected_status, expected_code in ((('VersionProbe', 17), 'blocked', 2),
+                                                         (('RecordProbe', 26), 'failed', 1)):
+            with self.subTest(rejected=rejected), tempfile.TemporaryDirectory() as root:
+                root = Path(root)
+                jpf = root / 'jpf'
+                (jpf / 'build').mkdir(parents=True)
+                for name in ('RunJPF.jar', 'jpf.jar', 'jpf-classes.jar'):
+                    (jpf / 'build' / name).write_bytes(b'synthetic-external-jar')
+                checker = root / 'checker'
+                checker.mkdir()
+                (checker / 'Checker.class').write_bytes(b'synthetic-checker-input')
+                output = root / 'report'
+
+                def external(command, log, timeout, *, stdout_only=False):
+                    """Supply bounded tool responses and synthetic compiler headers at the IO seam."""
+                    if command[0] == 'git':
+                        text = manifest['jpf_revision'] if command[-1] == 'HEAD' and 'rev-parse' in command else ''
+                    elif '-version' in command:
+                        text = 'javac 26.0.2.1' if command[0].endswith('javac') else 'openjdk version "17.0.21.1"'
+                    elif '--release' in command:
+                        release = int(command[command.index('--release') + 1])
+                        classes = Path(command[command.index('-d') + 1])
+                        for source in (Path(value) for value in command if value.endswith('.java')):
+                            (classes / (source.stem + '.class')).write_bytes(bytes.fromhex('cafebabe0000')
+                                + {17: 61, 21: 65, 26: 70}[release].to_bytes(2, 'big'))
+                        text = ''
+                    else:
+                        target = next(value.removeprefix('+target=') for value in command if value.startswith('+target='))
+                        classes = Path(next(value.removeprefix('+classpath=') for value in command if value.startswith('+classpath=')))
+                        release = int(classes.name.removeprefix('probes-'))
+                        constraints = 1 if (target, release) == rejected else 0
+                        text = manifest['jpf_revision'] + '\nsearch finished: synthetic\nconstraints=' + str(constraints) + '\n'
+                        text += ('error #1: gov.nasa.jpf.vm.NoUncaughtExceptionsProperty "java.lang.AssertionError: expected-probe-assertion"\n'
+                                 if target == 'AssertionProbe' else 'no errors detected\n')
+                    log.write_text(text)
+                    return 0, text
+
+                argv = ['jpf_probe', '--jpf-home', str(jpf), '--jdk-home', str(root / 'jdk'),
+                        '--compiler-home', str(root / 'compiler'), '--interleave-classpath', str(checker),
+                        '--output', str(output)]
+                with mock.patch.object(sys, 'argv', argv), mock.patch.object(probe, 'run', side_effect=external), \
+                        contextlib.redirect_stdout(io.StringIO()) as printed:
+                    code = probe.main()
+                report = json.loads((output / 'comparison.json').read_text())
+                self.assertEqual(expected_code, code)
+                self.assertEqual(expected_status, report['status'])
+                self.assertEqual(expected_status, json.loads(printed.getvalue())['status'])
+                self.assertTrue(report['reason'])
+                self.assertEqual(26, len(report['probes']), 'All probe diagnostics remain recorded')
+                self.assertEqual(1, sum(not row['accepted'] for row in report['probes']))
 
     def test_lost_update_rejects_exchanged_terminal_values(self):
         """Matching aggregate values cannot conceal a false-check/completion value swap."""
