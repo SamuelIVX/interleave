@@ -288,11 +288,12 @@ in these minor fixes. Browser, local PIT, actual JPF and CodeRabbit CLI repeats 
 narrow Python-status/documentation patch; completed implementation/prerequisite reviews remain
 recorded. Diff/local-link/secret checks apply to the final patch.
 
-Fresh calibration [run47980590442](https://github.com/SamuelIVX/interleave/actions/runs/47980590442)
-was dispatched on main with base=candidate=ca8079b, mode=full and calibrate=true. Its full references
-and two shard trials have no claimed result yet. Calibration success and review are required before
-accepting sharded evidence under this changed protocol. Complete fresh paired PR159 acceptance is
-also pending. No watcher or further calibration dispatch is started after publication.
+Historical status at dispatch: calibration
+[run47980590442](https://github.com/SamuelIVX/interleave/actions/runs/47980590442) started on main
+with base=candidate=ca8079b, mode=full and calibrate=true. At that checkpoint neither its results nor
+fresh paired PR159 acceptance were established. The later section below records eight passing shard
+trials and both full references exceeding the cap; calibration remains incomplete. PR159 subsequently
+merged at16c39c6 with its final PR checks passing. No successful full-reference calibration is implied.
 
 
 ## Inherited-kill repair after the refreshed pair

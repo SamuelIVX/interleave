@@ -448,3 +448,113 @@ found one stale spec sentence asking for a repeat of the already-completed corre
 it now identifies PR154/run46558862949 as satisfying that prerequisite. Actual final CodeRabbit CLI review completed on all eight changed files with zero findings
 (adoption-coderabbit.ndjson). Ordinary source review, local Markdown links and secret scanning also
 pass. Fresh paired CI acceptance for this adoption PR remains pending.
+
+## Bounded fixture compilation reuse after cancelled calibration
+
+Status: local implementation and scoped measurement; complete remote acceptance and successful
+full-reference calibration remain required. This work starts from merged main16c39c6 in isolated
+interleave-calibration-reference-runtime. It also carries deferred PR159 comment4847871639:
+the Spec101 ledger now labels its earlier calibration paragraph historical dispatch status.
+
+### Actual cancelled work
+
+Calibration47980590442's eight shard jobs passed, but both full references exceeded the unchanged
+180-minute cap and produced no complete reference report. Preserved logs show105s/116s coverage
+collection followed by mutation execution until cancellation. Completed per-mutation timers give:
+
+| Partial full reference | Executed mutants | Recorded processing | Killed processing | Survivor processing |
+|---|---:|---:|---:|---:|
+| Baseline |7,915|9,163.656s|1,870.7s|7,293.0s|
+| Candidate |8,876|8,666.003s|1,650.5s|7,015.5s|
+
+These are incomplete populations and mutation timers, not whole-job duration. Timers include class
+replacement. Other wall time cannot be attributed speculatively. Survivors consume about80% of the
+recorded work because all covering assertions must run. The largest measured baseline class was
+BytecodeLoader:992 completed mutants /2,673.1s. No timeout, operator, test eligibility, mutation floor
+or diagnostic verbosity was changed.
+
+A temporary count-only constructor probe found4,721 fixture compiler calls for633 distinct
+(source, release, debug) inputs in one mutation JVM:4,088 repeats. Its coverage JVM was separate.
+That instrumentation is removed and is not the clean timing baseline or proof of a global speedup.
+
+### Owned bytes and fresh execution
+
+Test-only BytecodeFixtureCompiler sits behind the unchanged BytecodeFixtures.compile interface.
+One shared owner serves that test classloader, bound to its current JDK and immutable annotation/
+library classpath. Exact keys contain source, release and debug selection. Successful output is
+copied to private byte arrays, then written as fresh caller-owned files. Source files are still
+written. No hard links, model states, checks, JVM-oracle executions, PIT outcomes/history or
+cross-process baseline results are cached. Independent oracle compilation and execution are unchanged.
+
+Only empty writable native outputs use templates. Populated, linked, non-native and unwritable
+outputs use the original compiler path. Failures are never retained. Defaults bound each owner to
+1,024 templates and16MiB of source/name UTF-16 plus byte-array payload; this is not total JVM heap.
+Full caches and oversized entries still compile normally without retention or input rejection.
+Entries are not evicted. Host compilation, cache access and materialization serialize per owner.
+
+Small owned limits permit entry/byte-bound tests without large stress fixtures or global resets.
+Checks cover nested-output corruption, equality to separate real compilation, source/release17/21/26/
+debug separation, immutable classpath ownership through inlined constants, populated outputs,
+compiler failures, non-native paths, bounded fallback and concurrent callers. No public library
+interface, CLI option or dependency is added.
+
+### Scoped measurement and limits
+
+Clean main and the initial prototype used the same external init script selecting BytecodeLocation's
+constructor and BytecodeLoader.internal, retaining every configured operator and broad covering-test
+eligibility. BytecodeLoader's private no-op constructor contributes no mutant. Conditions:
+Darwin arm64, JDK26.0.2.1, one PIT minion and both local Gradle limits. The command was:
+
+~~~sh
+./gradlew --max-workers=1 -PpitestThreads=1 \
+  -I /private/tmp/interleave-calibration-sample.gradle pitest \
+  -PpitestTargetOverride=dev.samhb.interleave.bytecode.BytecodeLoader,dev.samhb.interleave.bytecode.BytecodeLocation
+~~~
+
+The init script excludes every other method name in those classes, generated from compiled_methods
+in tools/mutation_evidence.py. Its exact contents and new XML reports are preserved with raw evidence.
+Each run starts fresh mutation JVMs; no PIT history is restored.
+
+| Stage | Gradle wall time | Recorded mutation processing | Identities/statuses |
+|---|---:|---:|---|
+| Clean uncached main |5m07s|181.8s|41:31 KILLED /9 SURVIVED /1 NO_COVERAGE|
+| Initial cache prototype |4m04s|133.2s|Same41 identities and every status unchanged|
+| Final owned module |4m02s|131.255s|Same41 identities and every status unchanged|
+
+This is one sequential local pair, not a confidence interval, remote prediction or full-reference
+completion. OS/JIT variability is uncontrolled beyond these conditions. The final owned module passed the same identity/status comparison; its input provenance is below. There is no percentage target or promise that the full reference fits
+the cap. Raw logs, timing summaries, probe evidence, XML and the init script are outside Git in
+sibling interleave-101-evidence/calibration47980590442.
+
+Production, the PIT agent and workflow/controller code are unchanged. Changed test inputs require
+fresh complete paired acceptance; the cancelled calibration remains incomplete. After this
+prerequisite merges, new full references and both shard trials must use the same immutable revision
+and protocol. No calibration dispatch or watcher is started by this patch.
+
+
+### Final verification and review
+
+The final input is main16c39c6 plus the three test-source files in this patch. Their exact SHA256
+values are recorded here and in the external sample-final-inputs.json; documentation changes do not
+alter these compiled test inputs:
+
+| Test source | SHA256 |
+|---|---|
+|BytecodeFixtures.java|270df39799fc0d8f8062cc7d7e0f8818f9cd9ba5c490a80f201056bfa98e6ae6|
+|BytecodeFixtureCompiler.java|2a8b073a070f9e771b184bab7ea5e72cb14cfa4db4bb7660792d991f2a8b0493|
+|BytecodeFixtureCacheTest.java|2d4eb085f43c51d974b14f483c3569f9f15234e8a61b5edf00780ebf27d776f7|
+
+Final integrated build/strict Javadoc passes in1m17s:2,338 Java tests with zero failures/errors/skips,
+and66 Python checks actually rerun/passed. Javadoc tasks were UP-TO-DATE. The later change to the
+fixture facade only removed an unused import and clarified classloader ownership; the final PIT run
+compiled those exact sources. All41 raw mutation identities (including complete index/block lists)
+and statuses match the clean baseline. The1 uncovered mutant remains a non-kill; no error/timeout
+status earns credit. This is scoped preservation evidence, not a whole-project mutation score.
+
+CodeRabbit CLI0.8.1 completed review of all six files with one minor ledger finding: distinguish the
+final module's evidence from its prototype. The final row, source hashes and this checkpoint address
+it. Only measurement/review documentation changed afterward; a second CLI loop is unnecessary.
+Ordinary connected-code review, diff/local-link validation and secret checks apply before publication.
+Production and the mutation agent remain unchanged; library artifacts exclude the test compiler.
+Browser and JPF runs are skipped because their code/semantics are unchanged. Fresh complete paired
+CI and full-reference calibration are pending, with the existing cap and acceptance rules intact.
