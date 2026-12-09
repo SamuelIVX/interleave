@@ -24,12 +24,23 @@ bounded while loops and POR/DPOR support. Shipped in [PR #57](https://github.com
 with CLI/library support, source traces and all strategies. Spec 16 records acceptance, mutation
 evidence and completed CLI review dispositions; all implementation PR CI checks passed.
 
+## Consolidated bytecode follow-ups
+
+The [consolidated bytecode follow-up plan](bytecode-follow-ups.md) owns the newly selected queue:
+finish PR #161 and calibration/evidence closure first, then measured efficiency/coverage work and
+separately specified capability expansions. It supersedes older unselected-status statements for
+those queued topics, including roadmap #11, without enabling them in today's SC profile. Preserve
+historical evidence; that plan's F02 owns accepted-calibration closure. Unrelated deferred/conditional
+tasks remain parked.
+
 ## Remaining work — execution order and PR grouping
 
-Complete the active preceding follow-up backlog and bug fixes before starting items **#10, #11
-or #12**. Deferred and unmet conditional items remain parked; they do not block completion of the
-selected active backlog. The active 9-H, 9-V and 9-F follow-ups come first. Each of #10–12 remains
-a separate later workstream with its own specification and PRs; do not combine those workstreams.
+The original ordering required completing the active preceding backlog before **#10, #11 or #12**.
+That prerequisite backlog and #10 are complete; #12 implementation through Spec 101 is merged.
+Current continuation follows the consolidated plan, with calibration first and #11 queued later.
+Unrelated deferred and unmet conditional items remain parked. The earlier 9-H, 9-V and selected
+9-F prerequisites are complete. Keep #10–12 as separate workstreams with their own specifications
+and PRs; do not combine their implementation contracts.
 
 PR grouping is advisory: prefer one complete behavior in a moderately sized PR. Bundle its
 implementation, affected callers, API/CLI wiring, fixtures, documentation and regression tests;
@@ -44,9 +55,11 @@ commitments merely because their IDs are next. Do not ask for repeated selection
 9-F2–F4 and 9-F9 are merged; the selected active follow-up backlog is complete. **#10 is complete**:
 symmetry reduction shipped in Specs 75–77 / PRs #117–119, with final exact-strategy composition
 merged in PR #119 at `d8ad49e`. The earlier stop-before-#11/#12 boundary was subsequently superseded for explicitly selected
-[#12 bounded bytecode checking](bytecode-contract.md). #11 remains unselected.
+[#12 bounded bytecode checking](bytecode-contract.md). #11 is now queued for separate specification
+under [F13](bytecode-follow-ups.md), after the preceding follow-ups.
 Parked work includes 9-V5 representation changes, 9-V6 research, conditional 9-F1, 9-F5–F8,
-conditional 9-F10 and deferred 9-F11. Items #11–12 remain separate workstreams; only #12 is now selected.
+conditional 9-F10 and deferred 9-F11. Items #11–12 remain separate workstreams; #12 implementation is merged and #11 is queued,
+without changing the current SC execution profile.
 The prerequisite active backlog is complete. Count overlapping mutation cases once and shared groundwork once. **Separate workstream** means staged, coherent
 PRs for a larger subsystem, rather than one PR per small helper or test family.
 
@@ -162,13 +175,14 @@ scope. The order below does not make these workstreams a substitute for completi
 Keep symmetry reduction, relaxed memory models and actual Java input as separate workstreams.
 The historical #10 stopping point was reached. Sam subsequently selected #12's
 [bounded interpreter contract](bytecode-contract.md), with one spec PR and ten sequential implementation
-milestones (94A–94C, 95–101). #11 and deferred/conditional work remain unselected.
+milestones (94A–94C, 95–101), now merged through PR #159. #11 is queued under F13;
+unrelated deferred/conditional work remains unselected.
 
 | # | Item | LOE | Spec Needed? | Why | PR grouping / boundary |
 |---|---|---|---|---|---|
-| 10 | Symmetry reduction — complete | High | Spec-set | [Spec 75](../specs/active/75-thread-symmetry-canonicalization.md), [Spec 76](../specs/active/76-source-symmetry-exact-search.md) and [Spec 77](../specs/active/77-source-symmetry-strategy-composition.md) shipped in PRs #117–119. Final composition merged at `d8ad49e`: checked source symmetry for exact DFS, static POR, DPOR and CBS, including iterative CBS and original-identity evidence. | Completed in three coherent stages: canonicalization/mappings; checked exact DFS and evidence; exact POR/DPOR/CBS composition with proof, callers and regressions. K1 / [Spec 89](../specs/active/89-approximate-symmetry-dfs-por.md) adds approximate bitstate composition for explicit DFS/static POR; [Spec 90](../specs/active/90-approximate-symmetry-cbs.md) adds CBS in K2; [Spec 91](../specs/active/91-approximate-symmetry-dpor.md) adds DPOR and all-strategy consumers in K3, completing B9 with PR #134 merged at `3d5c09e`. Arbitrary custom-store composition remains unsupported. [Spec 84](../specs/active/84-certified-symmetry-backends.md) adds a separately selected HASHED/ORDERED library storage choice under post-task-#10 B6. B10 [declarative JSON spec set](declarative-symmetry-contract.md) is selected: Specs 92/93 merged in PR #135; L1 exact support merged in PR #136 at `013c963`; L2 approximate support merged in PR #137 at `aebb919`, completing B10. All selected post-task-#10 follow-ups are complete. #12 is subsequently selected separately; #11 and deferred/conditional work remain parked. |
-| 11 | Relaxed memory models | Very High | Spec-set | Fundamental semantics change — needs formal spec | Stage one selected memory model: state/transition foundations; complete execution and witness support; supported search/reduction integration. Keep each additional memory model separate. Exact PR count follows the semantics/proof scope. |
-| 12 | Bounded Java bytecode checking — selected, initial public release | Very High | Spec-set | Controlled JDK 26 Class-File API interpretation of fixed actors under bounded SC; no target host execution. | [Shared contract and Specs 94A–101](bytecode-contract.md): internal foundation (94A), concurrent feasibility gate (94B), complete public release (94C), then heap, exceptions, core library, CBS, restricted DPOR, narrow atomics and bitstate. 94A adds internal loading/single-actor execution; [foundation evidence](../measurements/94A-bytecode-foundation.md). 94B adds internal concurrent exact DFS, checks and measured batching; [concurrency evidence](../measurements/94B-bytecode-concurrency.md). 94C adds public BYTECODE loading, strict replay, CLI, reports and viewer; [release evidence](../measurements/94C-bytecode-release.md). Target ten sequential implementation PRs; 95 broader heap merged in PR142 at `6a57184`; its [ledger](../measurements/95-bytecode-heap.md) preserves measured evidence. 96 general exceptions merged in PR143 at `cccd741`; its [ledger](../measurements/96-bytecode-exceptions.md) preserves measured review evidence.97A primitive execution merged in PR148; 97B finite-library/concat/proof admission merged in PR152 at `5426b58`; Spec98 CBS is the selected implementation under verification. DPOR measurements and JPF acceptance remain future gates. |
+| 10 | Symmetry reduction — complete | High | Spec-set | [Spec 75](../specs/active/75-thread-symmetry-canonicalization.md), [Spec 76](../specs/active/76-source-symmetry-exact-search.md) and [Spec 77](../specs/active/77-source-symmetry-strategy-composition.md) shipped in PRs #117–119. Final composition merged at `d8ad49e`: checked source symmetry for exact DFS, static POR, DPOR and CBS, including iterative CBS and original-identity evidence. | Completed in three coherent stages: canonicalization/mappings; checked exact DFS and evidence; exact POR/DPOR/CBS composition with proof, callers and regressions. K1 / [Spec 89](../specs/active/89-approximate-symmetry-dfs-por.md) adds approximate bitstate composition for explicit DFS/static POR; [Spec 90](../specs/active/90-approximate-symmetry-cbs.md) adds CBS in K2; [Spec 91](../specs/active/91-approximate-symmetry-dpor.md) adds DPOR and all-strategy consumers in K3, completing B9 with PR #134 merged at `3d5c09e`. Arbitrary custom-store composition remains unsupported. [Spec 84](../specs/active/84-certified-symmetry-backends.md) adds a separately selected HASHED/ORDERED library storage choice under post-task-#10 B6. B10 [declarative JSON spec set](declarative-symmetry-contract.md) is selected: Specs 92/93 merged in PR #135; L1 exact support merged in PR #136 at `013c963`; L2 approximate support merged in PR #137 at `aebb919`, completing B10. All selected post-task-#10 follow-ups are complete. #12 implementation is merged through PR #159; #11 is now queued under F13. Unrelated deferred/conditional work remains parked. |
+| 11 | Relaxed memory models — queued under F13 | Very High | Spec-set | Fundamental semantics change — needs formal spec | Stage one selected memory model: state/transition foundations; complete execution and witness support; supported search/reduction integration. Keep each additional memory model separate. Exact PR count follows the semantics/proof scope. |
+| 12 | Bounded Java bytecode checking — implementation merged, calibration pending | Very High | Spec-set | Controlled JDK 26 Class-File API interpretation of fixed actors under bounded SC; no target host execution. | [Shared contract and Specs 94A–101](bytecode-contract.md): internal foundation (94A), concurrent feasibility gate (94B), complete public release (94C), then heap, exceptions, core library, CBS, restricted DPOR, narrow atomics and bitstate. 94A adds internal loading/single-actor execution; [foundation evidence](../measurements/94A-bytecode-foundation.md). 94B adds internal concurrent exact DFS, checks and measured batching; [concurrency evidence](../measurements/94B-bytecode-concurrency.md). 94C adds public BYTECODE loading, strict replay, CLI, reports and viewer; [release evidence](../measurements/94C-bytecode-release.md). Target ten sequential implementation PRs; 95 broader heap merged in PR142 at `6a57184`; its [ledger](../measurements/95-bytecode-heap.md) preserves measured evidence. 96 general exceptions merged in PR143 at `cccd741`; its [ledger](../measurements/96-bytecode-exceptions.md) preserves measured review evidence.97A primitive execution merged in PR148; 97B finite-library/concat/proof admission merged in PR152 at `5426b58`; Specs98–101 are merged through PR #159. Restricted DPOR measurements and the finite pinned JPF comparison are recorded; changed-protocol calibration remains incomplete. Follow [F01–F02](bytecode-follow-ups.md) before later work. |
 
 ## Selected verification infrastructure
 
@@ -178,8 +192,9 @@ baseline/candidate acceptance after successful corrected calibration46558862949,
 fallback and calibration-only reference/trials. Spec98 uses focused local feedback and fresh paired
 CI build/Javadoc/tests/default PIT plus complete affected aggregates; no local full PIT is required.
 Historical process deviations remain in the [implementation ledger](../measurements/102-ci-first-mutation-verification.md).
-97B is merged. Spec98 is selected;99–101 remain later phases.
-#11 and deferred/conditional work remain parked.
+Specs97–101 are merged. The changed-protocol calibration remains incomplete; PR #161 and F02
+address its runtime prerequisite and fresh evidence without claiming the old calibration passed.
+#11 is queued separately under [F13](bytecode-follow-ups.md); unrelated deferred/conditional work remains parked.
 
 ## Deferred
 
@@ -212,14 +227,14 @@ planned. **PR grouping:** none while deferred; do not bundle with active visuali
 
 9. **Concurrent-program parser** — Shipped in [PR #57](https://github.com/SamuelIVX/interleave/pull/57), with all implementation PR checks passing. [Spec 16](../specs/active/16-concurrent-program-parser/README.md) records measured acceptance and review evidence. Readable source models compile into finite forward control flow with atomic interiors, explicit loop cutoffs and shared execution/reduction machinery. Actual Java project ingestion remains item #12; follow-up candidates are grouped above.
 
-10. **Symmetry reduction — complete** — Specs 75–77 merged in PRs #117–119; final exact DFS/POR/DPOR/CBS composition merged at `d8ad49e`. Checked source eligibility, original-identity evidence and separate preservation arguments are included. The historical stopping point was reached; #12 is subsequently selected under its separate contract, while #11 stays unselected.
+10. **Symmetry reduction — complete** — Specs 75–77 merged in PRs #117–119; final exact DFS/POR/DPOR/CBS composition merged at `d8ad49e`. Checked source eligibility, original-identity evidence and separate preservation arguments are included. The historical stopping point was reached; #12 is subsequently selected under its separate contract, while #11 is now queued separately under [F13](bytecode-follow-ups.md).
 
-11. **Relaxed memory models** — support weak consistency models (e.g., ARM/POWER) instead of assuming sequential consistency. Fundamental change to `Configuration` snapshot semantics and step execution.
+11. **Relaxed memory models — queued under [F13](bytecode-follow-ups.md)** — specify selected weak consistency models (e.g., ARM/POWER) instead of assuming sequential consistency. Fundamental change to `Configuration` snapshot semantics and step execution.
 
-12. **Bounded Java bytecode checking — selected, initial public release** — [contract/specification index](bytecode-contract.md).
+12. **Bounded Java bytecode checking — implementation merged, calibration pending** — [contract/specification index](bytecode-contract.md).
 Interpret compiled Java17–26 inputs with metadata-only JDK26 Class-File API and fixed annotation-declared
 actors under bounded SC. 94A provides internal loading/single-actor interpretation; the
 [foundation ledger](../measurements/94A-bytecode-foundation.md) records its evidence. 94B adds internal
 concurrent exact DFS, pure checks and measured reference/batched execution; the
 [concurrency ledger](../measurements/94B-bytecode-concurrency.md) records its evidence. 94C adds the initial public release through strict replay and consumers;
-[release ledger](../measurements/94C-bytecode-release.md). 95 broader heap merged in PR142 at `6a57184`; see the [heap ledger](../measurements/95-bytecode-heap.md). 96 exceptions merged in PR143 at `cccd741`; see the [exception ledger](../measurements/96-bytecode-exceptions.md).97A primitives merged in PR148; 97B finite-library/concat/proof admission merged in PR152 at `5426b58`; Spec98 CBS is under verification. Optimized reduction and JPF acceptance remain future gates.
+[release ledger](../measurements/94C-bytecode-release.md). 95 broader heap merged in PR142 at `6a57184`; see the [heap ledger](../measurements/95-bytecode-heap.md). 96 exceptions merged in PR143 at `cccd741`; see the [exception ledger](../measurements/96-bytecode-exceptions.md).97A primitives merged in PR148; 97B finite-library/concat/proof admission merged in PR152 at `5426b58`; Specs98–101 are merged through PR #159. Restricted DPOR reduction and finite JPF compatibility evidence are established; changed-protocol calibration remains pending under [F01–F02](bytecode-follow-ups.md).

@@ -3,19 +3,26 @@
 
 ## Objective and status
 
-**Selected; 94A/94B/94C/95/96/97/98/99/100 merged;101 integration in progress.** Approved scope: controlled interpretation of compiled Java for fixed
+**Follow-up sequencing:** [the consolidated plan](bytecode-follow-ups.md) records implementation merged
+through Spec 101/PR #159, outstanding calibration, and the subsequently queued broader workstreams.
+It owns their future ordering; this contract continues to define the released profile and exclusions.
+Queued weak-memory and research work require separate specifications and do not change SC semantics.
+The plan's F02 owns accepted-calibration closure; no calibration completion is inferred here.
+
+**Implementation 94A–101 merged through PR #159; changed-protocol calibration pending.** Approved scope: controlled interpretation of compiled Java for fixed
 actors under bounded sequential consistency (SC). The first public release must find a real lost update
 and a two-lock deadlock through loading, search, evidence, strict replay, library/CLI, reports and viewer.
 No target-code host-JVM fallback is permitted. This is not unrestricted Java or full Java Memory Model coverage.
 
 Planning baseline: remote main `2a242c4`, freshly fetched during authoring. B10 is complete through
-PRs #136/#137 and its closure commit. Sam explicitly selected #12 after that stopping point; #11
-and parked conditional/deferred tasks remain unselected. The specification PR established no runtime
+PRs #136/#137 and its closure commit. Sam explicitly selected #12 after that stopping point.
+At original authoring #11 was unselected; it is now queued separately in the consolidated plan.
+Unrelated parked conditional/deferred tasks remain unselected. The specification PR established no runtime
 evidence. The [94A implementation ledger](../measurements/94A-bytecode-foundation.md) records subsequent
 loader/single-actor evidence; [the94B ledger](../measurements/94B-bytecode-concurrency.md) records
 internal concurrent execution, batching preservation and measured setup-only sharedness costs. The [94C ledger](../measurements/94C-bytecode-release.md) records public library/CLI, replay and consumer
 verification. The [95 ledger](../measurements/95-bytecode-heap.md) records dynamic heap/sharedness
-measurements and local heap-profile acceptance. [The99 ledger](../measurements/99-bytecode-dpor.md) records restricted DPOR admission, preservation and local reduction evidence; PR #157 merged after remote acceptance. [The100 ledger](../measurements/100-bytecode-atomics.md) records the narrow atomic implementation; PR #158 merged at `0dda708`. [The101 ledger](../measurements/101-bytecode-bitstate.md) records bitstate integration and pending remote acceptance; the [pinned JPF experiment](../measurements/101-jpf-compatibility.md) records its finite supported common subset. [Vocabulary](../../CONTEXT.md) owns domain terms; this document
+measurements and local heap-profile acceptance. [The99 ledger](../measurements/99-bytecode-dpor.md) records restricted DPOR admission, preservation and local reduction evidence; PR #157 merged after remote acceptance. [The100 ledger](../measurements/100-bytecode-atomics.md) records the narrow atomic implementation; PR #158 merged at `0dda708`. [The101 ledger](../measurements/101-bytecode-bitstate.md) records bitstate integration merged in PR #159 and the separately incomplete changed-protocol calibration; the [pinned JPF experiment](../measurements/101-jpf-compatibility.md) records its finite supported common subset. [Vocabulary](../../CONTEXT.md) owns domain terms; this document
 owns common behavior, interface seams, verification and phase boundaries.
 
 ## Sequential delivery and ownership
