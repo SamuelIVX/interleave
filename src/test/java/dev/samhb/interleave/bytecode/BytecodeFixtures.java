@@ -2,7 +2,6 @@
 package dev.samhb.interleave.bytecode;
 
 import java.nio.file.*;
-import java.nio.charset.StandardCharsets;
 import java.io.*;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -12,6 +11,8 @@ import static org.junit.jupiter.api.Assertions.*;
 final class BytecodeFixtures {
     /** Test annotation classpath, without relying on Gradle's worker bootstrap classpath. */
     private static final String ANNOTATIONS = classpath(Model.class);
+    /** Shared bounded byte owner for this test classloader; fixture state remains fresh. */
+    private static final BytecodeFixtureCompiler COMPILER=new BytecodeFixtureCompiler(ANNOTATIONS);
 
 
     /** Resolves local class directories or jars through the active launcher's class resources.
@@ -54,7 +55,7 @@ final class BytecodeFixtures {
         return compile(directory, release, body, true);
     }
 
-    /** Compiles with optional real debug tables for consumer location tests.
+    /** Compiles with optional real debug tables and isolated process-local byte templates.
      * @param directory workspace
      * @param release input release
      * @param body Java fixture
@@ -62,14 +63,7 @@ final class BytecodeFixtures {
      * @return compiled directory
      * @throws IOException for file failures */
     static Path compile(Path directory, int release, String body, boolean debug) throws IOException {
-        Path sources=directory.resolve("sources"), output=directory.resolve("classes");
-        Files.createDirectories(sources); Files.createDirectories(output);
-        Path source=sources.resolve("Fixture.java");
-        Files.writeString(source,"import dev.samhb.interleave.bytecode.*;\n"+body,StandardCharsets.UTF_8);
-        var diagnostics=new ByteArrayOutputStream();
-        int result=ToolProvider.getSystemJavaCompiler().run(null,diagnostics,diagnostics,"--release",Integer.toString(release),
-            debug ? "-g" : "-g:none","-classpath",ANNOTATIONS,"-d",output.toString(),source.toString());
-        assertEquals(0,result,diagnostics.toString(StandardCharsets.UTF_8)); return output;
+        return COMPILER.compile(directory,release,body,debug);
     }
 
     /** Executes a separate JVM solely as the independent sequential oracle.

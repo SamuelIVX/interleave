@@ -205,6 +205,15 @@ candidate SHA, inputs, protocol and required checks match exactly; otherwise run
 Manual dispatch performs both revisions' checks itself. Always run baseline checks against its own
 sources/tests; prior milestone counts or candidate-only checks are insufficient.
 
+Test-only fixture compilation may reuse bounded immutable javac output bytes within one compiler
+owner bound to the current JDK and immutable classpath. Keys must include complete source, release
+and debug selection. Materialize fresh files only into empty writable native outputs; other outputs,
+failed compiles and over-budget templates follow the real compiler path. Cache no interpreted state,
+oracle execution, PIT outcome/history or cross-process baseline result. All assertions and independent
+JVM oracles still execute. Demonstrate file isolation, input separation, bounded fallback and identical
+scoped mutant identities/statuses. Changed test inputs still require fresh complete remote acceptance;
+scoped speed measurements do not establish full-reference calibration or relax its existing cap.
+
 Use ordinary read-only permissions, pinned actions and standard hosted runners; no privileged
 `pull_request_target` execution, new secrets, paid runners or permission changes. These checks establish
 reproducible provenance under the reviewed CI workflow; they are not cryptographic attestation against
