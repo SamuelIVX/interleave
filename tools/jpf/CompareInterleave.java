@@ -1,0 +1,4 @@
+/** Public Interleave exact-run adapter; interpreted targets never execute on this host JVM. */ import dev.samhb.interleave.*;import dev.samhb.interleave.format.BytecodeProgramLoader;import java.nio.file.Path;public class CompareInterleave {/**
+ * Interprets the explicitly compiled class directory and prints only result JSON. Requires one class-directory argument.
+ * @param args fixture class directory
+ */ public static void main(String[] args){var program=BytecodeProgramLoader.load(Path.of(args[0]),"Fixture");System.out.println(InterleaveRunner.builder().build().runBytecode(program).toJson());}}

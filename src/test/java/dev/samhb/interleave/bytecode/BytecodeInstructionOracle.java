@@ -236,7 +236,7 @@ final class BytecodeInstructionOracle {
      * Metadata/value records contain only bounded ASCII fixture identifiers and numeric values here.
      * @param state owned snapshot
      * @return full key for the independent sorted set */
-    private static String key(BytecodeState state) {
+    static String key(BytecodeState state) {
         var key=new StringBuilder();tokens(key,"heap",state.heap.size());
         for(var entry:state.heap.entrySet()) {
             var object=entry.getValue();tokens(key,entry.getKey(),object.type,object.shared,object.initialized,object.monitorOwner,object.monitorDepth,object.fields.size());

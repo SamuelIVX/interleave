@@ -134,24 +134,27 @@ public final class BenchmarkHarness {
         this.iterativeDeepening = iterativeDeepening;
     }
 
-    /** Runs the BYTECODE profile with owned exact DFS/CBS/DPOR storage and declared checks.
-     * Null filters preserve the DFS/EXACT default; explicit filters may also select CBS or DPOR with conservative fallback.
+    /** Runs the BYTECODE profile with owned exact or approximate DFS/CBS/DPOR storage and declared checks.
+     * Null filters preserve the DFS/EXACT default; explicit filters select the supported strategy/store matrix with conservative DPOR fallback.
      * See {@link dev.samhb.interleave.format.BytecodeProgramLoader} for a complete compiled-example workflow.
      * @param program frozen validated bytecode model
-     * @return one complete report row with strictly replayable witnesses
+     * @return one row per selected strategy/store with strictly replayable concrete witnesses
      * @throws IllegalArgumentException for unavailable strategy, store or symmetry selections */
     public List<BenchmarkResult> runBytecode(dev.samhb.interleave.bytecode.BytecodeProgram program) {
         var strategies=strategyFilter==null ? Set.of("DFS") : strategyFilter;
-        if ((storeFilter!=null && !storeFilter.equals(Set.of(StoreType.EXACT))) || strategies.isEmpty()
+        if ((storeFilter!=null && storeFilter.isEmpty()) || strategies.isEmpty()
                 || !Set.of("DFS","DPOR",CONTEXT_BOUNDED).containsAll(strategies) || symmetryReduction
                 || (!strategies.contains(CONTEXT_BOUNDED) && (iterativeDeepening || maxPreemptions!=DEFAULT_MAX_PREEMPTIONS)))
-            throw new IllegalArgumentException("BYTECODE requires exact DFS/CBS/DPOR without symmetry");
+            throw new IllegalArgumentException("BYTECODE requires DFS/CBS/DPOR with owned EXACT/BITSTATE storage without symmetry");
         var rows=new ArrayList<BenchmarkResult>();
-        for(var strategy:List.of("DFS","DPOR",CONTEXT_BOUNDED))if(strategies.contains(strategy)) {
-            var builder=dev.samhb.interleave.InterleaveRunner.builder().strategy(dev.samhb.interleave.Strategy.valueOf(strategy));
-            if(strategy.equals(CONTEXT_BOUNDED))builder.maxPreemptions(maxPreemptions).iterativeDeepening(iterativeDeepening);
-            rows.add(new BenchmarkResult(program,builder.build().runBytecode(program)));
-        }
+        var stores=storeFilter==null ? Set.of(StoreType.EXACT) : storeFilter;
+        for(var strategy:List.of("DFS","DPOR",CONTEXT_BOUNDED))if(strategies.contains(strategy))
+            for(var store:StoreType.values())if(stores.contains(store)) {
+                var builder=dev.samhb.interleave.InterleaveRunner.builder().strategy(dev.samhb.interleave.Strategy.valueOf(strategy));
+                if(strategy.equals(CONTEXT_BOUNDED))builder.maxPreemptions(maxPreemptions).iterativeDeepening(iterativeDeepening);
+                if(store==StoreType.BITSTATE)builder.bytecodeBitstate(bitstateSize,bitstateK);
+                rows.add(new BenchmarkResult(program,builder.build().runBytecode(program)));
+            }
         return List.copyOf(rows);
     }
 

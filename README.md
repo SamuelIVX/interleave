@@ -17,14 +17,14 @@ the [96 exception ledger](docs/measurements/96-bytecode-exceptions.md) records t
 the [95 heap ledger](docs/measurements/95-bytecode-heap.md) records heap acceptance and the extended batching argument;
 [94C](docs/measurements/94C-bytecode-release.md) records initial release compatibility, and
 [94B](docs/measurements/94B-bytecode-concurrency.md) records the earlier setup-only batching measurements.
-[Spec98](docs/specs/active/98-bytecode-cbs.md) adds exact CBS with prefix-ending preemption cutoffs and complete replay/consumer support. [Spec99](docs/specs/active/99-bytecode-dpor.md) adds restricted exact DPOR with explicit exhaustive fallback; narrow SC atomic variables are now supported by [Spec100](docs/specs/active/100-bytecode-atomics.md). Approximate bytecode storage remains a later phase. Weak-memory work remains unselected.
+[Spec98](docs/specs/active/98-bytecode-cbs.md) adds exact CBS with prefix-ending preemption cutoffs and complete replay/consumer support. [Spec99](docs/specs/active/99-bytecode-dpor.md) adds restricted exact DPOR with explicit exhaustive fallback; narrow SC atomic variables are now supported by [Spec100](docs/specs/active/100-bytecode-atomics.md). [Spec101](docs/specs/active/101-bytecode-bitstate.md) adds owned bitstate membership across supported strategies, with approximate verdicts and concrete replayable witnesses. Its [implementation ledger](docs/measurements/101-bytecode-bitstate.md) separates local verification from pending remote acceptance. Weak-memory work remains unselected.
 
 The project is a spec-driven proof of concept for small explicit models, bounded `.ilv` source and a
 restricted interpreted Java profile. It does not execute unrestricted Java or claim Java Memory Model coverage.
 
 Bytecode DPOR initially proves only forward int/boolean fixture computation and primitive static fields,
 with the setup Object constructor as its sole admitted call. General helpers/dispatch, references,
-monitors, exceptions, library operations, loops and possible exhaustion use exact DFS fallback. ALWAYS
+monitors, exceptions, library operations, loops and possible exhaustion use DFS fallback; absence claims require EXACT storage. ALWAYS
 checks keep full branching; FINAL checks must be pure and total within their budget. See the
 [admission and preservation ledger](docs/measurements/99-bytecode-dpor.md) for boundaries and measurements.
 

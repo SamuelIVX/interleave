@@ -1,0 +1,6 @@
+# Bounded common JPF scheduling configuration; the harness supplies owned site/class paths.
+search.depth_limit = 2000
+search.multiple_errors = true
+cg.break_single_choice = true
+vm.tree_output = true
+report.console.finished = result,statistics

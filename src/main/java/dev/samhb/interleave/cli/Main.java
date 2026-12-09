@@ -42,7 +42,7 @@ public final class Main {
     private static final String EXACT = "EXACT";
 
     /** Parses the bounded BYTECODE profile before any artifact loading or search.
-     * @param args complete arguments; exact DFS/CBS and JSON output are admitted */
+     * @param args complete arguments; owned exact/bitstate DFS/CBS/DPOR and JSON output are admitted */
     private static void handleBytecode(String[] args) {
         try {
             var values = new HashMap<String,String>(); boolean json = false,iterative = false;
@@ -53,7 +53,7 @@ public final class Main {
                     if (json) throw new IllegalArgumentException("Duplicate --json");
                     json = true; continue;
                 }
-                if (!Set.of("--bytecode", "--class-path", "--strategy", "--store", "--max-preemptions").contains(flag))
+                if (!Set.of("--bytecode", "--class-path", "--strategy", "--store", "--max-preemptions", "--bitstate-size", "--bitstate-k").contains(flag))
                     throw new IllegalArgumentException("Unsupported BYTECODE option: " + flag);
                 if (values.containsKey(flag)) throw new IllegalArgumentException("Duplicate " + flag);
                 if (i + 1 >= args.length || args[i + 1].startsWith("--")) throw new IllegalArgumentException("Missing value for " + flag);
@@ -62,8 +62,17 @@ public final class Main {
             if (!values.containsKey("--bytecode") || !values.containsKey("--class-path"))
                 throw new IllegalArgumentException("BYTECODE requires --bytecode <binary-name> and --class-path <directory>");
             String strategy=values.getOrDefault("--strategy","DFS").toUpperCase(java.util.Locale.ROOT);
-            if(!Set.of("DFS","DPOR","CONTEXT_BOUNDED").contains(strategy) || !values.getOrDefault("--store","exact").equalsIgnoreCase("exact"))
-                throw new IllegalArgumentException("BYTECODE supports exact DFS, DPOR or CONTEXT_BOUNDED");
+            String store=values.getOrDefault("--store","exact").toUpperCase(java.util.Locale.ROOT);
+            if(!Set.of("DFS","DPOR","CONTEXT_BOUNDED").contains(strategy) || !Set.of("EXACT","BITSTATE").contains(store))
+                throw new IllegalArgumentException("BYTECODE supports DFS, DPOR or CONTEXT_BOUNDED with exact|bitstate storage");
+            int bits=1_000_003,hashes=4;
+            try {
+                if(values.containsKey("--bitstate-size"))bits=Integer.parseInt(values.get("--bitstate-size"));
+                if(values.containsKey("--bitstate-k"))hashes=Integer.parseInt(values.get("--bitstate-k"));
+                if(bits<=0 || hashes<=0)throw new NumberFormatException();
+            }catch(NumberFormatException invalid){throw new IllegalArgumentException("Positive --bitstate-size and --bitstate-k required");}
+            if(store.equals("EXACT") && (values.containsKey("--bitstate-size") || values.containsKey("--bitstate-k")))
+                throw new IllegalArgumentException("Bitstate options require --store bitstate");
             int bound=ContextBoundedExplorer.DEFAULT_MAX_PREEMPTIONS;
             if(values.containsKey("--max-preemptions")) {
                 try {bound=Integer.parseInt(values.get("--max-preemptions"));}
@@ -73,7 +82,7 @@ public final class Main {
             if(!strategy.equals("CONTEXT_BOUNDED") && (iterative || values.containsKey("--max-preemptions")))
                 throw new IllegalArgumentException("CBS options require --strategy CONTEXT_BOUNDED");
             var program = dev.samhb.interleave.format.BytecodeProgramLoader.load(Paths.get(values.get("--class-path")), values.get("--bytecode"));
-            var rows = new BenchmarkHarness(1_000_003,4,Set.of(StoreType.EXACT),Set.of(strategy),bound,iterative).runBytecode(program);
+            var rows = new BenchmarkHarness(bits,hashes,Set.of(StoreType.valueOf(store)),Set.of(strategy),bound,iterative).runBytecode(program);
             var writer = new ReportWriter(rows, List.of());
             System.out.println(json ? writer.writeJson() : writer.writeMarkdown());
         } catch (IllegalArgumentException failure) {

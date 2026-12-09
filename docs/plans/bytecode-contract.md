@@ -3,7 +3,7 @@
 
 ## Objective and status
 
-**Selected; 94A/94B/94C/95/96/97/98/99 merged;100 narrow atomics in progress.** Approved scope: controlled interpretation of compiled Java for fixed
+**Selected; 94A/94B/94C/95/96/97/98/99/100 merged;101 integration in progress.** Approved scope: controlled interpretation of compiled Java for fixed
 actors under bounded sequential consistency (SC). The first public release must find a real lost update
 and a two-lock deadlock through loading, search, evidence, strict replay, library/CLI, reports and viewer.
 No target-code host-JVM fallback is permitted. This is not unrestricted Java or full Java Memory Model coverage.
@@ -15,7 +15,7 @@ evidence. The [94A implementation ledger](../measurements/94A-bytecode-foundatio
 loader/single-actor evidence; [the94B ledger](../measurements/94B-bytecode-concurrency.md) records
 internal concurrent execution, batching preservation and measured setup-only sharedness costs. The [94C ledger](../measurements/94C-bytecode-release.md) records public library/CLI, replay and consumer
 verification. The [95 ledger](../measurements/95-bytecode-heap.md) records dynamic heap/sharedness
-measurements and local heap-profile acceptance. [The99 ledger](../measurements/99-bytecode-dpor.md) records restricted DPOR admission, preservation and local reduction evidence; PR #157 merged after remote acceptance. [The100 ledger](../measurements/100-bytecode-atomics.md) records the narrow atomic implementation; its fresh remote acceptance remains pending. The later JPF gate remains pending. [Vocabulary](../../CONTEXT.md) owns domain terms; this document
+measurements and local heap-profile acceptance. [The99 ledger](../measurements/99-bytecode-dpor.md) records restricted DPOR admission, preservation and local reduction evidence; PR #157 merged after remote acceptance. [The100 ledger](../measurements/100-bytecode-atomics.md) records the narrow atomic implementation; PR #158 merged at `0dda708`. [The101 ledger](../measurements/101-bytecode-bitstate.md) records bitstate integration and pending remote acceptance; the [pinned JPF experiment](../measurements/101-jpf-compatibility.md) records its finite supported common subset. [Vocabulary](../../CONTEXT.md) owns domain terms; this document
 owns common behavior, interface seams, verification and phase boundaries.
 
 ## Sequential delivery and ownership
@@ -120,7 +120,7 @@ and concurrent runs share immutable metadata and start from isolated state.
 Invariant, explicit generic stateStore/stateStoreFactory, or symmetry-specific configuration before
 execution; do not invoke arbitrary model/property/store callbacks or silently ignore them. Strategy,
 maxStates/maxTime and supported CBS options retain their existing meanings. Default bytecode storage
-is EXACT. In101 add `Builder.bytecodeBitstate(int bits, int hashFunctions)` for an owned one-filter
+is EXACT. 101 adds `Builder.bytecodeBitstate(int bits, int hashFunctions)` for an owned one-filter
 selection with positive validated arguments; reject this configuration on ordinary run(Program).
 CLI keeps its existing exact|bitstate flags and routes to the corresponding owned bytecode selection.
 No caller-supplied StateStore adapter is admitted merely because it has a familiar class name.
@@ -139,11 +139,9 @@ fixture, with independent stacks. Checks may be absent. Setup finishes before ac
 CLI: `--bytecode <binary-name> --class-path <directory>`, mutually exclusive with built-in/all/file
 selection; require both exactly once. Reuse strategy/store/bound options and defaults subject to
 phase admission: 94C–97 exact DFS only; 98 adds CBS; 99 adds DPOR with reported fallback; 101 adds
-BITSTATE for supported strategies. Omitted strategy selects only currently supported bytecode
-strategies. Explicit static POR, symmetry, unavailable storage/strategy or incompatible source-only
+BITSTATE for supported strategies. Omitted strategy selects DFS. Explicit static POR, symmetry, unavailable storage/strategy or incompatible source-only
 options reject before search; do not silently substitute them. No new CLI resource flags are required;
-use documented BytecodeLimits defaults. Library callers can select immutable custom limits. Omitted store selects EXACT before101;
-101 may run the existing exact/bitstate selection matrix. Legacy input-mode defaults remain unchanged.
+use documented BytecodeLimits defaults. Library callers can select immutable custom limits. Omitted store selects EXACT; the harness can explicitly select the exact/bitstate matrix. Legacy input-mode defaults remain unchanged.
 
 ## First-release language and execution seams
 
@@ -333,6 +331,10 @@ written preservation argument, not tests alone. An eligible acyclic disjoint-wri
 actual reduction versus DFS; labels without reduction fail 99 acceptance. Broader cyclic DPOR remains
 research beyond this set.
 
+Exhaustive fallback guarantees assume EXACT storage. With BITSTATE, the selected fallback algorithm
+still runs with approximate membership and may omit products; requested/effective strategy and
+approximate precision must both remain visible.
+
 ## Evidence, replay and consumers
 
 94C owns a distinct `BYTECODE` program/evidence discriminator, never SOURCE spans. Artifact identity
@@ -376,13 +378,14 @@ bootstrap support is restricted to 97's exact recipe; no general invokedynamic s
 ## Verification and measurement gates
 
 Separately selected [Spec 102](../specs/active/102-ci-first-mutation-verification.md) defines CI-first
-mutation verification; local implementation is under review and remote calibration/adoption remain
-pending. After its implementation and calibration, fresh pinned-base/candidate
-remote evidence replaces prospective archive-before-edit timing requirements while retaining full
-build/strict Javadoc/tests and separate default/affected PIT at both revisions. Local scoped checks
-provide feedback while complete gates remain required. Its specification
-merge alone does not adopt the new gate. Preserve historical measurements and recorded process
-deviations, including the ongoing Spec 97 work. This infrastructure does not activate later phases.
+mutation verification. It is implemented, calibrated and adopted as recorded in
+[its implementation ledger](../measurements/102-ci-first-mutation-verification.md) and repository
+instructions. Fresh pinned-base/candidate remote evidence replaces prospective archive-before-edit
+timing requirements while retaining full build/strict Javadoc/tests and separate default/affected PIT
+at both revisions. Local scoped checks provide feedback while complete gates remain required.
+A specification merge alone never establishes adoption; preserve the recorded calibration/adoption
+and historical process deviations, including earlier Spec97 work. This infrastructure does not
+activate later phases.
 
 Each implementation starts with a fresh fetched merged-main SHA and baseline; historical test/PIT
 counts are not baselines. Full build, tests and strict Javadoc; affected mutation census and unchanged
@@ -447,7 +450,7 @@ state relation, event matching, counterexample tests and limits. A green suite a
 [verified, 94B] Reference/batched tiny-fixture measurements, setup-only sharedness costs and batching
 preservation are recorded in the [94B ledger](../measurements/94B-bytecode-concurrency.md).
 [measured]95 records tiny cyclic/array heap fixtures and actual sharedness work; larger-graph costs
-remain unmeasured. [unverified] Optimized reduction measurements and JPF compatibility.
+remain unmeasured. [measured,99] Restricted eligible-fixture DPOR reduction and preservation are recorded in the [99 ledger](../measurements/99-bytecode-dpor.md). [verified locally,101] The [pinned JPF experiment](../measurements/101-jpf-compatibility.md) records finite common compatibility; it does not establish whole-language/JMM equivalence.
 [deferred research] Frozen exhausted actors, fuel-free cycle detection, broader cyclic DPOR and
 initializer allowlists. None is a release requirement or implied optimization opportunity.
 

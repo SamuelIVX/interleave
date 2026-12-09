@@ -251,16 +251,18 @@ public final class BenchmarkResult {
 
     /** Creates a BYTECODE row only from the harness's owned execution.
      * @param program frozen executed model
-     * @param result actual exact run */
+     * @param result actual run with bound storage precision */
     BenchmarkResult(dev.samhb.interleave.bytecode.BytecodeProgram program, dev.samhb.interleave.TestResult result) {
         this.bytecodeProgram = program; this.bytecodeResult = result;
         this.symmetryReduction = false; this.sourceModel = false; this.strategy = result.strategy().name();
         this.bugName = program.modelClass(); this.statesExplored = result.statesExplored();
         this.wallTimeMs = result.wallTimeMs(); this.heapDeltaBytes = result.heapDeltaBytes();
+        var storage=result.bytecodeStorage();boolean approximate=storage!=null && storage.bits()>0;
         this.verdict = result.hasViolation() || !result.deadlockedTraces().isEmpty() ? "VIOLATION"
-            : result.hasIncomplete() || result.limitExceeded() ? "INCOMPLETE" : "PASS";
-        this.failingTrace = null; this.storeType = StoreType.EXACT;
-        this.estimatedFalsePositiveRate = 0; this.bitstateBitCount = 0; this.bitstateBitDensity = 0;
+            : result.hasIncomplete() || result.limitExceeded() ? "INCOMPLETE" : approximate ? "APPROXIMATE_PASS" : "PASS";
+        this.failingTrace = null; this.storeType = approximate ? StoreType.BITSTATE : StoreType.EXACT;
+        this.estimatedFalsePositiveRate = storage==null ? 0 : storage.estimatedFalsePositiveRate();
+        this.bitstateBitCount = storage==null ? 0 : storage.occupiedBits();this.bitstateBitDensity = storage==null ? 0 : storage.density();
         this.preemptionsUsed = result.bytecodeIdentity().maxPreemptions(); this.states = List.of(); this.incompleteTraces = List.of(); this.incompleteStates = List.of();
     }
 

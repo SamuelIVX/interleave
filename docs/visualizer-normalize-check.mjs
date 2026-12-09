@@ -312,6 +312,7 @@ if(process.env.BYTECODE_DIR){
   assert.equal(normalize(atomic).trace.bytecodeEvidence.identity.profileVersion,'BYTECODE-SC-6');
   assert.equal(normalize(atomic).trace.bytecodeEvidence.identity.fallbackReason,'UNSUMMARIZED_ATOMIC_EFFECTS');
   const unknownAtomic=structuredClone(atomic);unknownAtomic.bytecodeIdentity.profileVersion='BYTECODE-SC-7';
+  if(unknownAtomic.bytecodeStorage)unknownAtomic.bytecodeStorage.identity.profileVersion='BYTECODE-SC-7';
   for(const key of ['completedTraces','failingTraces','incompleteTraces'])
     for(const trace of unknownAtomic[key] || [])trace.bytecodeEvidence.identity.profileVersion='BYTECODE-SC-7';
   assert.throws(()=>normalize(unknownAtomic),/BYTECODE/);
@@ -335,6 +336,13 @@ if(process.env.BYTECODE_DIR){
   assert.throws(()=>normalize(missingOwner));
   const badOwner=structuredClone(owner);badOwner.incompleteTraces[0].bytecodeEvidence.terminal.cutoff.budgetOwner=7;
   assert.throws(()=>normalize(badOwner));
+  const approximate=JSON.parse(read(process.env.BYTECODE_DIR+'/bytecode-bitstate-empty.json'));
+  const empty=normalize(approximate);assert.equal(empty.meta.verdict,'APPROXIMATE_PASS');assert.equal(empty.trace.threads.length,0);
+  for(const mutate of [x=>{x.benchmarks[0].storeType='EXACT';x.benchmarks[0].verdict='PASS';},
+      x=>x.benchmarks[0].verdict='PASS',x=>x.benchmarks[0].bytecodeStorage.occupiedBits=2,
+      x=>delete x.benchmarks[0].bytecodeStorage]){
+    const invalid=structuredClone(approximate);mutate(invalid);assert.throws(()=>normalize(invalid),/BYTECODE/);
+  }
   for(const change of [x=>x.storeType='BITSTATE',x=>x.verdict='PASS',x=>x.failingTraces[0].sourceDigest='0'.repeat(64),
     x=>x.failingTraces[0].bytecodeEvidence.version=4,x=>x.failingTraces[0].bytecodeEvidence.identity.mode='REFERENCE',
     x=>x.failingTraces[0].bytecodeEvidence.snapshots[0].fields['bad']={type:'LONG',raw:9007199254740992}]){

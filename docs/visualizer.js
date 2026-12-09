@@ -286,20 +286,25 @@ function normalizeBytecode(raw){
     return t;
   };
   if(Array.isArray(raw.threads)){
-    const t=trace(raw);return {trace:t,meta:{programKind:'BYTECODE',verdict:t.outcome,bug:t.bytecodeEvidence.identity.modelClass,storeType:'EXACT',strategy:t.bytecodeEvidence.identity.effectiveStrategy,preemptionsUsed:t.bytecodeEvidence.identity.maxPreemptions}};
+    const t=trace(raw);return {trace:t,meta:{programKind:'BYTECODE',verdict:t.outcome,bug:t.bytecodeEvidence.identity.modelClass,storeType:'UNRECORDED',strategy:t.bytecodeEvidence.identity.effectiveStrategy,preemptionsUsed:t.bytecodeEvidence.identity.maxPreemptions}};
   }
-  if(raw.programKind!=='BYTECODE' || raw.storeType!=='EXACT' || !['DFS','DPOR','CONTEXT_BOUNDED'].includes(raw.strategy) || raw.requestedStrategy!==raw.strategy || raw.symmetryReduction===true || typeof raw.limitExceeded!=='boolean' || typeof raw.hasViolation!=='boolean')fail();
+  if(raw.programKind!=='BYTECODE' || !['EXACT','BITSTATE'].includes(raw.storeType) || !['DFS','DPOR','CONTEXT_BOUNDED'].includes(raw.strategy) || raw.requestedStrategy!==raw.strategy || raw.symmetryReduction===true || typeof raw.limitExceeded!=='boolean' || typeof raw.hasViolation!=='boolean')fail();
   identity(raw.bytecodeIdentity);if(raw.bytecodeIdentity.requestedStrategy!==raw.strategy || raw.bytecodeIdentity.effectiveStrategy!==raw.effectiveStrategy || (raw.bytecodeIdentity.fallbackReason ?? null)!==(raw.fallbackReason ?? null))fail();
   if(Object.hasOwn(raw,'preemptionsUsed') && raw.preemptionsUsed!==(raw.bytecodeIdentity.maxPreemptions ?? null))fail();
+  if(raw.bytecodeStorage!=null){
+    const s=raw.bytecodeStorage;
+    if(!object(s) || !equal(s.identity,raw.bytecodeIdentity) || !integer(s.bits) || s.bits>2147483647 || !integer(s.hashFunctions) || s.hashFunctions>2147483647 || !integer(s.occupiedBits) || s.occupiedBits>s.bits ||
+      (raw.storeType==='EXACT' ? s.bits!==0 || s.hashFunctions!==0 : s.bits<1 || s.hashFunctions<1))fail();
+  }else if(raw.storeType==='BITSTATE')fail();
   const buckets=['failingTraces','deadlockedTraces','incompleteTraces','completedTraces'];
   const expected=['VIOLATION','DEADLOCK','INCOMPLETE','COMPLETED'];
   const traces=[];
   buckets.forEach((key,i)=>{if(!Array.isArray(raw[key]) || raw[key].length>MAX_SCHEDULE)fail();for(const t of raw[key]){trace(t);if(t.outcome!==expected[i] || !equal(t.bytecodeEvidence.identity,raw.bytecodeIdentity))fail();traces.push(t);}});
-  if(!traces.length || raw.hasViolation!==(raw.failingTraces.length>0))fail();
-  const verdict=raw.failingTraces.length || raw.deadlockedTraces.length ? 'VIOLATION' : raw.limitExceeded || raw.incompleteTraces.length ? 'INCOMPLETE' : 'PASS';
+  if((!traces.length && raw.storeType==='EXACT') || raw.hasViolation!==(raw.failingTraces.length>0))fail();
+  const verdict=raw.failingTraces.length || raw.deadlockedTraces.length ? 'VIOLATION' : raw.limitExceeded || raw.incompleteTraces.length ? 'INCOMPLETE' : raw.storeType==='BITSTATE' ? 'APPROXIMATE_PASS' : 'PASS';
   if(raw.verdict!==verdict)fail();
-  const selected=traces[0];
-  return {trace:selected,meta:{programKind:'BYTECODE',verdict,bug:raw.bug || raw.bytecodeIdentity.modelClass,storeType:'EXACT',strategy:raw.strategy,preemptionsUsed:raw.bytecodeIdentity.maxPreemptions,statesExplored:raw.statesExplored,wallTimeMs:raw.wallTimeMs,heapDeltaBytes:raw.heapDeltaBytes,limitExceeded:raw.limitExceeded}};
+  const selected=traces[0] || {threads:[],outcomes:[],outcome:verdict,states:[]};
+  return {trace:selected,meta:{programKind:'BYTECODE',verdict,bug:raw.bug || raw.bytecodeIdentity.modelClass,storeType:raw.storeType,bytecodeIdentity:raw.bytecodeIdentity,bytecodeStorage:raw.bytecodeStorage,strategy:raw.strategy,preemptionsUsed:raw.bytecodeIdentity.maxPreemptions,statesExplored:raw.statesExplored,wallTimeMs:raw.wallTimeMs,heapDeltaBytes:raw.heapDeltaBytes,limitExceeded:raw.limitExceeded}};
 }
 
 /**
@@ -526,6 +531,19 @@ function renderHeader(){
     parts.push(addKV('cutoff search', search.shortestProven ? 'Shortest among original subsequences' : 'Best found; shortest not proven'));
     parts.push(addKV('candidate checks', `${search.candidatesChecked} / ${search.candidateLimit}`));
     parts.push(addKV('search scope', 'Original subsequences only; no global shortest guarantee'));
+  }
+  if(!currentTrace.bytecodeEvidence && currentMeta.bytecodeIdentity){
+    const identity=currentMeta.bytecodeIdentity;
+    parts.push(addKV('profile', `BYTECODE ${identity.profileVersion}`));
+    parts.push(addKV('artifact', identity.artifactDigest));
+    parts.push(addKV('traversal', `${identity.requestedStrategy} → ${identity.effectiveStrategy}`));
+    if(identity.fallbackReason!=null)parts.push(addKV('fallback', capStr(identity.fallbackReason)));
+    if(identity.maxPreemptions!=null)parts.push(addKV('preemption bound', identity.maxPreemptions));
+    parts.push(addKV('evidence', 'No concrete witness retained; approximate membership may omit paths'));
+  }
+  if(currentMeta.bytecodeStorage?.bits>0){
+    const s=currentMeta.bytecodeStorage;
+    parts.push(addKV('membership', `${s.bits} bits; ${s.hashFunctions} probes; ${s.occupiedBits} occupied; excludes total JVM memory`));
   }
   if(currentTrace.bytecodeEvidence){
     const data=currentTrace.bytecodeEvidence, end=data.terminal;

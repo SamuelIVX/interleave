@@ -49,27 +49,56 @@ public final class BytecodeRuntime {
      * @throws NullPointerException for a null program
      * @throws ArithmeticException if the duration cannot be represented in milliseconds */
     public static TestResult run(BytecodeProgram program,long maxStates,Duration maxTime,Strategy strategy,int maxPreemptions,boolean iterativeDeepening) {
+        return run(program,maxStates,maxTime,strategy,maxPreemptions,iterativeDeepening,0,0);
+    }
+
+    /** Runs with owned exact buckets or one approximate filter per traversal.
+     * @param program immutable artifact
+     * @param maxStates whole-run state allowance, zero for unlimited
+     * @param maxTime optional whole-run deadline
+     * @param strategy supported search strategy
+     * @param maxPreemptions CBS maximum bound
+     * @param iterativeDeepening increase CBS bounds
+     * @param bits zero for exact, otherwise positive logical filter capacity
+     * @param hashes zero for exact, otherwise positive probes
+     * @return concrete findings and honest membership precision
+     * @throws IllegalArgumentException for invalid selection
+     * @throws NullPointerException for null program
+     * @throws ArithmeticException if the selected duration overflows milliseconds */
+    public static TestResult run(BytecodeProgram program,long maxStates,Duration maxTime,Strategy strategy,int maxPreemptions,boolean iterativeDeepening,int bits,int hashes) {
         Objects.requireNonNull(program);if(maxStates<0 || maxPreemptions<0)throw new IllegalArgumentException("Negative search bound");
         if(strategy!=Strategy.DFS && strategy!=Strategy.CONTEXT_BOUNDED && strategy!=Strategy.DPOR || strategy!=Strategy.CONTEXT_BOUNDED && (iterativeDeepening || maxPreemptions!=dev.samhb.interleave.cb.ContextBoundedExplorer.DEFAULT_MAX_PREEMPTIONS))
-            throw new IllegalArgumentException("Bytecode requires exact DFS, DPOR or CBS");
+            throw new IllegalArgumentException("Bytecode requires DFS, DPOR or CBS");
         long started=System.nanoTime(),before=usedHeap(),startedMillis=System.currentTimeMillis();
         Long millis=maxTime==null ? null : maxTime.toMillis();long totalStates=0;
         var admission=strategy==Strategy.DPOR ? BytecodeDporAnalysis.analyze(program) : null;
-        BytecodeExplorer.Result result;Integer selectedBound=null;
+        // These are concrete terminal findings, never a visited/context membership shadow.
+        var observedIncomplete=new ArrayList<BytecodeExplorer.Witness>();
+        BytecodeExplorer.Result result;Integer selectedBound=null;int occupiedBits=0;
         for(long iteration=iterativeDeepening ? 0 : maxPreemptions;;iteration++) {
             selectedBound=strategy==Strategy.CONTEXT_BOUNDED ? (int)iteration : null;
             Duration remaining=remainingTime(millis,System.currentTimeMillis()-startedMillis);
-            var explorer=new BytecodeExplorer(program,BytecodeScheduler.Mode.BATCHED,remaining,true,selectedBound,admission!=null && admission.admitted() ? admission : null);
+            var explorer=new BytecodeExplorer(program,BytecodeScheduler.Mode.BATCHED,remaining,true,selectedBound,admission!=null && admission.admitted() ? admission : null,bits,hashes);
             result=explorer.explore(maxStates==0 ? Long.MAX_VALUE : Math.max(0,maxStates-totalStates));
-            totalStates+=result.metrics().states();
+            totalStates+=result.metrics().states();occupiedBits=explorer.occupiedBits();
+            if(bits>0 && iterativeDeepening)for(var witness:result.witnesses()) {
+                var outcome=witness.outcome();
+                boolean keep=outcome.kind()==BytecodeExplorer.Kind.OBSERVER_ERROR || outcome.kind()==BytecodeExplorer.Kind.OBSERVER_LIMIT
+                    || outcome.cutoff()!=null && !outcome.cutoff().reason().equals("PREEMPTION_BOUND");
+                if(keep && observedIncomplete.stream().noneMatch(prior->prior.outcome().equals(outcome)))observedIncomplete.add(witness);
+            }
             boolean failure=result.witnesses().stream().anyMatch(w->Set.of(BytecodeExplorer.Kind.CHECK_FALSE,BytecodeExplorer.Kind.UNCAUGHT_EXCEPTION,BytecodeExplorer.Kind.DEADLOCK).contains(w.outcome().kind()));
             boolean pruned=result.witnesses().stream().anyMatch(w->w.outcome().cutoff()!=null && w.outcome().cutoff().reason().equals("PREEMPTION_BOUND"));
-            if(!iterativeDeepening || !result.traversalComplete() || failure || !pruned || iteration==maxPreemptions)break;
+            if(!iterativeDeepening || !result.traversalComplete() || failure || (!pruned && !result.approximate()) || iteration==maxPreemptions)break;
         }
         var failed=new ArrayList<TraceRecord>();var deadlocked=new ArrayList<TraceRecord>();
         var completed=new ArrayList<TraceRecord>();var incomplete=new ArrayList<TraceRecord>();
         ResourceLimitReason resource=null;
-        for(var witness:result.witnesses()) {
+        var retained=new ArrayList<>(result.witnesses());
+        // A lower-bound real prefix is still valid under the selected higher bound. Rebinding only
+        // its bound identity lets strict replay authenticate it without reexecuting during capture.
+        for(var witness:observedIncomplete)if(retained.stream().noneMatch(current->current.outcome().equals(witness.outcome())))retained.add(witness);
+        for(var witness:retained) {
             var trace=record(program,witness,identity(program,selectedBound,admission));switch(trace.outcome()) {
                 case VIOLATION->failed.add(trace);case DEADLOCK->deadlocked.add(trace);
                 case COMPLETED->completed.add(trace);case INCOMPLETE->incomplete.add(trace);
@@ -79,7 +108,8 @@ public final class BytecodeRuntime {
             };
         }
         return new TestResult(strategy,totalStates,(System.nanoTime()-started)/1_000_000,usedHeap()-before,
-            failed,deadlocked,completed,incomplete,!result.traversalComplete()).withRunMetadata(false,resource,false);
+            failed,deadlocked,completed,incomplete,!result.traversalComplete()).withRunMetadata(false,resource,bits>0)
+            .withBytecodeStorage(new TestResult.BytecodeStorage(identity(program,selectedBound,admission),bits,hashes,occupiedBits));
     }
 
     /** Calculates the external allowance left before starting one iteration.
