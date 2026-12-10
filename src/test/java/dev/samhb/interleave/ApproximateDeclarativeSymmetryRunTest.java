@@ -86,7 +86,7 @@ class ApproximateDeclarativeSymmetryRunTest {
             var result=runner.run(model.program());
             assertFalse(result.hasViolation());assertTrue(result.completedTraces().isEmpty());assertEquals(1,result.statesExplored());
             assertTrue(result.resourcePrefix().isEmpty());
-            if(strategy==Strategy.DPOR)Files.writeString(Path.of("build/declarative-symmetry-approximate-no-trace.json"),result.toJson());
+            if(strategy==Strategy.DPOR)Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/declarative-symmetry-approximate-no-trace.json"),result.toJson());
             for(int limit:List.of(0,3)) {
             var real=approximate(strategy,1_000_003).maxStates(limit).invariant(model.invariant().orElseThrow()).build().run(model.program());
             assertEquals(limit>0,real.limitExceeded());
@@ -96,7 +96,7 @@ class ApproximateDeclarativeSymmetryRunTest {
                 assertEquals(1,trace.states().getLast().fields().get("x"));
                 assertTrue(trace.states().stream().noneMatch(state->Integer.valueOf(7).equals(state.fields().get("x"))));
             }
-            if(strategy==Strategy.DPOR && limit==0)Files.writeString(Path.of("build/declarative-symmetry-approximate-failure-library.json"),real.toJson());
+            if(strategy==Strategy.DPOR && limit==0)Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/declarative-symmetry-approximate-failure-library.json"),real.toJson());
             }
         }
     }
@@ -124,12 +124,12 @@ class ApproximateDeclarativeSymmetryRunTest {
                 var json=JsonParser.parseString(partial.toJson()).getAsJsonObject();
                 assertEquals("MAX_STATES",json.get("resourceLimitReason").getAsString());
                 assertEquals("BITSTATE",json.get("storeType").getAsString());assertFalse(json.has("programKind"));
-                if(strategy==Strategy.DPOR)Files.writeString(Path.of("build/declarative-symmetry-approximate-resource-"+limit+".json"),partial.toJson());
+                if(strategy==Strategy.DPOR)Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/declarative-symmetry-approximate-resource-"+limit+".json"),partial.toJson());
             }
             var deadline=approximate(strategy,1_000_003).maxTime(java.time.Duration.ZERO).build().run(model.program(),()->0L);
             assertTrue(deadline.limitExceeded());assertEquals(1,deadline.statesExplored());assertTrue(deadline.resourcePrefix().isEmpty());
             assertEquals("MAX_TIME",JsonParser.parseString(deadline.toJson()).getAsJsonObject().get("resourceLimitReason").getAsString());
-            if(strategy==Strategy.DPOR)Files.writeString(Path.of("build/declarative-symmetry-approximate-completed.json"),completed.toJson());
+            if(strategy==Strategy.DPOR)Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/declarative-symmetry-approximate-completed.json"),completed.toJson());
         }
     }
 

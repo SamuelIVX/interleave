@@ -178,7 +178,7 @@ class SourceAssertionTest {
         assertTrue(rows.stream().allMatch(r -> r.verdict().equals("VIOLATION")));
         var report = JsonParser.parseString(new ReportWriter(rows, List.of(model)).writeJson()).getAsJsonObject();
         assertTrue(report.get("soundness").getAsBoolean());
-        java.nio.file.Files.writeString(java.nio.file.Path.of("build/source-assertion-visualizer.json"), report.toString());
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/source-assertion-visualizer.json"), report.toString());
         Trace actual = search(model, Mode.DFS).traces().getFirst();
         assertEquals(actual.failure(), actual.toRecord().withStates(List.of()).evidence().failure());
         Trace missing = new Trace(actual.threadIds(), actual.outcomes(), actual.outcome(),

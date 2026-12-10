@@ -41,7 +41,7 @@ class BytecodeExceptionConcurrencyTest {
         var program=BytecodeProgramLoader.load(classes,"Fixture",limits);
         var result=InterleaveRunner.builder().build().runBytecode(program);
         assertFalse(result.hasViolation());assertTrue(result.hasIncomplete());
-        java.nio.file.Files.writeString(Path.of("build/bytecode-exception-owner.json"),result.toJson());
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-exception-owner.json"),result.toJson());
         assertEquals(Set.of(0,1),result.incompleteTraces().stream().map(t->t.bytecodeEvidence().terminal().actor()).collect(Collectors.toSet()));
         for(var trace:result.incompleteTraces()) {
             var terminal=trace.bytecodeEvidence().terminal();var cutoff=terminal.cutoff();
@@ -108,7 +108,7 @@ class BytecodeExceptionConcurrencyTest {
         var bounded=BytecodeProgramLoader.load(classes,"Fixture",new BytecodeLimits(256,128,6,32,64,256,4096,128,8192,1024));
         BytecodeBatchingOracleTest.compare(bounded);var stopped=InterleaveRunner.builder().build().runBytecode(bounded);
         assertFalse(stopped.hasViolation());assertFalse(stopped.completedTraces().isEmpty());assertTrue(stopped.hasIncomplete());
-        java.nio.file.Files.writeString(Path.of("build/bytecode-exception-actor-owner.json"),stopped.toJson());
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-exception-actor-owner.json"),stopped.toJson());
         for(var trace:stopped.incompleteTraces()) {
             var terminal=trace.bytecodeEvidence().terminal();assertEquals(1,terminal.actor());assertEquals(0,terminal.cutoff().budgetOwner());
             assertEquals("HEAP_CELLS",terminal.cutoff().reason());assertEquals(6,terminal.cutoff().limit());

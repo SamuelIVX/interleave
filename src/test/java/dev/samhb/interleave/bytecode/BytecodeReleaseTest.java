@@ -177,11 +177,11 @@ class BytecodeReleaseTest {
             var classes=BytecodeFixtures.compile(directory.resolve(entry.getKey()),17,
                 "@Model public class Fixture {public Fixture(){}"+entry.getValue()+"}",!entry.getKey().equals("no-line"));
             var program=BytecodeProgramLoader.load(classes,"Fixture");var run=InterleaveRunner.builder().build().runBytecode(program);
-            java.nio.file.Files.writeString(Path.of("build/bytecode-"+entry.getKey()+".json"),run.toJson());
+            java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-"+entry.getKey()+".json"),run.toJson());
             if(entry.getKey().equals("lost-update")) {
-                java.nio.file.Files.writeString(Path.of("build/bytecode-report.json"),new dev.samhb.interleave.report.ReportWriter(new dev.samhb.interleave.report.BenchmarkHarness().runBytecode(program)).writeJson());
-                java.nio.file.Files.writeString(Path.of("build/bytecode-interrupted.json"),InterleaveRunner.builder().maxStates(1).build().runBytecode(program).toJson());
-                java.nio.file.Files.writeString(Path.of("build/bytecode-cli.json"),cli(directory,"--bytecode","Fixture","--class-path",classes.toString(),"--json").getValue());
+                java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-report.json"),new dev.samhb.interleave.report.ReportWriter(new dev.samhb.interleave.report.BenchmarkHarness().runBytecode(program)).writeJson());
+                java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-interrupted.json"),InterleaveRunner.builder().maxStates(1).build().runBytecode(program).toJson());
+                java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-cli.json"),cli(directory,"--bytecode","Fixture","--class-path",classes.toString(),"--json").getValue());
             }
             if(entry.getKey().equals("no-line"))assertTrue(run.completedTraces().getFirst().bytecodeEvidence().transitions().stream().flatMap(t->t.operations().stream()).allMatch(op->op.line()==null));
         }

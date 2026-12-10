@@ -35,7 +35,7 @@ class ApproximateDporRunTest {
         assertTrue(root.limitExceeded());assertEquals(List.of(),root.resourcePrefix().orElseThrow().threadIds());
         assertEquals(dev.samhb.interleave.core.ResourceLimitReason.MAX_TIME,root.resourceLimitReason());
         java.nio.file.Files.createDirectories(java.nio.file.Path.of("build"));
-        java.nio.file.Files.writeString(java.nio.file.Path.of("build/source-approximate-dpor-resource.json"),later.toJson());
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/source-approximate-dpor-resource.json"),later.toJson());
     }
 
     /** Separately produced approximate rows are excluded from exact verdict agreement. */

@@ -20,6 +20,11 @@ on:
         default: false
   workflow_dispatch:
     inputs:
+      threads:
+        description: Experimental PIT threads (2 requires same-revision full calibration)
+        type: choice
+        options: ['1', '2']
+        default: '1'
       base:
         description: Full base SHA, reachable from main
         type: string
@@ -54,9 +59,20 @@ jobs:
           MODE: ${{ inputs.mode }}
           EVENT: ${{ github.event_name }}
           DISPATCH_REF: ${{ github.ref }}
+          THREADS: ${{ inputs.threads || '1' }}
+          CALIBRATE: ${{ inputs.calibrate }}
+          BASE: ${{ inputs.base }}
+          CANDIDATE: ${{ inputs.candidate }}
         run: |
+          mkdir -p evidence
+          printf '%s\n' 'Worker policy validation started; no accepted execution yet.' > evidence/policy.txt
           if [ "$EVENT" = workflow_dispatch ]; then test "$DISPATCH_REF" = refs/heads/main; fi
           case "$MODE" in full|sharded) ;; *) echo 'Unsupported mutation mode' >&2; exit 1 ;; esac
+          case "$THREADS" in
+            1) ;;
+            2) test "$EVENT" = workflow_dispatch && test "$CALIBRATE" = true && test "$MODE" = full && test "$BASE" = "$CANDIDATE" ;;
+            *) echo 'Unsupported PIT worker profile' >&2; exit 1 ;;
+          esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || inputs.candidate }}
@@ -116,15 +132,17 @@ jobs:
         if: steps.select.outputs.required == 'true'
         env:
           BASE: ${{ inputs.base }}
+          THREADS: ${{ inputs.threads || '1' }}
         run: |
-          python3 controller/tools/mutation.py ci-run --checkout baseline --revision "$BASE" --label baseline --scope build --output evidence/baseline-build
-          python3 controller/tools/mutation.py ci-run --checkout baseline --revision "$BASE" --label baseline --scope default --output evidence/baseline-default
+          python3 controller/tools/mutation.py ci-run --checkout baseline --revision "$BASE" --label baseline --scope build --threads "$THREADS" --output evidence/baseline-build
+          python3 controller/tools/mutation.py ci-run --checkout baseline --revision "$BASE" --label baseline --scope default --threads "$THREADS" --output evidence/baseline-default
       - name: Validate candidate checks or execute missing checks
         if: steps.select.outputs.required == 'true'
         env:
           CANDIDATE: ${{ inputs.candidate }}
+          THREADS: ${{ inputs.threads || '1' }}
         run: |
-          python3 controller/tools/mutation.py candidate-checks --checkout candidate --revision "$CANDIDATE" --evidence evidence
+          python3 controller/tools/mutation.py candidate-checks --checkout candidate --revision "$CANDIDATE" --threads "$THREADS" --evidence evidence
       - name: Bind preflight inputs and assign class families
         id: plan
         if: steps.select.outputs.required == 'true'

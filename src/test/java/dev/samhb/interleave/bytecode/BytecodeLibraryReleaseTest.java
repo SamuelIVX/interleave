@@ -43,10 +43,10 @@ class BytecodeLibraryReleaseTest {
         evidence.addProperty("version",2);evidence.getAsJsonObject("identity").addProperty("profileVersion","BYTECODE-SC-4");
         var old=TraceRecord.fromJson(legacy.toString());assertEquals(2,old.bytecodeEvidence().version());
         assertThrows(CorruptedTraceException.class,()->new TraceReplayer().replayBytecode(program,old));
-        Files.createDirectories(Path.of("build"));Files.writeString(Path.of("build/bytecode-library.json"),result.toJson());
+        Files.createDirectories(Path.of("build"));Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-library.json"),result.toJson());
         var report=new dev.samhb.interleave.report.ReportWriter(new dev.samhb.interleave.report.BenchmarkHarness().runBytecode(program)).writeJson();
-        assertTrue(report.contains("BYTECODE-SC-5"));Files.writeString(Path.of("build/bytecode-library-report.json"),report);
+        assertTrue(report.contains("BYTECODE-SC-5"));Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-library-report.json"),report);
         var cli=BytecodeReleaseTest.cli(directory,"--bytecode","Fixture","--class-path",classes.toString(),"--json");
-        assertEquals(0,cli.getKey());assertTrue(cli.getValue().contains("BYTECODE-SC-5"));Files.writeString(Path.of("build/bytecode-library-cli.json"),cli.getValue());
+        assertEquals(0,cli.getKey());assertTrue(cli.getValue().contains("BYTECODE-SC-5"));Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-library-cli.json"),cli.getValue());
     }
 }

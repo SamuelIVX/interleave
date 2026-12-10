@@ -543,3 +543,81 @@ Python tool tests join ordinary CI; full PIT calibration is separate evidence, n
 Incremental history, cheap behavioral killers, broader fixture-input caching beyond the explicit allowance and commercial acceleration
 were evaluated as alternatives. History's incomplete dependency invalidation prevents fresh-gate
 equivalence; the others require measured follow-up work. No alternative contributes invented savings.
+
+
+## F03 — Guarded CI worker experiment after F02
+
+**Selected follow-up:** calibration48483560372 at18f9eb0 still lost both full references to the
+180-minute cap after oracle compilation reuse. One of eight shard jobs additionally produced one
+TIMED_OUT instead of an assertion kill. This is incomplete evidence, not accepted calibration.
+F02's source/byte reuse remains in place; F03 measures a different execution profile.
+
+### Execution contract
+
+1. Ordinary acceptance SHALL retain one affected PIT thread. Manual dispatch on main MAY select
+   `threads=2` only with `mode=full`, `calibrate=true` and identical immutable baseline/candidate
+   revisions. This does not adopt two-thread sharded acceptance or validate an older calibration.
+2. All fresh preflight/default/full-reference/shard executions in that experiment SHALL resolve the
+   same thread policy. The controller pins one or two threads and1024MiB per minion; existing
+   Gradle memory guards remain effective. Clamping, mismatched actual settings or unsafe test roots
+   SHALL fail before mutation execution. The2048MiB aggregate minion heap ceiling is not measured RSS.
+3. Resolved protocol SHALL bind `workerThreads`, artifact-isolation policy and all effective child
+   arguments. Workers derive their policy from the immutable plan. Reuse, comparison and calibration
+   SHALL reject mixed profiles, even when production bytes match. Legacy records are one-thread
+   observations; they cannot establish two-thread acceptance.
+4. Every fixed-name test artifact and saved generated regression SHALL use the shared test-only
+   TestArtifacts path interface. In PIT, independently created process directories below
+   build/mutation-artifacts own these outputs. Ordinary test runs retain existing build/*.json
+   browser-producer names. Writes/parent creation failures remain real test failures.
+5. Both immutable revisions receive the same mutation-artifact JVM flag via the controller init
+   script. Legacy test suites may ignore it only under the one-thread policy. Two threads require
+   the compiled output-routing helper and the flag; no baseline source overlay is permitted.
+6. Eligible tests, mutation operators, shrinking, independent oracle execution, assertion-backed
+   status accounting, timeouts and180-minute job caps SHALL remain unchanged. The registry's direct
+   null/supported/user-owner contract adds a cheap assertion route; existing integration cases stay.
+7. Local Gradle runs SHALL retain --max-workers=1 -PpitestThreads=1. Two-thread execution is remote
+   experimental evidence, never a local workaround for Mac load. Matrix max-parallel remains4.
+
+### Verification and adoption gate
+
+Use codebase-design for the shared artifact seam, diagnosing-bugs for timeout attribution,
+ponytail-review for independent connected-code review, and actual CodeRabbit CLI before publication.
+Keep CONTEXT.md's existing domain ownership; no new domain document is needed. Test real child JVM
+path ownership and ordinary producer compatibility, invalid paths, forged/clamped worker counts,
+missing isolation/heap bounds, mixed plans and attempts to use two threads outside calibration.
+
+Before implementation measurements, preserve a fresh main one-thread method census and actual
+failed calibration artifacts. Compare exact mutant identities/statuses after the added registry
+assertion, reporting any newly assertion-killed survivors rather than hiding them. Scoped PIT is
+feedback, not whole-project acceptance. Run one integrated build/strict Javadoc/Python suite and
+ordinary browser artifacts. All local Gradle commands use the required flags.
+
+Remote follow-up after merge requires controlled one-/two-thread measurements on the same selected
+population and revision, preserving every trial and non-assertion status, then a same-profile full
+reference with two fresh four-shard trials. Record elapsed time, test/mutant counts, CPU, GC and
+runner memory observations with their scope and limitations. Heap caps alone never establish peak
+memory. Stop on changed assertion outcomes or non-assertion errors; do not select favorable reruns.
+One/two-thread comparisons are preservation evidence, not mixed-profile acceptance aggregates.
+
+No two-thread speedup or deterministic parallel correctness is established by specification or
+local single-thread tests. Do not activate routine two-thread acceptance until reviewed remote
+preservation/calibration/resource evidence supports it. Revert dispatch to threads=1 to disable the
+experiment. Further logging/process/oracle optimization and future feature-table work remain parked.
+
+
+### Exploratory probe interface
+
+The manual `Mutation worker probe` workflow is a prerequisite experiment, not acceptance. It runs
+all BytecodeIntrinsics mutants with every configured eligible test/operator at one and two threads
+on the same immutable revision, with separate fresh runners/outputs and matrix concurrency1. This
+small population exercises the reported registry timeout plus survivor work; it is not a full
+BytecodeLoader or whole-project performance proxy. CLI `worker-probe` is CI-only; trial identity
+worker-probe cannot fill any acceptance assignment. `compare-worker-probes` permits only the bound
+worker-count/isolation differences, requires identical revision/controller/inputs/targets and exact
+identity/status equality, and emits kind worker-probe-only rather than an acceptance aggregate.
+GC logging is enabled identically in both probes. GNU time records CPU and largest individual-process
+RSS for its waited process family; detached JVMs may be incompletely represented. It does not
+measure summed concurrent resident memory. Retain raw logs, all failed trials and
+resource conditions. A successful small probe permits further measurements; it cannot adopt the
+profile or certify full calibration. A reverse-order run is required if runner variability leaves
+the performance observation inconclusive. Main-only dispatch and immutable ancestry checks apply.

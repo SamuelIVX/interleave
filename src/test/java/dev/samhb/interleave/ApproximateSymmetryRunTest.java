@@ -54,8 +54,8 @@ class ApproximateSymmetryRunTest {
             assertEquals(2,later.resourcePrefix().orElseThrow().replay(model.program(),null).states().size());
             if (strategy == Strategy.DFS) {
                 java.nio.file.Files.createDirectories(java.nio.file.Path.of("build"));
-                java.nio.file.Files.writeString(java.nio.file.Path.of("build/source-approximate-symmetry-resource-root.json"),limited.toJson());
-                java.nio.file.Files.writeString(java.nio.file.Path.of("build/source-approximate-symmetry-resource-later.json"),later.toJson());
+                java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/source-approximate-symmetry-resource-root.json"),limited.toJson());
+                java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/source-approximate-symmetry-resource-later.json"),later.toJson());
             }
         }
     }

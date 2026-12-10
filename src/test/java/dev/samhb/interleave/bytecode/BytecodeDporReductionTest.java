@@ -40,7 +40,7 @@ class BytecodeDporReductionTest {
         assertEquals(36,exact.metrics().states());assertEquals(60,exact.metrics().transitions());
         assertEquals(11,reduced.metrics().states());assertEquals(10,reduced.metrics().transitions());
         assertTrue(reduced.metrics().transitions()<exact.metrics().transitions());
-        java.nio.file.Files.writeString(Path.of("build/bytecode-dpor-measurements.json"),new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-dpor-measurements.json"),new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(
             java.util.Map.of("admissionNanos",analysisNanos,"dfs",exact.metrics(),"dpor",reduced.metrics(),"samples",samples,"artifactDigest",program.artifactDigest(),"limits",program.limits(),"mode","BATCHED")));
         for(var trace:dpor.completedTraces())BytecodeRuntime.replay(program,TraceRecord.fromJson(trace.toJson()));
     }

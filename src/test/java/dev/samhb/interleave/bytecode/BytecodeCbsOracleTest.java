@@ -97,7 +97,7 @@ class BytecodeCbsOracleTest {
                 assertTrue(actual.traversalComplete());assertEquals(oracle(program,mode,bound),outcomes(actual),fixture+"/"+mode+"/"+bound);
             }
         }
-        java.nio.file.Files.writeString(Path.of("build/bytecode-cbs-measurements.json"),new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(measurements));
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-cbs-measurements.json"),new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(measurements));
     }
 
     /** Iterations own membership, share external budgets, and retain only the chosen bound's witnesses.

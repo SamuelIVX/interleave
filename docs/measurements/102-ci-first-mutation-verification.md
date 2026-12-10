@@ -727,3 +727,105 @@ Review-patch source/script SHA256 values:
 |BytecodeOracleCompiler.java|a6b660b202882172db07334dbe3fcf6ea8a7562273c7e58ef040fb8f27de0086|
 |BytecodeOracleCacheTest.java|50a0aef7188c50c83dd469b818a611b7398e7ec9b92ddcd3f6677420ab9ea818|
 |102-oracle-measurement.gradle|1f616151ea01f28b9543cecb63e23ca66a61ae770eea8c63b6a3f358553957fc|
+
+
+## F03 — Guarded worker profile (implementation in progress)
+
+Fresh starting main18f9eb0, isolated interleave-ci-two-thread. Calibration
+[48483560372](https://github.com/SamuelIVX/interleave/actions/runs/48483560372) failed: both full
+references exceeded180minutes; seven shard jobs succeeded. Shard0trial2 reports2221K/236S/53NC/
+1TIMED_OUT, versus2222K/236S/53NC in trial1. All2511raw identities match; the only status change is
+BytecodeIntrinsics.handles, NegateConditionals, index4/block0. Trial1's killer is
+BytecodeLibraryAdmissionTest.impureObjectOverrideCannotEnterCheck. Trial2 installed the mutation
+at08:05:04 and timed out at08:05:08 after291eligible tests were selected. Its child progress is not
+reported, so GC/scheduling/test-order attribution remains unproven. Final comparison was skipped
+because analysis failed. Raw artifacts and DIAGNOSIS.md remain in sibling
+interleave-101-evidence/calibration48483560372. This run establishes neither accepted calibration
+nor a whole-reference speedup from F02.
+
+F03 isolates fixed outputs under a fresh process-owned directory in PIT while ordinary producers
+keep browser paths. Source/oracle @TempDir workspaces remain independently owned. Source inspection
+found no cross-minion JVM-global state sharing: globals belong to separate processes; generated
+regressions and browser evidence were the fixed filesystem outputs. Existing real-process bounds,
+external-timeout checks and resource-limit cases remain unchanged. A direct intrinsic registry test
+adds an assertion without fixture compilation; it does not weaken the original purity integration.
+
+Manual threads=2 is calibration-only and requires same-revision/full mode. All scopes use the bound
+worker count/1024MiB minion heap. The init script applies the same output flag to both revisions;
+legacy suites can participate only with one thread. Actual worker settings/isolation are part of
+protocol and checked before PIT. Ordinary acceptance stays single-threaded; local runs remain
+one-worker/one-thread. Matrix concurrency and timeout policies remain unchanged.
+
+Validation/results will be recorded here before publication. Two-thread runtime, CPU, GC, peak
+memory, exact preservation and full-reference completion are unmeasured pending remote experiments.
+No full calibration is dispatched by the implementation PR; publish its link and stop.
+
+
+The explicit `Mutation worker probe` workflow supplies controlled remote one-/two-thread observations
+before a full calibration. It preserves every failure and uses the complete BytecodeIntrinsics
+population with all covering tests/operators. Both runs enable identical GC logging; GNU time's CPU
+and max-RSS observations cover its waited process family; detached JVMs may be incompletely
+represented. Max-RSS is the largest individual process, not the concurrent sum. Comparison permits only worker-policy differences and emits probe-only evidence,
+never acceptance. This population is not a BytecodeLoader or whole-project speed measurement. Remote
+probe and full two-thread calibration remain pending; no speedup is claimed from local tests.
+
+
+### Local verification before publication
+
+Fresh main's method-only handles census passes22/22assertion kills in1m36s. Candidate passes the
+same22raw identities/statuses in1m28s, with all operators and eligible tests retained; the external
+handles.gradle excludes other methods solely for this diagnostic. The reported null-guard mutant
+now dies in its first test, intrinsicRegistryDistinguishesAbsentAndSupportedMethods, versus23tests
+in this fresh baseline (the earlier remote trial had12tests). No non-assertion statuses occurred.
+This is a narrow preservation/attribution check, not a two-thread or whole-suite speed measurement.
+
+One integrated build/strict Javadoc passes in1m24s:2354Java tests, zero failures/errors/skips.
+The final70Python tests pass. The browser suite passes321checks using ordinary generated paths.
+Real exported single-thread metadata passes validation; applying the new controller init script to
+unchanged main produces the exact same protocol as the candidate. A metadata-only probe confirms
+identical opt-in GC logging without starting another mutation engine. Workflow YAML parses and all
+15shell blocks pass bash syntax checks. The initial sandboxed Python process-supervision failures
+were permissions failures (ps denied); the host execution passes without changing tests.
+
+Evidence is archived outside Git in sibling interleave-101-evidence/two-thread-profile, including
+both XML/logs, method selector, integrated/browser/Python logs and resolved protocol files. Local
+Gradle commands retained both limits. No local two-thread run, full PIT, remote probe or calibration
+was performed. Resource/speed adoption gates remain pending; existing limits/operators are intact.
+
+
+The existing official actionlint1.7.12 binary was reused after matching its bytes to the previously
+verified release archive SHA256. Both workflows pass its schema/expression checks. A sequential
+connected-code review also checked producer callers, legacy one-thread compatibility, plan-derived
+worker settings, probe/acceptance separation and resource limitations. Both manual entrypoints
+create minimal diagnostics before policy checks, so rejected input does not cause a missing-artifact
+upload error to obscure the original failure. Production sources and packaged library remain free
+of the test-only artifact helper.
+
+
+### Actual CodeRabbit review disposition
+
+CLI0.8.1 was invoked on the35-file uncommitted scope. The first attempt lost its WebSocket
+connection; the identical-scope retry completed and reviewed all35files, reporting7major,2minor
+and5trivial findings. Logs are archived as coderabbit.ndjson/coderabbit-retry.ndjson with the raw
+severities retained. Ordinary review is not substituted for this completed CLI invocation.
+
+| Findings | Disposition and evidence |
+|---|---|
+| major: two parent-directory warnings | No code change: TestArtifacts.path creates parents before returning; real child-JVM tests and producer/build/PIT checks pass. |
+| major: two browser-path warnings | No code change: ordinary mode retains the original paths;321browser checks pass. |
+| major: thread-policy propagation | No code change: preflights export the policy, the plan binds it and affected workers derive it; observed settings are checked before PIT. Mixed/clamped profiles are rejected. |
+| major: registry contract | No code change: actual handles contract accepts Object.equals and rejects null/user owners. Java and22-mutant checks pass. |
+| major: mutable JVM-argument list | No code change: actual Gradle ListProperty.add works on unchanged main and the candidate; real exported protocols match. |
+| minor: malformed childArgs | Fixed: require a list of strings before inspecting arguments; adversarial cases added. |
+| minor: overwrite requested default threads | Declined: the immutable plan deliberately owns affected-worker policy. The CLI default is for preflights, not an override of an assigned worker. This is documented in code; actual mismatches still fail before PIT. |
+| trivial: unused candidate_reuse parameter | Fixed: remove the unused parameter; caller still validates requested policy and default/build provenance. |
+| trivial: missing probe population | Fixed: an explicit CI-only pre-launch diagnostic and real command-level rejection test. |
+| trivial: distinct-revision calibration rejection case | Added, retaining the same-revision success and non-calibration rejection cases. |
+| trivial: probe mismatch rejection cases | Added independent protocol and record-thread mismatch cases. |
+| trivial: runtime-isolation evidence | Existing marker remains an explicit compiled-helper/flag precondition, not proof of parallel correctness. Real child-JVM path evidence passes; two-thread runtime evidence remains a remote gate. Do not invent a runtime-proof boolean. |
+
+Sequential review additionally rejects duplicate/contradictory isolation JVM properties, alongside
+conflicting heap overrides. Final70Python checks and final real exporter/GC policy validation pass;
+unchanged Java/PIT/browser gates are not repeated for these narrow validation follow-ups. The two
+workflow files pass Actionlint after adding early failure diagnostics. Review evidence is recorded
+through agent-setup. Remote probe, resource characterization and full calibration remain pending.
