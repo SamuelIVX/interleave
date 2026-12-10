@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Owns exact target-byte keys and fresh output materialization for one immutable compiler profile. */
 final class BytecodeOracleCompiler {
+    /** One-time fixed-root metadata inspection bound; larger/unprovable roots use real javac. */
+    private static final int MAX_DEPENDENCY_ENTRIES=4096;
     /** Fixed dependency contents and current JDK are immutable for this owner. */ private final String classpath;
     /** Retention and traversal ceilings, excluding JVM/container overhead. */ private final int maxEntries,maxTreeEntries;
     /** Logical source/key/name/output payload ceiling. */ private final long maxBytes;
@@ -145,7 +147,7 @@ final class BytecodeOracleCompiler {
         try {
             if(!Files.isDirectory(output,LinkOption.NOFOLLOW_LINKS) || !Files.isWritable(output))return false;
             try(var entries=Files.list(output)){return entries.findAny().isEmpty();}
-        } catch(IOException | SecurityException failure){return false;}
+        } catch(IOException | UncheckedIOException | SecurityException failure){return false;}
     }
     /** Takes a bounded lazy snapshot or declines optional caching. The whole tree must fit.
      * @param root native directory
@@ -172,7 +174,7 @@ final class BytecodeOracleCompiler {
             files.sort(Comparator.comparing(Entry::name));return List.copyOf(files);
         } catch(IOException | UncheckedIOException | SecurityException failure){return null;}
     }
-    /** Excludes automatic processors and manifest-discovered transitive roots without changing flags.
+    /** Excludes implicit sources, automatic processors and transitive manifests without changing flags.
      * @param classpath fixed ordered roots
      * @return whether this owner can safely reuse compilation */
     private static boolean processorFree(String classpath) {
@@ -181,10 +183,14 @@ final class BytecodeOracleCompiler {
                 if(name.isEmpty())return false;var path=Path.of(name);
                 if(Files.isSymbolicLink(path))return false;
                 if(Files.isDirectory(path)) {
+                    if(!sourceFreeDirectory(path))return false;
                     try {Files.readAttributes(path.resolve("META-INF/services/javax.annotation.processing.Processor"),BasicFileAttributes.class);return false;}
                     catch(NoSuchFileException absent){ /* No provider: ordinary immutable annotation roots. */ }
                 } else if(Files.isRegularFile(path)) {
                     try(var jar=new JarFile(path.toFile())) {
+                        var entries=jar.entries();int visited=0;
+                        while(entries.hasMoreElements())
+                            if(++visited>MAX_DEPENDENCY_ENTRIES || entries.nextElement().getName().endsWith(".java"))return false;
                         if(jar.getJarEntry("META-INF/services/javax.annotation.processing.Processor")!=null)return false;
                         var manifest=jar.getManifest();
                         if(manifest!=null && manifest.getMainAttributes().getValue(Attributes.Name.CLASS_PATH)!=null)return false;
@@ -192,7 +198,21 @@ final class BytecodeOracleCompiler {
                 } else return false;
             }
             return true;
-        } catch(IOException | IllegalArgumentException | SecurityException failure){return false;}
+        } catch(IOException | UncheckedIOException | IllegalArgumentException | SecurityException failure){return false;}
+    }
+    /** Proves fixed directories contain no timestamp-sensitive implicit sources within a finite scan.
+     * @param root immutable dependency directory
+     * @return false for source files, symlinks or exhausted metadata inspection
+     * @throws IOException for an optional inspection failure, handled by the caller */
+    private static boolean sourceFreeDirectory(Path root)throws IOException {
+        try(var entries=Files.walk(root)) {
+            var iterator=entries.iterator();int visited=0;
+            while(iterator.hasNext()) {
+                var path=iterator.next();
+                if(++visited>MAX_DEPENDENCY_ENTRIES || Files.isSymbolicLink(path) || path.toString().endsWith(".java"))return false;
+            }
+            return true;
+        }
     }
     /** Streams original diagnostics without retaining output or closing the caller's stream. */
     private static final class Forward extends OutputStream {

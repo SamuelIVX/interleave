@@ -622,9 +622,19 @@ actual launch counts. These small local workloads have OS/JIT variability and es
 remote speedup nor completion under the existing cap. No percentage target or statistical claim.
 
 Raw inputs/scripts, CSV, logs and XML live outside Git in sibling interleave-101-evidence/oracle-reuse.
-Reproduce the driver with the preserved measurement.gradle init script, test runtime classpath,
-JDK26 launcher and the ordinary jar property; invoke oracleMeasure with oracleFork=audit/1/2 and a
-fresh oracleOutput directory. No measurement task/configuration is added to production or ordinary CI.
+The committed [measurement init script](102-oracle-measurement.gradle) supplies the test runtime
+classpath, JDK26 launcher and ordinary jar property. From the repository root, choose previously
+unused output directories and run each command separately (one local job at a time):
+
+```sh
+./gradlew --max-workers=1 -PpitestThreads=1 -I docs/measurements/102-oracle-measurement.gradle oracleMeasure -PoracleFork=audit -PoracleOutput="$PWD/build/oracle-evidence/audit"
+./gradlew --max-workers=1 -PpitestThreads=1 -I docs/measurements/102-oracle-measurement.gradle oracleMeasure -PoracleFork=1 -PoracleOutput="$PWD/build/oracle-evidence/fork1"
+./gradlew --max-workers=1 -PpitestThreads=1 -I docs/measurements/102-oracle-measurement.gradle oracleMeasure -PoracleFork=2 -PoracleOutput="$PWD/build/oracle-evidence/fork2"
+```
+
+The driver rejects existing output directories to preserve evidence; use a new root for another run.
+The original external script remains archived with its measurements. This opt-in script registers
+no task in ordinary builds/CI unless explicitly supplied with `-I`.
 
 ### Baseline, final inputs and remaining gates
 
@@ -633,7 +643,8 @@ classes retain all operators and eligible covering tests; the external sample.gr
 methods and is archived. Baseline XML:41raw identities,31KILLED/9SURVIVED/1NO_COVERAGE;40completed
 processing timers total170.424s. This is not an affected/default/whole-project aggregate.
 
-Final test-source SHA256 values (basea58aba2 plus these files):
+Implementation checkpoint bcf2563 test-source SHA256 values (basea58aba2 plus these files; later
+review patches are recorded separately below):
 
 | Source | SHA256 |
 |---|---|
@@ -686,3 +697,33 @@ merge and continuation authorization, F02 requires a new full-reference/two-tria
 same merged revision/protocol. Neither prior cancelled calibration is accepted. The existing cap,
 one-worker policy, all eligible tests/operators and failure accounting remain unchanged. Logging,
 CI concurrency and all future-table work remain outside this PR. Publish its link and stop.
+
+
+### PR162 minor review follow-up
+
+All three review findings are valid. The optional empty-output inspection now catches lazy
+UncheckedIOException, consistent with the existing snapshot fallback. Dependency directories and
+JARs containing Java source decline reuse: javac's implicit source/class choice can depend on target
+class timestamps even with identical target bytes. A real regression returned stale1instead of2
+before the fix; it now passes for directory and JAR roots after timestamp-only target changes.
+Fixed-root metadata inspection is bounded to4096entries, with unsupported/unprovable roots taking
+real javac; this is separate from target/output snapshot bounds. No javac flags change.
+
+The exact opt-in init script is now committed and linked above. Its audit and both fork commands were
+executed successfully from the checkout. All13cache contract cases pass; the real-suite audit still
+has46warm hits, zero recompilations/bypasses and46actual starts per pass. All six post-review repeated
+workload pairs improve; median savings per fork are88.719/88.068ms per12calls.
+The prior integrated/PIT measurements and hashes above explicitly belong to implementation
+checkpointbcf2563, not this narrower eligibility patch. No new full-PIT or remote timing claim is
+made. Focused regressions, real-workload audit, published-script execution and documentation/diff/
+secret checks are appropriate for this patch; no automatic CLI/full mutation/build rerun is needed.
+Original completed CodeRabbit CLI evidence is retained and the minor-review skip is recorded through
+agent-setup. Fresh paired CI and full-reference calibration remain pending.
+
+Review-patch source/script SHA256 values:
+
+| File | SHA256 |
+|---|---|
+|BytecodeOracleCompiler.java|a6b660b202882172db07334dbe3fcf6ea8a7562273c7e58ef040fb8f27de0086|
+|BytecodeOracleCacheTest.java|50a0aef7188c50c83dd469b818a611b7398e7ec9b92ddcd3f6677420ab9ea818|
+|102-oracle-measurement.gradle|1f616151ea01f28b9543cecb63e23ca66a61ae770eea8c63b6a3f358553957fc|

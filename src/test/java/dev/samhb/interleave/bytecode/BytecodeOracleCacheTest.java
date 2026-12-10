@@ -170,6 +170,36 @@ class BytecodeOracleCacheTest {
         }
     }
 
+    /** Source-bearing roots retain javac's timestamp-based class/source selection, even for equal bytes.
+     * @param directory owned roots and oracle workspaces
+     * @throws Exception for compiler, timestamp, archive or process failures */
+    @Test void sourceBearingRootsPreserveTimestampSelection(@TempDir Path directory)throws Exception {
+        long epoch=1577836800000L;String source="public class Dependency {public static final int VALUE=2;}";
+        for(boolean archive:new boolean[]{false,true}) {
+            var work=directory.resolve(archive ? "jar" : "directory");
+            var classes=BytecodeFixtures.compile(work.resolve("target"),17,"class Dependency {public static final int VALUE=1;}public class Fixture {}");
+            var target=classes.resolve("Dependency.class");byte[] original=Files.readAllBytes(target);Path root;
+            if(archive) {
+                root=work.resolve("source.jar");
+                try(var out=new java.util.jar.JarOutputStream(Files.newOutputStream(root))) {
+                    var entry=new java.util.jar.JarEntry("Dependency.java");entry.setTime(epoch);out.putNextEntry(entry);
+                    out.write(source.getBytes(java.nio.charset.StandardCharsets.UTF_8));out.closeEntry();
+                }
+            } else {
+                root=Files.createDirectories(work.resolve("source"));Files.writeString(root.resolve("Dependency.java"),source);
+                Files.setLastModifiedTime(root.resolve("Dependency.java"),FileTime.fromMillis(epoch));
+            }
+            var compiler=new BytecodeOracleCompiler(root.toString());String statement="System.out.print(Dependency.VALUE);";
+            Files.setLastModifiedTime(target,FileTime.fromMillis(epoch+60000));
+            assertEquals("1",BytecodeFixtures.oracle(compiler,work.resolve("newer-class"),classes,statement));
+            Files.setLastModifiedTime(target,FileTime.fromMillis(epoch-60000));
+            assertArrayEquals(original,Files.readAllBytes(target));
+            assertEquals("2",BytecodeFixtures.oracle(compiler,work.resolve("older-class"),classes,statement));
+            assertEquals(2,compiler.stats().compilerCalls());assertEquals(0,compiler.stats().hits());
+            assertEquals(0,compiler.stats().entries());assertEquals(2L,compiler.stats().reasons().get("CLASSPATH"));
+        }
+    }
+
     /** Independent callers serialize compilation only and receive isolated files.
      * @param directory owned workspaces
      * @throws Exception for worker/compiler failures */

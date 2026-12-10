@@ -238,7 +238,10 @@ contents; target files remain immutable during each call, but may change between
    exclude JVM/container overhead. No eviction, persistence, shared mutable files or global reset.
 5. WHEN concurrent calls compile, THE SYSTEM SHALL serialize compiler ownership but release its
    lock before subprocess launch/wait. Callers own distinct workspaces. Processor-discoverable roots,
-   nonclass target inputs, symlinks, populated/unwritable/non-native outputs decline reuse.
+   source-bearing dependency directories/JARs, nonclass target inputs, symlinks and
+   populated/unwritable/non-native outputs decline reuse. Fixed-root metadata inspection is bounded
+   to4096entries per root, separately from the256-entry target/output snapshots; inability to prove
+   source-free roots falls back to javac. This retains implicit source/class timestamp selection.
 
 **Acceptance:** real javac/JVM regressions cover changed constants/transformed bytes, hash collisions,
 source separation, diagnostics/errors, all output files, bounded fallback, file/concurrent isolation
