@@ -1,0 +1,14 @@
+// Opt-in Spec102 oracle measurements; no task is registered unless this init script is supplied.
+gradle.projectsEvaluated {
+ def project = rootProject
+ project.tasks.register("oracleMeasure", JavaExec) {
+  dependsOn project.tasks.named("testClasses"), project.tasks.named("jar")
+  classpath = project.sourceSets.test.runtimeClasspath
+  mainClass.set("dev.samhb.interleave.bytecode.BytecodeOracleMeasurement")
+  javaLauncher.set(project.javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(26)) })
+  maxHeapSize = "512m"
+  args(project.findProperty("oracleFork").toString(), project.findProperty("oracleOutput").toString())
+  systemProperty("interleave.releaseJar", project.tasks.named("jar").get().archiveFile.get().asFile.absolutePath)
+  systemProperty("interleave.testRuntimeClasspath", project.sourceSets.test.runtimeClasspath.asPath)
+ }
+}
