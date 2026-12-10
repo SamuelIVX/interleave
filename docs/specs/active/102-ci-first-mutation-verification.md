@@ -7,12 +7,13 @@ Reduce local testing load and feedback time while preserving Interleave's mutati
 and acceptance requirements. Move complete affected mutation analyses to CI, introduce calibrated
 class sharding, and retain focused local verification.
 
-**Type: delta/refactor. Status: implementation merged; paired acceptance and two exact calibration
-trials verified. This follow-up proposes calibrated sharding for adoption on merge.** See the
+**Type: delta/refactor. Historical adoption status: implementation merged; paired acceptance and
+two exact calibration trials verified for that profile.** See the
 [implementation ledger](../../measurements/102-ci-first-mutation-verification.md) and
 [final calibration audit](../../measurements/102-final-calibration-audit.md).
-This is a separately selected infrastructure workstream. Spec 97 remains incomplete;
-this spec neither implements its remaining behavior nor activates Specs 98–101. A specification
+This is a separately selected infrastructure workstream. At original authoring Spec 97 remained
+incomplete; Specs 94A–101 are now merged through PR #159. Changed-protocol calibration remains
+incomplete; the F02 delta below addresses repeated oracle compilation, not a new bytecode capability. A specification
 merge alone does not enable the new gate or establish a speedup.
 
 ## Scope
@@ -37,7 +38,8 @@ merge alone does not enable the new gate or establish a speedup.
 ## Non-Goals
 
 Whole-repository mutation expansion; PIT/Gradle/JUnit upgrades; incremental-history acceptance;
-cached mutation verdicts; fixture-compilation caching; commercial accelerators or paid runners;
+cached mutation verdicts; compilation caching beyond the explicit bounded test-only allowance below;
+commercial accelerators or paid runners;
 automatic removal of slow tests; production optimization; changed model-checking bounds; retroactive
 correction of process deviations. Faster behavioral tests and fixture-input caching require later
 measured, separately reviewable changes, retaining the original integration/oracle cases.
@@ -213,6 +215,50 @@ oracle execution, PIT outcome/history or cross-process baseline result. All asse
 JVM oracles still execute. Demonstrate file isolation, input separation, bounded fallback and identical
 scoped mutant identities/statuses. Changed test inputs still require fresh complete remote acceptance;
 scoped speed measurements do not establish full-reference calibration or relax its existing cap.
+
+### Oracle compilation reuse — F02 delta
+
+This extends the compilation-only allowance above to the independent oracle wrapper. It does not
+cache execution or answers. The owner is bound to its fixed JDK/options and immutable dependency
+contents; target files remain immutable during each call, but may change between calls.
+
+1. WHEN compiling an oracle, THE SYSTEM SHALL use exact generated source and sorted relative target
+   names/full byte equality for reuse. A normal HashMap may hash keys, but collisions SHALL compare
+   actual bytes. Paths/timestamps alone are not identity.
+2. WHEN inputs/output are eligible, THE SYSTEM SHALL retain only successful diagnostic-free output
+   and materialize fresh owned files. Every oracle call SHALL still execute its independent JVM.
+   All emitted regular files, including auxiliary classes, belong to the template.
+3. WHEN compilation prints diagnostics, THE SYSTEM SHALL forward them without unbounded buffering
+   and decline retention. Errors, required source/materialization failures and subprocess behavior
+   retain their existing failure semantics. Optional inspection/snapshot failure SHALL decline reuse,
+   not reject otherwise valid compilation or conceal partial materialization.
+4. WHEN retention/traversal limits or unsupported filesystem/classpath inputs prevent reuse,
+   THE SYSTEM SHALL compile normally. Initial owner limits are1024 templates,16MiB logical retained
+   source/key/name/output payload and256 visited entries per tree, including directories. These
+   exclude JVM/container overhead. No eviction, persistence, shared mutable files or global reset.
+5. WHEN concurrent calls compile, THE SYSTEM SHALL serialize compiler ownership but release its
+   lock before subprocess launch/wait. Callers own distinct workspaces. Processor-discoverable roots,
+   nonclass target inputs, symlinks, populated/unwritable/non-native outputs decline reuse.
+
+**Acceptance:** real javac/JVM regressions cover changed constants/transformed bytes, hash collisions,
+source separation, diagnostics/errors, all output files, bounded fallback, file/concurrent isolation
+and fresh execution/static state on hits. Real suite workloads must show hits, not only synthetic
+inputs. Aggregate counters distinguish misses/bypasses/retention declines without per-call logging.
+
+**Baseline and rollback:** record fresh merged main and method-scoped PIT before edits; preserve
+all operators/eligible tests and compare complete raw identities/statuses after edits. Measure two
+fresh forks with three alternating paired12-call workloads (four inputs repeated three times),
+plus cold unique inputs. Require six warm-pair wins and positive per-fork median savings, disclose
+cold cost/payload, and require lower scoped PIT wall time. If PIT timing alone is inconclusive,
+one reverse pair is allowed; assess both pairs together. Unclear benefit or any correctness loss
+stops default enablement/publication of the cache, rather than triggering repeated full CI runs.
+No whole-project score, remote speedup or calibration success follows from this diagnostic.
+
+The interface migration is confined to BytecodeFixtures.oracle compilation and a test-only owned
+compiler; its existing execution block and production/helper fixture compiler stay unchanged.
+Fresh paired remote acceptance remains required. After merge and authorization, calibration uses
+the merged revision for both roles with full references and both fresh shard trials. Logging,
+two-worker CI and preflight changes require separate measured/reviewed work; current policy stands.
 
 Use ordinary read-only permissions, pinned actions and standard hosted runners; no privileged
 `pull_request_target` execution, new secrets, paid runners or permission changes. These checks establish
@@ -423,7 +469,7 @@ use measured expensive paths; it is not bundled into this infrastructure impleme
 - [unverified] Whether fixture compilation or individual integration tests dominate mutant execution.
 - [unverified] Delivered end-to-end PR acceleration and reduced memory consumption. Peak process-tree
   RSS is not measured; successful calibration does not itself adopt sharded acceptance.
-- [deferred] Incremental-history acceptance, fixture caching and commercial acceleration.
+- [deferred] Incremental-history acceptance, broader/cross-process compilation caching beyond the explicit test-only allowance, and commercial acceleration.
 
 ## Tests
 
@@ -491,6 +537,6 @@ Python tool tests join ordinary CI; full PIT calibration is separate evidence, n
 - [GitHub bounded matrix execution](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/run-job-variations).
 - [Specification authoring/review evidence](../../plans/ci-first-mutation-review.md).
 
-Incremental history, cheap behavioral killers, fixture-input caching and commercial acceleration
+Incremental history, cheap behavioral killers, broader fixture-input caching beyond the explicit allowance and commercial acceleration
 were evaluated as alternatives. History's incomplete dependency invalidation prevents fresh-gate
 equivalence; the others require measured follow-up work. No alternative contributes invented savings.

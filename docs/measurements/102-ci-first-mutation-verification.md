@@ -558,3 +558,131 @@ Ordinary connected-code review, diff/local-link validation and secret checks app
 Production and the mutation agent remain unchanged; library artifacts exclude the test compiler.
 Browser and JPF runs are skipped because their code/semantics are unchanged. Fresh complete paired
 CI and full-reference calibration are pending, with the existing cap and acceptance rules intact.
+
+
+## F02 — bounded oracle compilation reuse
+
+Baseline main: a58aba28fd896ac53649049c0b150550709d5b2e, after PR161. The preceding
+[calibration investigation](102-calibration-pipeline-research.md) records why both full references
+in run48355964366 exceeded180minutes. Those failed references remain incomplete. This patch changes
+only test compilation/support and this evidence/specification; production, agent, workflow, eligible
+tests/operators, timeouts and the one-minion affected policy are unchanged.
+
+### Ownership and regressions
+
+BytecodeOracleCompiler binds fixed JDK/options/immutable roots and stores exact source plus sorted
+relative target names and full byte equality in a normal HashMap. Byte arrays are privately owned;
+record equality explicitly compares contents. It retains all successful diagnostic-free emitted files
+and writes fresh files only into eligible empty native outputs. Diagnostics stream without an
+unbounded buffer; warnings/errors, unsupported inputs, processor-discoverable/transitive roots and
+bounds retain real compilation. Defaults:1024templates,16MiB logical source/key/name/output payload,
+256visited entries per tree including directories. JVM/container overhead is excluded. Process launch
+and waiting remain outside the compiler lock. Every successful call still launches its independent
+JVM; no answer, execution state, PIT history or cross-process artifact is cached.
+
+The initial real-compiler regression failed with2compilations instead of1. It passes with reuse.
+Twelve contract cases cover exact keys/collisions, changed same-path/same-timestamp constant bytes,
+changed member rejection, fresh execution/static state, auxiliary/non-Oracle-prefix outputs, caller
+corruption, diagnostics, populated/symlink/non-native fallback, bounds, roots and concurrent callers.
+No regression/oracle/generator case is removed. BytecodeFixtureCompiler is unchanged.
+
+### Real workload eligibility
+
+The opt-in driver executes the existing generated arithmetic,17/21/26 compiler-matrix and built-jar
+release tests twice, with separate workspaces and no global reset. First pass:36+9+1compilations;
+second pass:0compilations,46hits. Both passes retain46actual oracle starts. There are no bypasses
+on these workloads. Other built-jar/CLI processes remain real; the oracle start counter counts only
+oracle subprocesses. It does not claim all suite calls or class units have equal hit rates.
+
+### Paired measurements
+
+Darwin arm64, OpenJDK26.0.2.1;512MiB measurement driver, two fresh JVM forks, one disabled four-input
+warmup, then three alternating arm pairs per fork. Targets are prepared outside the timed region.
+Each arm owns a fresh compiler across12calls (four distinct inputs repeated three times); disabled
+retention skips fingerprinting. Every arm executes12independent JVMs, with fresh static-state checks.
+Enabled arms invoke javac4times and hit8times; disabled arms invoke javac12times. Retained payload
+for this tiny corpus is6193bytes. First exploratory forks predate the separate process timer and are
+retained as such; the final-source rows below use the same inclusive process timer in both arms.
+
+| Fork/pair | Disabled total ms | Enabled total ms | Paired saving ms |
+|---|---:|---:|---:|
+|1/0|509.237|378.036|131.201|
+|1/1|449.024|377.091|71.933|
+|1/2|438.695|364.947|73.748|
+|2/0|489.606|384.447|105.159|
+|2/1|464.094|383.522|80.572|
+|2/2|451.406|366.278|85.128|
+
+All six repeated-input pairs improve; median paired savings are73.748/85.128ms. Four-unique-input
+cold totals are enabled142.605/150.869ms versus disabled139.906/151.289ms, disclosing the
+extra inspection/snapshot cost. Inclusive process time remains substantial (roughly324–344ms per
+12-call arm); compilation reuse does not remove that work. The timer includes start/wait/output/
+cleanup, not child CPU. CSV retains compiler, inspection/materialization and process timers plus
+actual launch counts. These small local workloads have OS/JIT variability and establish neither a
+remote speedup nor completion under the existing cap. No percentage target or statistical claim.
+
+Raw inputs/scripts, CSV, logs and XML live outside Git in sibling interleave-101-evidence/oracle-reuse.
+Reproduce the driver with the preserved measurement.gradle init script, test runtime classpath,
+JDK26 launcher and the ordinary jar property; invoke oracleMeasure with oracleFork=audit/1/2 and a
+fresh oracleOutput directory. No measurement task/configuration is added to production or ordinary CI.
+
+### Baseline, final inputs and remaining gates
+
+Fresh unmodified main source passed the existing method-scoped PIT diagnostic in4m55s. Both selected
+classes retain all operators and eligible covering tests; the external sample.gradle excludes other
+methods and is archived. Baseline XML:41raw identities,31KILLED/9SURVIVED/1NO_COVERAGE;40completed
+processing timers total170.424s. This is not an affected/default/whole-project aggregate.
+
+Final test-source SHA256 values (basea58aba2 plus these files):
+
+| Source | SHA256 |
+|---|---|
+|BytecodeFixtures.java|ebd18d22045aeebc254eba0a4824d6e894cad41c487d54d8f4d2c660aa721c4b|
+|BytecodeOracleCompiler.java|1cc06eb46f2c358698680476e8ed4047549588612453efd25f5f779e788d8446|
+|BytecodeOracleCacheTest.java|0183fea0a07f8efa181a7675a9b22b54abfb6d2da14430b2a7f7b6a1deafcb94|
+|BytecodeOracleMeasurement.java|fa120faafb6f06542c557fbe22d77936c288fb757cdb8fa348f58c9d539ce7e8|
+
+The integrated build/strict Javadoc passed in1m16s:2350Java tests, zero failures/errors/skips,
+and66Python checks passed. Two later observational subprocess-counter/timer additions are exercised
+by both final benchmark forks and the final scoped PIT run; production semantics are unchanged.
+The first candidate PIT passed in4m07s and preserved all41 raw identities/statuses. Independent
+connected-code review then exposed a test-overload mismatch: custom roots compiled correctly but
+execution used the default roots. A real non-inlined dependency regression failed with
+NoClassDefFoundError, then passed after binding execution to compiler.dependencyClasspath().
+The final-source paired rows above include that correction; earlier forks remain archived.
+CodeRabbit CLI0.8.1 completed its seven-file review with zero findings. The narrow dependency-root
+correction and later evidence/doc wording are independently verified follow-ups; no repeated CLI
+loop is required for those minor changes. Final corrected PIT/build results are recorded below. No
+calibration success, remote acceptance or publication is claimed by this checkpoint.
+
+
+### Final corrected-source disposition
+
+The final corrected method-scoped run passes in4m07s versus fresh main4m55s. Every raw identity and
+status matches, including full index/block lists:31KILLED,9SURVIVED,1NO_COVERAGE. Forty completed
+processing timers total125.448s versus baseline170.424s. Engine mutation-analysis time is3m00s
+versus3m52s; coverage is64s versus60s. Both runs record nine executed Gradle tasks; the candidate uses --rerun-tasks so its build
+prerequisites execute as they did in the baseline.
+This is one fresh baseline/final pair, not a whole-project score or proof of a remote speedup. The
+initial pre-root-correction candidate independently had the same4m07s/41-status result and remains
+separate evidence, not a selected replacement for the final run. No reverse timing pair was needed.
+
+The final corrected-source integrated build passes all2350Java entries (zero failures/errors/skips)
+and66Python checks; strict Javadoc tasks are UP-TO-DATE. Gradle reports1h17s elapsed because the
+Mac repeatedly slept during the interrupted run: power-management events begin at18:18:13, and
+several XML suite durations include those pauses. It is correctness evidence only, never a speed
+sample. The final PIT log completed at18:16:29, before that sleep interval; its timing and the paired
+workload observations remain separate. The earlier1m16s build is historical pre-correction evidence.
+No additional full PIT or unaffected browser/JPF rerun is required for this test-only change.
+
+The final-source real-suite audit repeats the same46first-pass compilations, then46hits with no
+recompilation; both passes retain46actual oracle launches and no bypasses. Source hashes above
+match the final measured files. Independent review, fresh-reader clarification, actual CLI completion,
+local Markdown links, whitespace, staged-secret and production-JAR exclusion checks are recorded.
+The original uncommitted investigation note/worktree remains untouched; its reviewed copy ships here.
+
+The local enablement gate passes. Fresh complete paired remote acceptance is still pending. After
+merge and continuation authorization, F02 requires a new full-reference/two-trial calibration at the
+same merged revision/protocol. Neither prior cancelled calibration is accepted. The existing cap,
+one-worker policy, all eligible tests/operators and failure accounting remain unchanged. Logging,
+CI concurrency and all future-table work remain outside this PR. Publish its link and stop.
