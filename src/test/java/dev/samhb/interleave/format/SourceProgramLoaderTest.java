@@ -183,7 +183,7 @@ class SourceProgramLoaderTest {
         Trace trace = rows.getFirst().incompleteTraces().getFirst();
         assertEquals(List.of(0, 2, 3), trace.evidence().executedSteps().stream().map(ExecutedStep::instructionIndex).toList());
         java.nio.file.Files.createDirectories(java.nio.file.Path.of("build"));
-        java.nio.file.Files.writeString(java.nio.file.Path.of("build/source-visualizer.json"), new ReportWriter(rows, List.of(model)).writeJson());
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/source-visualizer.json"), new ReportWriter(rows, List.of(model)).writeJson());
     }
 
     /** Long left-associative expressions fail at the source boundary without JVM stack exhaustion. */

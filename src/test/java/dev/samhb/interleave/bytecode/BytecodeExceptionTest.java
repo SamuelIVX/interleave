@@ -129,10 +129,10 @@ class BytecodeExceptionTest {
         assertEquals("BYTECODE-SC-5",trace.bytecodeEvidence().identity().profileVersion());
         assertTrue(trace.bytecodeEvidence().transitions().stream().flatMap(t->t.operations().stream()).anyMatch(op->op.event().equals("INTRINSIC_BODY")));
         assertTrue(trace.bytecodeEvidence().transitions().stream().flatMap(t->t.operations().stream()).anyMatch(op->op.event().equals("MONITOR_EXIT")));
-        java.nio.file.Files.writeString(Path.of("build/bytecode-exception.json"),result.toJson());
-        java.nio.file.Files.writeString(Path.of("build/bytecode-exception-report.json"),new dev.samhb.interleave.report.ReportWriter(new dev.samhb.interleave.report.BenchmarkHarness().runBytecode(program)).writeJson());
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-exception.json"),result.toJson());
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-exception-report.json"),new dev.samhb.interleave.report.ReportWriter(new dev.samhb.interleave.report.BenchmarkHarness().runBytecode(program)).writeJson());
         var cli=BytecodeReleaseTest.cli(directory,"--bytecode","Fixture","--class-path",classes.toString(),"--json");
-        java.nio.file.Files.writeString(Path.of("build/bytecode-exception-cli.json"),cli.getValue());
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-exception-cli.json"),cli.getValue());
         var decoded=dev.samhb.interleave.TraceRecord.fromJson(trace.toJson());
         var replay=new dev.samhb.interleave.search.TraceReplayer().replayBytecode(program,decoded);
         assertEquals(trace.states(),replay.states());assertEquals(trace.bytecodeEvidence().terminal(),replay.bytecodeEvidence().replayObservation());

@@ -10,6 +10,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BytecodeLibraryAdmissionTest {
+    /** Registry admission rejects absent/user methods while retaining the supported Object operation.
+     * This direct contract avoids compiling fixtures merely to detect a broken registry guard.
+     */
+    @Test void intrinsicRegistryDistinguishesAbsentAndSupportedMethods() {
+        assertFalse(BytecodeIntrinsics.handles(null));
+        assertTrue(BytecodeIntrinsics.handles(new BytecodeMethod.Id("java/lang/Object","equals","(Ljava/lang/Object;)Z")));
+        assertFalse(BytecodeIntrinsics.handles(new BytecodeMethod.Id("Fixture","equals","(Ljava/lang/Object;)Z")));
+    }
     /** Explicit private array initializers retain local rows; publishing the parent exposes them.
      * @param directory compiler workspace
      * @throws Exception for fixture failures */

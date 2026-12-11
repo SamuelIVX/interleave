@@ -37,7 +37,7 @@ class ApproximateCbsIterationTest {
         assertEquals(1,prefix.terminalState().fields().get("x"));
         assertEquals(2,prefix.replay(model.program(),null).states().size());
         java.nio.file.Files.createDirectories(java.nio.file.Path.of("build"));
-        java.nio.file.Files.writeString(java.nio.file.Path.of("build/source-approximate-cbs-resource.json"),later.toJson());
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/source-approximate-cbs-resource.json"),later.toJson());
     }
 
     /** The ordinary approximate runner must reach the ceiling even without an observed cutoff. */

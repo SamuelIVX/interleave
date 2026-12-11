@@ -31,11 +31,11 @@ class BytecodeCbsReleaseTest {
         var mixed=new BenchmarkHarness(100,1,Set.of(StoreType.EXACT),Set.of("DFS","CONTEXT_BOUNDED"),0,false).runBytecode(program);
         assertEquals(List.of("DFS","CONTEXT_BOUNDED"),mixed.stream().map(BenchmarkResult::strategy).toList());
         assertNull(mixed.getFirst().preemptionsUsed());assertEquals(0,mixed.getLast().preemptionsUsed());
-        Files.writeString(Path.of("build/bytecode-cbs-report.json"),writer.writeJson());
-        Files.writeString(Path.of("build/bytecode-cbs-zero.json"),InterleaveRunner.builder().strategy(Strategy.CONTEXT_BOUNDED).maxPreemptions(0).build().runBytecode(program).toJson());
-        Files.writeString(Path.of("build/bytecode-cbs-iterative.json"),InterleaveRunner.builder().strategy(Strategy.CONTEXT_BOUNDED).maxPreemptions(2).iterativeDeepening(true).build().runBytecode(program).toJson());
+        Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-cbs-report.json"),writer.writeJson());
+        Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-cbs-zero.json"),InterleaveRunner.builder().strategy(Strategy.CONTEXT_BOUNDED).maxPreemptions(0).build().runBytecode(program).toJson());
+        Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-cbs-iterative.json"),InterleaveRunner.builder().strategy(Strategy.CONTEXT_BOUNDED).maxPreemptions(2).iterativeDeepening(true).build().runBytecode(program).toJson());
         var cli=BytecodeReleaseTest.cli(directory,"--bytecode","Fixture","--class-path",classes.toString(),"--strategy","CONTEXT_BOUNDED","--max-preemptions","0","--json");
-        assertEquals(0,cli.getKey(),cli.getValue());Files.writeString(Path.of("build/bytecode-cbs-cli.json"),cli.getValue());
+        assertEquals(0,cli.getKey(),cli.getValue());Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-cbs-cli.json"),cli.getValue());
     }
 
     /** Current built jar admits CBS and validates bounds/options before reading nonexistent input.

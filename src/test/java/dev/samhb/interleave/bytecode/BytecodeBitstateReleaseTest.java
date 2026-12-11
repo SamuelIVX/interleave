@@ -28,7 +28,7 @@ class BytecodeBitstateReleaseTest {
         assertEquals("BITSTATE",row.get("storeType").getAsString());
         assertEquals("APPROXIMATE_PASS",row.get("verdict").getAsString());
         assertEquals("Fixture",row.getAsJsonObject("bytecodeIdentity").get("modelClass").getAsString());
-        Files.createDirectories(Path.of("build"));Files.writeString(Path.of("build/bytecode-bitstate-empty.json"),cli.getValue());
+        Files.createDirectories(Path.of("build"));Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-bitstate-empty.json"),cli.getValue());
     }
 
     /** Every strategy/store row preserves precision, outcomes and replay across all consumers.
@@ -63,7 +63,7 @@ class BytecodeBitstateReleaseTest {
                     if(strategy.equals("CONTEXT_BOUNDED") && entry.getKey().equals("admitted"))expected="INCOMPLETE";
                     assertEquals(expected,row.verdict(),entry.getKey()+strategy+row.storeType());
                     var json=new ReportWriter(List.of(row)).writeJson();
-                    Files.writeString(Path.of("build/bytecode-bitstate-"+entry.getKey()+"-"+strategy+"-"+row.storeType()+".json"),json);
+                    Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-bitstate-"+entry.getKey()+"-"+strategy+"-"+row.storeType()+".json"),json);
                 }
                 var builder=InterleaveRunner.builder().strategy(Strategy.valueOf(strategy)).bytecodeBitstate(1_000_003,4);
                 if(strategy.equals("CONTEXT_BOUNDED"))builder.maxPreemptions(1);
@@ -86,7 +86,7 @@ class BytecodeBitstateReleaseTest {
                 }
             }
             var cli=BytecodeReleaseTest.cli(work,"--bytecode","Fixture","--class-path",classes.toString(),"--store","bitstate","--strategy","DPOR","--json");
-            assertEquals(0,cli.getKey(),cli.getValue());Files.writeString(Path.of("build/bytecode-bitstate-cli-"+entry.getKey()+".json"),cli.getValue());
+            assertEquals(0,cli.getKey(),cli.getValue());Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-bitstate-cli-"+entry.getKey()+".json"),cli.getValue());
         }
     }
 

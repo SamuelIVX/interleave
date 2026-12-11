@@ -219,7 +219,7 @@ class BytecodePrimitiveTest {
         try(var stream=new java.io.ObjectInputStream(new java.io.ByteArrayInputStream(output.toByteArray()))) {
             assertEquals(trace.bytecodeEvidence(),((TraceRecord)stream.readObject()).bytecodeEvidence());
         }
-        java.nio.file.Files.createDirectories(Path.of("build"));java.nio.file.Files.writeString(Path.of("build/bytecode-primitive-nan.json"),result.toJson());
+        java.nio.file.Files.createDirectories(Path.of("build"));java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-primitive-nan.json"),result.toJson());
     }
 
     /** Literal long edges exercise overflow, masked shifts, bit operations and comparisons.

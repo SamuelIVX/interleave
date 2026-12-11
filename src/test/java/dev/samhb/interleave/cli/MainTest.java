@@ -291,7 +291,7 @@ class MainTest {
         assertEquals(0, json.getAsJsonObject("cutoff").get("limit").getAsInt());
         assertEquals(1, json.getAsJsonObject("cutoff").get("threadId").getAsInt());
         assertFalse(json.has("benchmarks"));
-        var artifact = java.nio.file.Path.of("build/source-simplified-cutoff.json");
+        var artifact = dev.samhb.interleave.TestArtifacts.path("build/source-simplified-cutoff.json");
         java.nio.file.Files.createDirectories(artifact.getParent());
         java.nio.file.Files.writeString(artifact, result.output());
         var original = invokeCli("--source", source.toString(), "--json", "--store", "exact", "--strategy", "DFS");
@@ -328,7 +328,7 @@ class MainTest {
             assertEquals(1, trace.getAsJsonObject("cutoff").get("threadId").getAsInt());
             assertEquals(0, trace.getAsJsonObject("cutoff").get("limit").getAsInt());
             if (budget == 1 || budget == 4) {
-                var artifact = java.nio.file.Path.of("build/source-shortest-cutoff-" + (budget == 4 ? "proven" : "partial") + ".json");
+                var artifact = dev.samhb.interleave.TestArtifacts.path("build/source-shortest-cutoff-" + (budget == 4 ? "proven" : "partial") + ".json");
                 java.nio.file.Files.createDirectories(artifact.getParent());
                 java.nio.file.Files.writeString(artifact, result.output());
             }
@@ -524,7 +524,7 @@ class MainTest {
         assertEquals(0, markdown.exitCode(), markdown.output());
         assertTrue(markdown.output().contains("DFS + symmetry (exact): 5 states"));
         assertTrue(markdown.output().contains("representative visits"));
-        var artifact = java.nio.file.Path.of("build/source-symmetry-visualizer.json");
+        var artifact = dev.samhb.interleave.TestArtifacts.path("build/source-symmetry-visualizer.json");
         java.nio.file.Files.createDirectories(artifact.getParent());
         java.nio.file.Files.writeString(artifact, reduced.output());
     }
@@ -546,7 +546,7 @@ class MainTest {
             assertEquals(5,row.get("statesExplored").getAsInt());
             assertTrue(report.get("soundness").getAsBoolean());
             if (strategy.equals("DFS")) {
-                var artifact = java.nio.file.Path.of("build/source-approximate-symmetry-visualizer.json");
+                var artifact = dev.samhb.interleave.TestArtifacts.path("build/source-approximate-symmetry-visualizer.json");
                 java.nio.file.Files.createDirectories(artifact.getParent());
                 java.nio.file.Files.writeString(artifact,result.output());
             }
@@ -593,7 +593,7 @@ class MainTest {
         assertEquals(1,row.getAsJsonObject("bitstateMetrics").get("bitCount").getAsInt());
         assertEquals(1.0,row.getAsJsonObject("bitstateMetrics").get("bitDensity").getAsDouble());
         java.nio.file.Files.createDirectories(java.nio.file.Path.of("build"));
-        java.nio.file.Files.writeString(java.nio.file.Path.of("build/source-approximate-cbs-absence.json"),absent.output());
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/source-approximate-cbs-absence.json"),absent.output());
         var source = dir.resolve("race.ilv");
         java.nio.file.Files.writeString(source,"program split { shared int x = 0; local int r = 0; helper inc { atomic { local.r = x; } atomic { x = local.r + 1; } } thread 0 { call inc; } thread 1 { call inc; } invariant final (x == 2); }");
         var failure = invokeCli("--source",source.toString(),"--symmetry","--store","bitstate","--strategy","CONTEXT_BOUNDED",
@@ -602,7 +602,7 @@ class MainTest {
         var failed = com.google.gson.JsonParser.parseString(failure.output()).getAsJsonObject();
         assertEquals("VIOLATION",failed.getAsJsonArray("benchmarks").get(0).getAsJsonObject().get("verdict").getAsString());
         assertTrue(failed.get("soundness").getAsBoolean());
-        java.nio.file.Files.writeString(java.nio.file.Path.of("build/source-approximate-cbs-failure.json"),failure.output());
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/source-approximate-cbs-failure.json"),failure.output());
         java.nio.file.Files.writeString(source,"program loops { shared int x = 0; thread 0 { while (true) limit 0 {} } thread 1 { while (true) limit 0 {} } }");
         var cutoff = invokeCli("--source",source.toString(),"--symmetry","--store","bitstate","--strategy","CONTEXT_BOUNDED",
             "--max-preemptions","2","--iterative-deepening","--json");
@@ -610,7 +610,7 @@ class MainTest {
         var incomplete = com.google.gson.JsonParser.parseString(cutoff.output()).getAsJsonObject().getAsJsonArray("benchmarks").get(0).getAsJsonObject();
         assertEquals("INCOMPLETE",incomplete.get("verdict").getAsString());
         assertEquals("LOOP_LIMIT",incomplete.getAsJsonObject("incompleteTrace").getAsJsonObject("cutoff").get("reason").getAsString());
-        java.nio.file.Files.writeString(java.nio.file.Path.of("build/source-approximate-cbs-cutoff.json"),cutoff.output());
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/source-approximate-cbs-cutoff.json"),cutoff.output());
     }
 
     /** Final approximate default selection emits all strategies and authenticated DPOR observations.
@@ -634,7 +634,7 @@ class MainTest {
         }
         assertEquals(java.util.Set.of("DFS","STATIC_POR","DPOR","CONTEXT_BOUNDED"),strategies);
         java.nio.file.Files.createDirectories(java.nio.file.Path.of("build"));
-        java.nio.file.Files.writeString(java.nio.file.Path.of("build/source-approximate-all-strategies.json"),all.output());
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/source-approximate-all-strategies.json"),all.output());
         var source = dir.resolve("observed.ilv");
         for (var fixture : List.of(List.of("assert(false);","ASSERTION","assertion"),
                 List.of("atomic { x = 1 % x; }","RUNTIME_ERROR","runtime"))) {
@@ -650,7 +650,7 @@ class MainTest {
             assertEquals(fixture.get(1),trace.getAsJsonObject("failure").get("kind").getAsString());
             if (fixture.get(2).equals("runtime")) assertEquals("MODULO_BY_ZERO",trace.getAsJsonObject("failure").get("category").getAsString());
             else assertFalse(trace.getAsJsonObject("failure").has("category"));
-            java.nio.file.Files.writeString(java.nio.file.Path.of("build/source-approximate-dpor-"+fixture.get(2)+".json"),failure.output());
+            java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/source-approximate-dpor-"+fixture.get(2)+".json"),failure.output());
         }
         for (var entry : List.of(List.of("atomic when (false) { x = 1; }","DEADLOCK","deadlock"),
                 List.of("while (true) limit 0 {}","INCOMPLETE","cutoff"))) {
@@ -660,7 +660,7 @@ class MainTest {
             var row = com.google.gson.JsonParser.parseString(actual.output()).getAsJsonObject().getAsJsonArray("benchmarks").get(0).getAsJsonObject();
             assertEquals(entry.get(1),row.get("verdict").getAsString());
             if (entry.get(2).equals("cutoff")) assertEquals("LOOP_LIMIT",row.getAsJsonObject("incompleteTrace").getAsJsonObject("cutoff").get("reason").getAsString());
-            java.nio.file.Files.writeString(java.nio.file.Path.of("build/source-approximate-dpor-"+entry.get(2)+".json"),actual.output());
+            java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/source-approximate-dpor-"+entry.get(2)+".json"),actual.output());
         }
     }
 
@@ -791,7 +791,7 @@ class MainTest {
         }
         assertEquals(java.util.Set.of("DFS","STATIC_POR","DPOR","CONTEXT_BOUNDED"),strategies);
         java.nio.file.Files.createDirectories(java.nio.file.Path.of("build"));
-        java.nio.file.Files.writeString(java.nio.file.Path.of("build/declarative-symmetry-exact-report.json"),result.output());
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/declarative-symmetry-exact-report.json"),result.output());
         var failed=invokeCli("--file","src/test/resources/dsl/symmetry-committed-failure.json","--symmetry","--store","exact","--strategy","DFS","--json");
         assertEquals(0,failed.exitCode(),failed.output());
         var failedReport=dev.samhb.interleave.testsupport.JsonAssertions.parseObject(failed.output());
@@ -801,7 +801,7 @@ class MainTest {
         var snapshots=failedRow.getAsJsonObject("failingTrace").getAsJsonArray("states");
         assertFalse(snapshots.isEmpty());
         assertEquals(1,snapshots.get(snapshots.size()-1).getAsJsonObject().getAsJsonObject("fields").get("x").getAsInt());
-        java.nio.file.Files.writeString(java.nio.file.Path.of("build/declarative-symmetry-failure-cli.json"),failed.output());
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/declarative-symmetry-failure-cli.json"),failed.output());
         for(var strategy:strategies) {
             var explicit=invokeCli("--file","examples/programs/semaphore-declarative.json","--symmetry","--store","exact","--strategy",strategy,"--json");
             assertEquals(0,explicit.exitCode(),explicit.output());
@@ -829,7 +829,7 @@ class MainTest {
         }
         assertEquals(java.util.Set.of("DFS","STATIC_POR","DPOR","CONTEXT_BOUNDED"),strategies);
         java.nio.file.Files.createDirectories(java.nio.file.Path.of("build"));
-        java.nio.file.Files.writeString(java.nio.file.Path.of("build/declarative-symmetry-approximate-report.json"),result.output());
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/declarative-symmetry-approximate-report.json"),result.output());
         for(var strategy:strategies) {
             var selected=invokeCli("--file","examples/programs/semaphore-declarative.json","--symmetry","--store","bitstate","--strategy",strategy,"--json");
             assertEquals(0,selected.exitCode(),selected.output());
@@ -845,7 +845,7 @@ class MainTest {
             var states=row.getAsJsonObject("failingTrace").getAsJsonArray("states");assertFalse(states.isEmpty());
             assertEquals(1,states.get(states.size()-1).getAsJsonObject().getAsJsonObject("fields").get("x").getAsInt());
         }
-        java.nio.file.Files.writeString(java.nio.file.Path.of("build/declarative-symmetry-approximate-failure-cli.json"),failed.output());
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/declarative-symmetry-approximate-failure-cli.json"),failed.output());
         var markdown=invokeCli("--file","examples/programs/semaphore-declarative.json","--symmetry","--store","bitstate","--strategy","DPOR");
         assertEquals(0,markdown.exitCode());assertTrue(markdown.output().contains("APPROXIMATE_PASS"));
         var iterative=invokeCli("--file","src/test/resources/dsl/symmetry-committed-failure.json","--symmetry","--store","bitstate",

@@ -55,7 +55,7 @@ class BytecodeBitstateProductTest {
         for(var positions:probes)if(positions.stream().noneMatch(position->owners[position]==1))falsePositives++;
         assertEquals(0,falsePositives,"Full other-key universe must leave a private probe for every key");
         java.nio.file.Files.createDirectories(Path.of("build"));
-        java.nio.file.Files.write(Path.of("build/bytecode-bitstate-universe.hex"),keys.keySet());
+        java.nio.file.Files.write(dev.samhb.interleave.TestArtifacts.path("build/bytecode-bitstate-universe.hex"),keys.keySet());
         var store=new BytecodeMembership(bits,hashes);store.clear();
         for(byte[] key:keys.values()){assertFalse(store.contains(key));store.add(key);assertTrue(store.contains(key));}
         store.clear();for(byte[] key:keys.values())assertFalse(store.contains(key));

@@ -221,6 +221,6 @@ class ResourcePrefixJsonTest {
      * @throws Exception if the output cannot be written
      */
     private static void write(String suffix, String json) throws Exception {
-        Files.writeString(Path.of("build/source-resource-" + suffix + ".json"), json);
+        Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/source-resource-" + suffix + ".json"), json);
     }
 }

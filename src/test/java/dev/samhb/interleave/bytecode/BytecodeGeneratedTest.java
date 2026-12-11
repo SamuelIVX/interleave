@@ -38,7 +38,7 @@ class BytecodeGeneratedTest {
                     try {return !matches(directory.resolve("shrink"+selected+"-"+attempt[0]++),release,source(initial,candidate));}
                     catch(Exception failure) {throw new IllegalStateException(failure);}
                 });
-                Path regression=Path.of("build/bytecode-regressions/seed-"+SEED+"-case-"+sample+"/Fixture.java");
+                Path regression=dev.samhb.interleave.TestArtifacts.path("build/bytecode-regressions/seed-"+SEED+"-case-"+sample+"/Fixture.java");
                 Files.createDirectories(regression.getParent()); Files.writeString(regression,source(initial,minimal));
                 fail("JVM/interpreter mismatch; shrunk source saved to "+regression);
             }
@@ -66,7 +66,7 @@ class BytecodeGeneratedTest {
                 int selected=sample;int[] attempt={0};
                 var minimal=shrink(operations,candidate->{try{return !matches(directory.resolve("shrink"+selected+"-"+attempt[0]++),release,heapSource(initial,candidate));}
                     catch(Exception failure){throw new IllegalStateException(failure);}});
-                Path regression=Path.of("build/bytecode-regressions/heap-seed-"+seed+"-case-"+sample+"/Fixture.java");
+                Path regression=dev.samhb.interleave.TestArtifacts.path("build/bytecode-regressions/heap-seed-"+seed+"-case-"+sample+"/Fixture.java");
                 Files.createDirectories(regression.getParent());Files.writeString(regression,heapSource(initial,minimal));
                 fail("Heap differential mismatch; saved "+regression);
             }
@@ -94,7 +94,7 @@ class BytecodeGeneratedTest {
                 int selected=sample;int[] attempt={0};
                 var minimal=shrink(operations,candidate->{try{return !matches(directory.resolve("exception-shrink"+selected+"-"+attempt[0]++),release,source(initial,candidate));}
                     catch(Exception failure){throw new IllegalStateException(failure);}});
-                Path regression=Path.of("build/bytecode-regressions/exception-seed-"+seed+"-case-"+sample+"/Fixture.java");
+                Path regression=dev.samhb.interleave.TestArtifacts.path("build/bytecode-regressions/exception-seed-"+seed+"-case-"+sample+"/Fixture.java");
                 Files.createDirectories(regression.getParent());Files.writeString(regression,source(initial,minimal));
                 fail("Exception differential mismatch; saved "+regression);
             }
@@ -122,7 +122,7 @@ class BytecodeGeneratedTest {
             int release=new int[]{17,21,26}[sample%3];
             if(!primitiveMatches(directory.resolve("primitives"+sample),release,source(initial,operations))) {
                 int selected=sample;int[] attempt={0};
-                Path regression=Path.of("build/bytecode-regressions/primitive-seed-"+seed+"-case-"+sample+"/Fixture.java");
+                Path regression=dev.samhb.interleave.TestArtifacts.path("build/bytecode-regressions/primitive-seed-"+seed+"-case-"+sample+"/Fixture.java");
                 savePrimitiveRegression(regression,initial,operations,candidate->{try{return !primitiveMatches(directory.resolve("primitive-shrink"+selected+"-"+attempt[0]++),release,source(initial,candidate));}
                     catch(Exception failure){throw new IllegalStateException(failure);}});
                 fail("Primitive differential mismatch; saved "+regression);
@@ -147,7 +147,7 @@ class BytecodeGeneratedTest {
             });
             int release=new int[]{17,21,26}[sample%3];
             if(!primitiveMatches(directory.resolve("library"+sample),release,source(initial,operations))) {
-                int selected=sample;int[] attempt={0};Path regression=Path.of("build/bytecode-regressions/library-seed-"+seed+"-case-"+sample+"/Fixture.java");
+                int selected=sample;int[] attempt={0};Path regression=dev.samhb.interleave.TestArtifacts.path("build/bytecode-regressions/library-seed-"+seed+"-case-"+sample+"/Fixture.java");
                 savePrimitiveRegression(regression,initial,operations,candidate->{try{return !primitiveMatches(directory.resolve("library-shrink"+selected+"-"+attempt[0]++),release,source(initial,candidate));}
                     catch(Exception failure){throw new IllegalStateException(failure);}});
                 fail("Library differential mismatch; saved "+regression);
@@ -172,7 +172,7 @@ class BytecodeGeneratedTest {
             }
             int release=new int[]{17,21,26}[sample%3];
             if(!primitiveMatches(directory.resolve("atomic"+sample),release,source(initial,operations))) {
-                int selected=sample;int[] attempt={0};Path regression=Path.of("build/bytecode-regressions/atomic-seed-"+seed+"-case-"+sample+"/Fixture.java");
+                int selected=sample;int[] attempt={0};Path regression=dev.samhb.interleave.TestArtifacts.path("build/bytecode-regressions/atomic-seed-"+seed+"-case-"+sample+"/Fixture.java");
                 savePrimitiveRegression(regression,initial,operations,candidate->{try{return !primitiveMatches(directory.resolve("atomic-shrink"+selected+"-"+attempt[0]++),release,source(initial,candidate));}
                     catch(Exception failure){throw new IllegalStateException(failure);}});
                 fail("Atomic differential mismatch; saved "+regression);

@@ -320,7 +320,8 @@ pitest {
     // which is the more general lever since this is also where -XX flags would go.
     jvmArgs.set(listOf("-Xmx${pitestMaxMemoryMc}m",
         "-javaagent:${mutationHarnessJar.get().archiveFile.get().asFile.absolutePath}",
-        "-Dinterleave.releaseJar=${tasks.jar.get().archiveFile.get().asFile.absolutePath}"))
+        "-Dinterleave.releaseJar=${tasks.jar.get().archiveFile.get().asFile.absolutePath}",
+        "-Dinterleave.mutationArtifacts=true"))
 
     // Must exceed the slowest covering test's normal runtime by a clear margin.
     //

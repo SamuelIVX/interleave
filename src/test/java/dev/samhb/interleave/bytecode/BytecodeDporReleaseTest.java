@@ -36,7 +36,7 @@ class BytecodeDporReleaseTest {
                 assertTrue(reason.startsWith(switch(name){case "cycle"->"CYCLIC_OR_BACKWARD_CONTROL_FLOW";case "cost"->"UNSUMMARIZED";default->"RESOURCE_BOUND_UNPROVEN";}),reason);
                 assertTrue(writer.writeMarkdown().contains(reason));
             }
-            Files.writeString(Path.of("build/bytecode-dpor-"+name+".json"),writer.writeJson());
+            Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-dpor-"+name+".json"),writer.writeJson());
             var run=InterleaveRunner.builder().strategy(Strategy.DPOR).build().runBytecode(program);
             var traces=new ArrayList<TraceRecord>();traces.addAll(run.completedTraces());traces.addAll(run.incompleteTraces());
             assertFalse(traces.isEmpty());

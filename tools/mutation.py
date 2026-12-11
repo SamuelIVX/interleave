@@ -120,6 +120,23 @@ def check_provenance(expected: dict, observed: dict) -> None:
             'Missing compiled production/tests/harness inputs')
 
 
+def worker_threads(protocol: dict) -> int:
+    """Read the bound worker policy; legacy evidence remains explicitly single-threaded."""
+    value = protocol.get('workerThreads', 1)
+    require(type(value) is int and value in (1, 2), 'Unsupported worker threads')
+    if value == 2:
+        arguments = protocol.get('childArgs', [])
+        require(isinstance(arguments, list) and all(isinstance(argument, str) for argument in arguments),
+                'Invalid childArgs: require a list of strings')
+        heaps = [argument for argument in arguments if argument.startswith('-Xmx')
+                 or argument.startswith('-XX:MaxHeapSize=')]
+        require(protocol.get('artifactIsolation') == 'process-v1'
+                and [argument for argument in arguments if argument.startswith('-Dinterleave.mutationArtifacts')]
+                    == ['-Dinterleave.mutationArtifacts=true']
+                and heaps == ['-Xmx1024m'], 'Two-thread isolation/heap policy differs')
+    return value
+
+
 def make_plan(base: str, candidate: str, base_classes: Path | str, candidate_classes: Path | str,
               base_record: dict, candidate_record: dict, mode: str = 'full', calibrate: bool = False) -> dict:
     """Plan an exact pair from successful preflights; no source files are overlaid on either revision."""
@@ -144,6 +161,9 @@ def make_plan(base: str, candidate: str, base_classes: Path | str, candidate_cla
         result['revisions'][label]['sizes'] = sizes
     require(base_record['protocol'] == candidate_record['protocol'], 'Baseline/candidate protocols differ')
     require(base_record['controller'] == candidate_record['controller'], 'Controllers differ')
+    if worker_threads(base_record['protocol']) == 2:
+        require(calibrate and mode == 'full' and base == candidate,
+                'Two-thread profile requires same-revision full calibration')
     return result
 
 
@@ -153,6 +173,12 @@ def expected_jobs(plan: dict) -> list[dict]:
     require(type(plan.get('calibrate')) is bool, 'Missing calibration intent')
     require(plan.get('mode') in ('full', 'sharded') and set(plan.get('revisions', {})) == {'baseline', 'candidate'},
             'Incomplete analysis plan')
+    counts = {worker_threads(entry['protocol']) for entry in plan['revisions'].values()}
+    require(len(counts) == 1, 'Mixed worker threads in plan')
+    if counts == {2}:
+        require(plan['calibrate'] and plan['mode'] == 'full'
+                and plan['revisions']['baseline']['revision'] == plan['revisions']['candidate']['revision'],
+                'Two-thread profile requires same-revision full calibration')
     jobs = []
     for label, entry in plan['revisions'].items():
         groups = entry['shards']
@@ -193,7 +219,7 @@ def completed_rows(directory: Path | str, record: dict) -> dict:
         return {}
     require(record.get('targets'), 'Missing executed targets')
     if record['scope'] == 'affected':
-        require(type(record.get('threads')) is int and record['threads'] == 1, 'Affected worker threads differ')
+        require(type(record.get('threads')) is int and record['threads'] == worker_threads(record.get('protocol', {})), 'Affected worker threads differ')
     report = directory / 'mutations.xml'
     require(record.get('reportHash') == fingerprint(report), 'Stale report hash')
     rows = read_report(report, STATUSES | {'EQUIVALENT'} if record['scope'] == 'default' else STATUSES)
@@ -460,6 +486,9 @@ def snapshot_inputs(root: Path | str, metadata: dict) -> dict:
 def check_metadata(metadata: dict) -> None:
     """Reject disabled history/coverage safeguards or narrowed test selection before accepting a run."""
     protocol = metadata['protocol']
+    count = worker_threads(protocol)
+    if 'threads' in metadata:
+        require(type(metadata['threads']) is int and metadata['threads'] == count, 'Resolved worker threads differ')
     require({'gradle', 'java', 'vendor', 'javaMajor', 'pit', 'junit', 'settings', 'childArgs',
              'launchJars', 'buildPlugins', 'mutablePaths', 'runtime', 'coordinatorRuntime', 'features', 'coordinatorArgs'} <= protocol.keys(),
             'Missing resolved protocol fields')
@@ -494,11 +523,15 @@ def check_checkout(root: Path | str, revision: str) -> None:
 
 def ci_run(root: Path | str, revision: str, label: str, scope: str, output: Path | str,
            targets: list[str] | None = None, shard: str = 'all', trial: str = 'acceptance',
-           expected: dict | None = None) -> dict:
+           expected: dict | None = None, threads: int = 1) -> dict:
     """Execute one fresh checked CI job; always leave failure/provenance artifacts for collection."""
     root, output = Path(root).resolve(), Path(output).resolve()
     require(os.environ.get('GITHUB_ACTIONS') == 'true', 'CI execution only; use local for Mac feedback')
     require(scope in ('build', 'default', 'affected'), 'Unknown execution scope')
+    require(type(threads) is int and threads in (1, 2), 'Unsupported worker threads')
+    if expected is not None:
+        # Affected workers derive policy from their immutable plan, never the CLI's preflight default.
+        threads = worker_threads(expected['protocol'])
     check_checkout(root, revision)
     require(not output.exists(), 'Fresh evidence directory required')
     output.mkdir(parents=True)
@@ -510,7 +543,10 @@ def ci_run(root: Path | str, revision: str, label: str, scope: str, output: Path
         command = [str(root / 'gradlew'), '--console=plain', '--no-daemon', '--no-build-cache', '--no-configuration-cache',
                    '--init-script', str(Path(__file__).with_name('mutation-inputs.init.gradle')),
                    '-PmutationMetadata=' + str(output / 'resolved.json'),
-                   '-PmutationTaskOutcomes=' + str(output / 'tasks.json')]
+                   '-PmutationTaskOutcomes=' + str(output / 'tasks.json'),
+                   '-PpitestThreads=' + str(threads), '-PpitestMaxMemoryMc=1024']
+        if trial == 'worker-probe':
+            command += ['-PmutationWorkerProbe=true']
         if expected is not None:
             save_json(output / 'expected.json', dict(expected, targets=targets))
             command += ['-PmutationExpected=' + str(output / 'expected.json'),
@@ -518,7 +554,7 @@ def ci_run(root: Path | str, revision: str, label: str, scope: str, output: Path
         # These flags limit analysis jobs, not the independently parallel existing CI gates.
         if scope == 'affected':
             require(targets, 'Use the explicit empty-shard path for an empty assignment')
-            command += ['-PpitestThreads=1', '-PpitestTargetOverride=' + ','.join(targets)]
+            command += ['-PpitestTargetOverride=' + ','.join(targets)]
         tasks = ['build', 'javadoc', 'exportMutationInputs'] if scope == 'build' else ['pitest']
         report_dir = root / 'build/reports/pitest'
         if scope != 'build' and report_dir.exists():
@@ -537,6 +573,7 @@ def ci_run(root: Path | str, revision: str, label: str, scope: str, output: Path
         require(result.returncode == 0, f'{scope} Gradle execution failed; inspect {output / "run.log"}')
         metadata = load_json(output / 'resolved.json')
         check_metadata(metadata)
+        require(worker_threads(metadata['protocol']) == threads, 'Requested worker threads differ')
         record.update(protocol=metadata['protocol'], inputs=snapshot_inputs(root, metadata),
                       targets=metadata['targets'], threads=metadata['threads'], empty=False)
         record['protocol']['harness'] = record['inputs']['harness']
@@ -548,7 +585,7 @@ def ci_run(root: Path | str, revision: str, label: str, scope: str, output: Path
             completed_rows(output, dict(record, complete=True))
         if expected is not None:
             check_provenance(expected, record)
-            require(record['targets'] == targets and record['threads'] == 1, 'Worker assignment/threads differ')
+            require(record['targets'] == targets and record['threads'] == threads, 'Worker assignment/threads differ')
         record['complete'] = True
         return record
     finally:
@@ -582,7 +619,7 @@ def candidate_reuse(directory: Path | str, revision: str, controller: str, scope
     return record
 
 
-def ensure_candidate_checks(root: Path | str, revision: str, evidence: Path | str) -> None:
+def ensure_candidate_checks(root: Path | str, revision: str, evidence: Path | str, threads: int = 1) -> None:
     """Reuse only successful exact candidate evidence; rerun absent/incompatible checks once."""
     evidence = Path(evidence).resolve()
     controller = git(Path(__file__).parent, 'rev-parse', 'HEAD')
@@ -591,6 +628,7 @@ def ensure_candidate_checks(root: Path | str, revision: str, evidence: Path | st
         directory = evidence / ('candidate-' + scope)
         try:
             record = candidate_reuse(directory, revision, controller, scope, expected)
+            require(worker_threads(record['protocol']) == threads, 'Requested worker threads differ')
         except (ValueError, OSError, KeyError, TypeError, ET.ParseError) as error:
             print(f'Rerunning candidate {scope}: {error}', flush=True)
             if directory.exists():
@@ -598,9 +636,33 @@ def ensure_candidate_checks(root: Path | str, revision: str, evidence: Path | st
                 require(not rejected.exists(), 'Previous rejected reuse diagnostics already exist')
                 rejected.parent.mkdir(parents=True, exist_ok=True)
                 directory.rename(rejected)
-            record = ci_run(root, revision, 'candidate', scope, directory)
+            record = ci_run(root, revision, 'candidate', scope, directory, threads=threads)
         if scope == 'build':
             expected = record
+
+
+def compare_worker_probes(first: Path | str, second: Path | str) -> dict:
+    """Compare exploratory one/two-thread outcomes; never emit an acceptance aggregate."""
+    records = [load_json(Path(path) / 'record.json') for path in (first, second)]
+    protocols = []
+    for record in records:
+        require(record.get('trial') == 'worker-probe' and record.get('scope') == 'affected',
+                'Not worker-probe evidence')
+        protocol = dict(record['protocol'])
+        worker_threads(protocol)
+        protocol.pop('workerThreads', None)
+        protocol.pop('artifactIsolation', None)
+        protocols.append(protocol)
+    require({record['threads'] for record in records} == {1, 2}, 'Require both worker profiles')
+    require(protocols[0] == protocols[1], 'Probe protocols differ beyond worker policy')
+    for field in ('revision', 'controller', 'inputs', 'targets'):
+        require(records[0][field] == records[1][field], 'Probe inputs differ: ' + field)
+    rows = [completed_rows(path, record) for path, record in zip((first, second), records)]
+    require(rows[0] == rows[1], 'Worker probe identities/statuses differ')
+    return {'version': 1, 'kind': 'worker-probe-only', 'revision': records[0]['revision'],
+            'counts': dict(Counter(rows[0].values())),
+            'observations': [{'threads': record['threads'], 'elapsedSeconds': record['elapsedSeconds']}
+                             for record in records]}
 
 
 def select_revisions(root: Path | str, base: str, candidate: str, head: str | None = None,
@@ -674,12 +736,14 @@ def main() -> int:
     worker.add_argument('--scope', choices=('build', 'default', 'affected'), required=True)
     worker.add_argument('--output', type=Path, required=True)
     worker.add_argument('--plan', type=Path)
+    worker.add_argument('--threads', type=int, choices=(1, 2), default=1)
     worker.add_argument('--shard', choices=('all', '0', '1', '2', '3'), default='all')
     worker.add_argument('--trial', choices=('acceptance', 'calibration-1', 'calibration-2'), default='acceptance')
     reuse = commands.add_parser('candidate-checks', help='Validate reuse or execute missing candidate preflights')
     reuse.add_argument('--checkout', type=Path, required=True)
     reuse.add_argument('--revision', required=True)
     reuse.add_argument('--evidence', type=Path, required=True)
+    reuse.add_argument('--threads', type=int, choices=(1, 2), default=1)
     verify = commands.add_parser('verify-inputs', help='Fail before PIT if resolved worker inputs differ')
     verify.add_argument('--checkout', type=Path, required=True)
     verify.add_argument('--resolved', type=Path, required=True)
@@ -689,12 +753,31 @@ def main() -> int:
     validate.add_argument('--reports', type=Path, required=True)
     validate.add_argument('--output', type=Path, required=True)
     validate.add_argument('--analysis-artifacts', type=Path)
+    probe = commands.add_parser('worker-probe', help='CI-only exploratory profile run, never acceptance')
+    probe.add_argument('--checkout', type=Path, required=True)
+    probe.add_argument('--revision', required=True)
+    probe.add_argument('--threads', type=int, choices=(1, 2), required=True)
+    probe.add_argument('--output', type=Path, required=True)
+    probe_compare = commands.add_parser('compare-worker-probes')
+    probe_compare.add_argument('--one', type=Path, required=True)
+    probe_compare.add_argument('--two', type=Path, required=True)
+    probe_compare.add_argument('--output', type=Path, required=True)
     compare = commands.add_parser('compare')
     compare.add_argument('--baseline', type=Path, required=True)
     compare.add_argument('--candidate', type=Path, required=True)
     compare.add_argument('--output', type=Path, required=True)
     compare.add_argument('--javap', default='javap')
     args = parser.parse_args()
+    if args.command == 'worker-probe':
+        require(os.environ.get('GITHUB_ACTIONS') == 'true', 'CI execution only; use local for Mac feedback')
+        require((args.checkout / 'src/main/java/dev/samhb/interleave/bytecode/BytecodeIntrinsics.java').is_file(),
+                'Selected revision lacks the BytecodeIntrinsics probe population')
+        ci_run(args.checkout, args.revision, 'candidate', 'affected', args.output,
+               ['dev.samhb.interleave.bytecode.BytecodeIntrinsics'], trial='worker-probe', threads=args.threads)
+        return 0
+    if args.command == 'compare-worker-probes':
+        save_json(args.output, compare_worker_probes(args.one, args.two))
+        return 0
     if args.command == 'local':
         return local_run(args.repo, args.classes)
     if args.command == 'select':
@@ -707,7 +790,7 @@ def main() -> int:
         emit_output('required', str(selection['required']).lower())
         return 0
     if args.command == 'candidate-checks':
-        ensure_candidate_checks(args.checkout, args.revision, args.evidence)
+        ensure_candidate_checks(args.checkout, args.revision, args.evidence, args.threads)
         return 0
     if args.command == 'verify-inputs':
         metadata = load_json(args.resolved)
@@ -718,7 +801,7 @@ def main() -> int:
                     'controller': git(Path(__file__).parent, 'rev-parse', 'HEAD')}
         expected = load_json(args.expected)
         check_provenance(expected, observed)
-        require(metadata['targets'] == expected['targets'] and metadata['threads'] == 1, 'Worker assignment/threads differ')
+        require(metadata['targets'] == expected['targets'] and metadata['threads'] == worker_threads(expected['protocol']), 'Worker assignment/threads differ')
         return 0
     if args.command == 'plan':
         plan = make_plan(args.base, args.candidate, args.base_classes, args.candidate_classes,
@@ -749,7 +832,7 @@ def main() -> int:
                 print('Validated planned empty assignment; PIT was not executed')
                 return 0
         record = ci_run(args.checkout, args.revision, args.label, args.scope, args.output, targets, args.shard,
-                        args.trial, entry if args.scope == 'affected' else None)
+                        args.trial, entry if args.scope == 'affected' else None, args.threads)
         if args.scope == 'affected':
             check_provenance(entry, record)
         return 0

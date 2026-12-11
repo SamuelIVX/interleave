@@ -71,9 +71,9 @@ class DeclarativeSymmetryRunTest {
                 var partial=InterleaveRunner.builder().strategy(strategy).symmetryReduction(true).maxStates(limit).build().run(model.program());
                 assertTrue(partial.limitExceeded());assertTrue(partial.resourcePrefix().isEmpty());
                 assertEquals(limit,partial.statesExplored());
-                if(strategy==Strategy.DFS)java.nio.file.Files.writeString(Path.of("build/declarative-symmetry-resource-"+limit+".json"),partial.toJson());
+                if(strategy==Strategy.DFS)java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/declarative-symmetry-resource-"+limit+".json"),partial.toJson());
             }
-            if(strategy==Strategy.DFS)java.nio.file.Files.writeString(Path.of("build/declarative-symmetry-completed.json"),runner.run(model.program()).toJson());
+            if(strategy==Strategy.DFS)java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/declarative-symmetry-completed.json"),runner.run(model.program()).toJson());
         }
     }
 

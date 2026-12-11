@@ -6,6 +6,11 @@ import org.gradle.jvm.toolchain.JavaLanguageVersion
 gradle.projectsEvaluated {
     def project = gradle.rootProject
     def pit = project.tasks.named('pitest').get()
+    // Apply the same execution policy to both immutable revisions; older one-thread tests ignore it.
+    if (!pit.childProcessJvmArgs.getOrElse([]).contains('-Dinterleave.mutationArtifacts=true'))
+        pit.childProcessJvmArgs.add('-Dinterleave.mutationArtifacts=true')
+    // Probe-only GC observations use the same logging policy in both worker profiles.
+    if (project.findProperty('mutationWorkerProbe') == 'true') pit.childProcessJvmArgs.add('-Xlog:gc')
     // Copy public fork options to a disabled scratch task; inspecting them must not mutate PIT.
     def coordinatorOptions = project.tasks.register('_mutationCoordinatorOptions', org.gradle.api.tasks.JavaExec) {
         enabled = false
@@ -63,6 +68,11 @@ gradle.projectsEvaluated {
                 it.startsWith('-Dinterleave.releaseJar=') ? '-Dinterleave.releaseJar=release-jar' : it
             }
             // JavaExec resolves its default executable lazily; inspect its actual launcher provider.
+            def isolated = childArgs.findAll { it.startsWith('-Dinterleave.mutationArtifacts') } ==
+                ['-Dinterleave.mutationArtifacts=true'] &&
+                project.file('build/classes/java/test/dev/samhb/interleave/TestArtifacts.class').isFile()
+            if (pit.threads.get() == 2 && !isolated)
+                throw new GradleException('Two-thread calibration requires process-owned test artifacts')
             def coordinatorJava = pit.executable ?: pit.javaLauncher.get().executablePath.asFile.absolutePath
             def actualJava = pit.jvmPath.isPresent() ? pit.jvmPath.get().asFile.absolutePath : coordinatorJava
             def runtimeIdentity = { executable ->
@@ -92,7 +102,8 @@ gradle.projectsEvaluated {
             def value = [protocol: [gradle: gradle.gradleVersion, java: launcher.javaRuntimeVersion,
                 vendor: launcher.vendor, javaMajor: launcher.languageVersion.asInt(),
                 pit: extension.pitestVersion.get(), junit: extension.junit5PluginVersion.get(),
-                settings: settings, features: pit.features.getOrElse([]).toList() + (pit.additionalFeatures ?: []),
+                settings: settings, workerThreads: pit.threads.get(),
+                artifactIsolation: pit.threads.get() == 2 && isolated ? 'process-v1' : 'not-required', features: pit.features.getOrElse([]).toList() + (pit.additionalFeatures ?: []),
                 childArgs: childArgs, coordinatorArgs: coordinatorArgs,
                 launchJars: orderedClasspath(pit.launchClasspath),
                 buildPlugins: files(project.buildscript.configurations.classpath),

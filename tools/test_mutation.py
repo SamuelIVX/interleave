@@ -327,6 +327,20 @@ class PlanningTest(unittest.TestCase):
         ]
         self.assertEqual(expected, groups)
 
+    def test_worker_probe_rejects_local_and_missing_populations_before_launch(self):
+        """The real command rejects local use and legacy empty inputs without starting Gradle."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            command = [sys.executable, str(Path(mutation.__file__)), 'worker-probe',
+                       '--checkout', str(root), '--revision', 'a' * 40, '--threads', '2',
+                       '--output', str(root / 'evidence')]
+            for remote, message in ((False, 'CI execution only'), (True, 'lacks the BytecodeIntrinsics')):
+                environment = dict(os.environ);environment['GITHUB_ACTIONS'] = 'true' if remote else 'false'
+                result = subprocess.run(command, env=environment, text=True, capture_output=True)
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn(message, result.stderr)
+                self.assertFalse((root / 'evidence').exists())
+
     def test_changed_tests_cannot_reuse_another_class_old_kills(self):
         """Even a class's unchanged production bytes do not make an old test result fresh."""
         expected = {'revision': 'a' * 40, 'protocol': {'tests': ['dev.samhb.interleave.*']},
@@ -684,6 +698,91 @@ class AggregateTest(unittest.TestCase):
         self.assertEqual({'KILLED': 2}, result['counts'])
         self.assertEqual(self.records['candidate']['inputs']['production'],
                          mutation.class_inventory(self.root / 'validated/candidate/classes'))
+
+    def test_worker_probe_comparison_cannot_hide_changed_inputs_or_statuses(self):
+        """Exploratory comparison allows only worker policy differences and never creates acceptance."""
+        import copy
+        first = self.reports / 'candidate-affected-all-acceptance'
+        second = self.root / 'probe-two'
+        shutil.copytree(first, second)
+        for directory, count in ((first, 1), (second, 2)):
+            record = mutation.load_json(directory / 'record.json')
+            record.update(trial='worker-probe', threads=count, elapsedSeconds=10.0)
+            record['protocol'].update(workerThreads=count, artifactIsolation='process-v1',
+                                      childArgs=['-Dinterleave.mutationArtifacts=true', '-Xmx1024m'])
+            mutation.save_json(directory / 'record.json', record)
+        result = mutation.compare_worker_probes(first, second)
+        self.assertEqual('worker-probe-only', result['kind'])
+        self.assertEqual({'KILLED': 2}, result['counts'])
+        original = mutation.load_json(second / 'record.json')
+        for field, value in [('revision', 'd' * 40), ('inputs', {}), ('trial', 'acceptance')]:
+            changed = copy.deepcopy(original);changed[field] = value
+            mutation.save_json(second / 'record.json', changed)
+            with self.assertRaises(ValueError):
+                mutation.compare_worker_probes(first, second)
+        for change in ('threads', 'protocol'):
+            changed = copy.deepcopy(original)
+            if change == 'threads':
+                changed['threads'] = 1
+            else:
+                changed['protocol']['features'] = ['different']
+            mutation.save_json(second / 'record.json', changed)
+            with self.assertRaises(ValueError):
+                mutation.compare_worker_probes(first, second)
+        mutation.save_json(second / 'record.json', original)
+        report = second / 'mutations.xml'
+        report.write_text(report.read_text().replace('KILLED', 'SURVIVED', 1))
+        original['reportHash'] = mutation.fingerprint(report)
+        mutation.save_json(second / 'record.json', original)
+        log = second / 'run.log'
+        log.write_text(log.read_text().replace('mutations Killed 2', 'mutations Killed 1'))
+        with self.assertRaisesRegex(ValueError, 'identities/statuses differ'):
+            mutation.compare_worker_probes(first, second)
+
+    def test_two_thread_profile_is_bound_and_calibration_only(self):
+        """Experimental workers require isolated outputs, fixed heaps and one-revision full calibration."""
+        import copy
+        records = copy.deepcopy(self.records)
+        for record in records.values():
+            record['revision'] = 'a' * 40
+            record['protocol'].update(workerThreads=2, artifactIsolation='process-v1',
+                                     childArgs=['-Dinterleave.mutationArtifacts=true', '-Xmx1024m'])
+        arguments = ('a' * 40, 'a' * 40, self.reports / 'baseline-build/classes',
+                     self.reports / 'candidate-build/classes', records['baseline'], records['candidate'])
+        plan = mutation.make_plan(*arguments, mode='full', calibrate=True)
+        self.assertEqual(10, len(mutation.matrix_jobs(plan)['include']))
+        with self.assertRaisesRegex(ValueError, 'calibration'):
+            mutation.make_plan(*arguments, mode='full', calibrate=False)
+        different = copy.deepcopy(records['candidate']);different['revision'] = 'b' * 40
+        with self.assertRaisesRegex(ValueError, 'same-revision'):
+            mutation.make_plan('a' * 40, 'b' * 40, arguments[2], arguments[3],
+                               records['baseline'], different, mode='full', calibrate=True)
+        broken = copy.deepcopy(plan)
+        broken['revisions']['candidate']['protocol']['workerThreads'] = 1
+        with self.assertRaisesRegex(ValueError, 'Mixed worker threads'):
+            mutation.expected_jobs(broken)
+        for field, value in [('artifactIsolation', 'legacy'), ('childArgs', ['-Xmx1024m']),
+                             ('childArgs', ['-Dinterleave.mutationArtifacts=true', '-Xmx1024m', '-Xmx2048m']),
+                             ('childArgs', [None]), ('childArgs', '-Xmx1024m'),
+                             ('childArgs', ['-Dinterleave.mutationArtifacts=true', '-Dinterleave.mutationArtifacts=false', '-Xmx1024m']),
+                             ('workerThreads', True), ('workerThreads', 3)]:
+            broken = copy.deepcopy(records['baseline']['protocol']);broken[field] = value
+            with self.assertRaises(ValueError):
+                mutation.worker_threads(broken)
+
+    def test_worker_metadata_rejects_clamping_or_forged_count(self):
+        """Requested parallelism cannot conceal a different resolved PIT task."""
+        metadata = resolved_fixture()
+        metadata['protocol'].update(workerThreads=2, artifactIsolation='process-v1',
+                                    childArgs=['-Dinterleave.mutationArtifacts=true', '-Xmx1024m'])
+        metadata['threads'] = 1
+        with self.assertRaisesRegex(ValueError, 'Resolved worker threads'):
+            mutation.check_metadata(metadata)
+        metadata['threads'] = 2
+        mutation.check_metadata(metadata)
+        metadata['threads'] = True
+        with self.assertRaisesRegex(ValueError, 'Resolved worker threads'):
+            mutation.check_metadata(metadata)
 
     def test_nonempty_affected_records_bind_the_one_minion_policy(self):
         """A changed effective worker count is not the calibrated execution policy."""

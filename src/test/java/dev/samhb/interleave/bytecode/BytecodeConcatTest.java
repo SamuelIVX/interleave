@@ -32,7 +32,7 @@ class BytecodeConcatTest {
         assertEquals("[null:X7-81.5-0.0:b]",BytecodeStrings.text(state,(Ref)state.fixtureField("value")));
         var result=InterleaveRunner.builder().build().runBytecode(program);
         assertTrue(result.completedTraces().getFirst().bytecodeEvidence().transitions().stream().flatMap(t->t.operations().stream()).anyMatch(op->"INVOKEDYNAMIC".equals(op.opcode())));
-        Files.createDirectories(Path.of("build"));Files.writeString(Path.of("build/bytecode-library-concat.json"),result.toJson());
+        Files.createDirectories(Path.of("build"));Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-library-concat.json"),result.toJson());
     }
 
     /** Unsupported Object conversion and bootstrap constants reject at the actual concat callsite.
@@ -83,7 +83,7 @@ class BytecodeConcatTest {
         var result=InterleaveRunner.builder().build().runBytecode(program);var trace=result.incompleteTraces().getFirst();
         assertEquals(2600000005L,trace.bytecodeEvidence().terminal().cutoff().required());
         assertEquals(trace.states(),new TraceReplayer().replayBytecode(program,TraceRecord.fromJson(trace.toJson())).states());
-        Files.createDirectories(Path.of("build"));Files.writeString(Path.of("build/bytecode-library-large-cutoff.json"),result.toJson());
+        Files.createDirectories(Path.of("build"));Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-library-large-cutoff.json"),result.toJson());
     }
 
     /** A normal concat charges exact result units and conversions, with no short-call effects.

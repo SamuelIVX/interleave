@@ -39,20 +39,20 @@ class BytecodeAtomicReleaseTest {
             }
             assertTamperingRejected(program,trace);
             String suffix=strategy==Strategy.DPOR ? "-dpor" : strategy==Strategy.CONTEXT_BOUNDED ? "-cbs" : "";
-            Files.writeString(Path.of("build/bytecode-atomic"+suffix+".json"),result.toJson());
+            Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-atomic"+suffix+".json"),result.toJson());
         }
         var report=new ReportWriter(new BenchmarkHarness(10000,1,Set.of(StoreType.EXACT),Set.of("DPOR")).runBytecode(program));
         assertTrue(report.writeMarkdown().contains("UNSUMMARIZED_ATOMIC_EFFECTS"));
-        Files.writeString(Path.of("build/bytecode-atomic-report.json"),report.writeJson());
+        Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-atomic-report.json"),report.writeJson());
         var cli=BytecodeReleaseTest.cli(directory,"--bytecode","Fixture","--class-path",classes.toString(),"--strategy","DPOR","--json");
         assertEquals(0,cli.getKey(),cli.getValue());assertTrue(cli.getValue().contains("BYTECODE-SC-6"));
-        assertTrue(cli.getValue().contains("UNSUMMARIZED_ATOMIC_EFFECTS"));Files.writeString(Path.of("build/bytecode-atomic-cli.json"),cli.getValue());
+        assertTrue(cli.getValue().contains("UNSUMMARIZED_ATOMIC_EFFECTS"));Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-atomic-cli.json"),cli.getValue());
         var limits=new BytecodeLimits(4,128,8192,32,64,256,4096,128,8192,1024);
         var bounded=BytecodeProgramLoader.load(classes,"Fixture",limits);
         var cutoff=InterleaveRunner.builder().strategy(Strategy.DPOR).build().runBytecode(bounded);
         assertTrue(cutoff.hasIncomplete());assertTrue(cutoff.completedTraces().isEmpty());
         var prefix=cutoff.incompleteTraces().getFirst();assertEquals(prefix.states(),new TraceReplayer().replayBytecode(bounded,prefix).states());
-        Files.writeString(Path.of("build/bytecode-atomic-cutoff.json"),cutoff.toJson());
+        Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/bytecode-atomic-cutoff.json"),cutoff.toJson());
     }
 
     /** Tampering with current payload, expected operand or recorded CAS result is rejected.

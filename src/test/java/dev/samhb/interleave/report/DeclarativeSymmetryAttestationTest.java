@@ -56,7 +56,7 @@ class DeclarativeSymmetryAttestationTest {
             assertCommittedFailureStates(row.failingTrace().orElseThrow().length(),row.states());
         }
         java.nio.file.Files.createDirectories(java.nio.file.Path.of("build"));
-        java.nio.file.Files.writeString(java.nio.file.Path.of("build/declarative-symmetry-failure-report.json"),new ReportWriter(rows,List.of(model)).writeJson());
+        java.nio.file.Files.writeString(dev.samhb.interleave.TestArtifacts.path("build/declarative-symmetry-failure-report.json"),new ReportWriter(rows,List.of(model)).writeJson());
         for(var strategy:dev.samhb.interleave.Strategy.values())for(int limit:List.of(0,3)) {
             var result=dev.samhb.interleave.InterleaveRunner.builder().strategy(strategy).symmetryReduction(true)
                 .maxStates(limit).invariant(model.invariant().orElseThrow()).build().run(model.program());
@@ -64,7 +64,7 @@ class DeclarativeSymmetryAttestationTest {
             assertFalse(result.failingTraces().isEmpty());
             for(var trace:result.failingTraces())assertCommittedFailureStates(trace.threadIds().size(),trace.states());
             if(strategy==dev.samhb.interleave.Strategy.DFS && limit==0)java.nio.file.Files.writeString(
-                java.nio.file.Path.of("build/declarative-symmetry-failure-library.json"),result.toJson());
+                dev.samhb.interleave.TestArtifacts.path("build/declarative-symmetry-failure-library.json"),result.toJson());
         }
         var original=rows.getFirst().failingTrace().orElseThrow();
         var legacy=new TraceReplayer().replay(model.program(),original);
