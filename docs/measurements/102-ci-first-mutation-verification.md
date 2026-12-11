@@ -829,3 +829,61 @@ conflicting heap overrides. Final70Python checks and final real exporter/GC poli
 unchanged Java/PIT/browser gates are not repeated for these narrow validation follow-ups. The two
 workflow files pass Actionlint after adding early failure diagnostics. Review evidence is recorded
 through agent-setup. Remote probe, resource characterization and full calibration remain pending.
+
+
+## F03 probe correction after run48718707027
+
+The [first worker probe](https://github.com/SamuelIVX/interleave/actions/runs/48718707027) succeeded
+in exact comparison at a49c218:411mutants,355KILLED/44SURVIVED/12NO_COVERAGE, no error statuses.
+One thread318.056s; two threads488.974s. Coverage took1m48s/2m24s; mutation analysis3m02s/5m02s.
+Both logs say Created1mutation test units and Running1units. The single-class probe was a design
+mistake: it cannot establish parallel mutation throughput or concurrent output safety. Its results
+remain valid scoped outcome observations, not speedup evidence. Different fresh runners and early
+kill ordering limit timing inference; executed test counts3815/3605 do not indicate narrowed tests.
+
+The correction starts from fresh maina49c218 in interleave-multi-unit-probe. It selects complete
+BytecodeIntrinsics and BytecodeLoader populations, preserves every operator/eligible test and
+requires multiple real units/classes. It samples only mutation-minion JVMs on a dedicated Ubuntu
+runner, retaining bounded CPU-progress/RSS observations without command lines. PID/start-time
+identity prevents reuse from inventing progress. CPU advancement in a shared sampling window is
+observable process overlap, not an instruction scheduling trace. Collection errors cannot validate
+parallelism. Activity files are hash-bound to records and included in probe-only comparison output.
+Routine acceptance is unchanged; no local two-thread execution or full calibration is introduced.
+
+The exact entry point is verified against the pinned upstream
+[MutationTestMinion source](https://github.com/hcoles/pitest/blob/1.30.0/pitest/src/main/java/org/pitest/mutationtest/execute/MutationTestMinion.java).
+The original downloaded probe evidence is preserved in sibling
+interleave-101-evidence/worker-probe48718707027, including ANALYSIS.md. Replaying those actual
+records through the corrected comparison rejects them: Probe requires multiple mutated classes.
+Target names or a threads2label can no longer make a single-unit run a valid parallel experiment.
+
+Validation and actual CodeRabbit review disposition will be recorded before publication. New Linux
+sampler behavior is tested with real procfs-shaped filesystem inputs and real bounded child
+processes on the Mac, not represented as measured Linux/parallel performance. Remote results and
+full adoption/calibration gates remain pending. Publish the PR link and stop.
+
+
+### Correction verification and review
+
+Fresh unchanged-main Python baseline passes70checks (8.219s). The final correction passes78checks
+(10.262s), including one-unit rejection, exact matching/report checks, changed activity, idle/missing
+progress, PID reuse, forged same-PID witness rejection and collection failure. A real subprocess
+success test uses two bounded child writers updating separate procfs-shaped counters atomically,
+then validates a two-process progress witness through the complete run loop. These are correctness
+checks, not Linux/PIT parallel measurements. Actual original probe records are independently
+rejected by the corrected comparer; all older observations remain preserved.
+
+Actual CodeRabbit CLI0.8.1 completed the seven-file review with one trivial finding: add that full
+success-path subprocess test. It was addressed and the final78checks pass. Narrow follow-ups also
+preserve log-derived unit counts, reject forged/error evidence, and record runner capacity. The
+workflow schema/expression checks pass Actionlint; local links/whitespace/staged-secret checks pass.
+Sequential connected-code review traced sampling, CPU counter identity, result/error preservation
+and acceptance separation. No ordinary review substitutes for the completed CLI gate, and no
+repeat CLI loop is needed for these small verified follow-ups. Agent-setup records the evidence.
+
+Local evidence is archived in sibling interleave-101-evidence/multi-unit-worker-probe: fresh baseline
+and final Python logs, completed CodeRabbit NDJSON and final source hashes. No Java source/tests or Gradle build configuration changed; only the probe population and its
+observation tooling changed. Unchanged Gradle/Javadoc/full mutation/browser checks were not
+repeated locally. The independent source/probe correction does not weaken required remote CI.
+No local two-thread run, remote probe, full calibration or routine two-thread adoption is claimed.
+After merge/continuation authorization, run the corrected probe first; publish this PR and stop.

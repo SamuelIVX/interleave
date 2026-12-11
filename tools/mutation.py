@@ -19,6 +19,7 @@ import sys
 import time
 import zipfile
 import xml.etree.ElementTree as ET
+import mutation_probe
 
 from mutation_evidence import STATUSES, require, read_report, normalized_code, compiled_methods, compare_methods
 SCOPE = ('dev.samhb.interleave.bytecode.*', 'dev.samhb.interleave.BytecodeTraceJson*',
@@ -28,6 +29,8 @@ SCOPE = ('dev.samhb.interleave.bytecode.*', 'dev.samhb.interleave.BytecodeTraceJ
          'dev.samhb.interleave.report.BenchmarkHarness*', 'dev.samhb.interleave.report.BenchmarkResult*',
          'dev.samhb.interleave.report.ReportWriter*', 'dev.samhb.interleave.report.SoundnessAttestation*',
          'dev.samhb.interleave.cli.Main*')
+PROBE_SCOPE = ('dev.samhb.interleave.bytecode.BytecodeIntrinsics',
+               'dev.samhb.interleave.bytecode.BytecodeLoader')
 DEFAULT_SCOPE = ('dev.samhb.interleave.state.*', 'dev.samhb.interleave.cb.*')
 
 
@@ -560,7 +563,13 @@ def ci_run(root: Path | str, revision: str, label: str, scope: str, output: Path
         if scope != 'build' and report_dir.exists():
             shutil.rmtree(report_dir)
         with (output / 'run.log').open('w') as log:
-            result = subprocess.run(command + tasks, cwd=root, stdout=log, stderr=subprocess.STDOUT)
+            if trial == 'worker-probe':
+                activity = output / 'worker-activity.json'
+                result = mutation_probe.run(command + tasks, root, log,
+                                            lambda value: save_json(activity, value))
+                record['workerActivityHash'] = fingerprint(activity)
+            else:
+                result = subprocess.run(command + tasks, cwd=root, stdout=log, stderr=subprocess.STDOUT)
         record['exit'] = result.returncode
         if scope != 'build':
             report = report_dir / 'mutations.xml'
@@ -641,6 +650,34 @@ def ensure_candidate_checks(root: Path | str, revision: str, evidence: Path | st
             expected = record
 
 
+def probe_activity(directory: Path | str, record: dict) -> dict:
+    """Require multiple actual mutation units and observed one/two-minion CPU progress."""
+    directory = Path(directory)
+    counts = re.findall(r'Created (\d+) mutation test units\s*$',
+                        (directory / 'run.log').read_text(), re.M)
+    require(len(counts) == 1 and int(counts[0]) >= 2, 'Probe requires multiple mutation test units')
+    path = directory / 'worker-activity.json'
+    require(record.get('workerActivityHash') == fingerprint(path), 'Stale/missing worker activity')
+    activity = load_json(path)
+    require(type(activity.get('version')) is int and activity['version'] == 1
+            and 'collectionError' in activity and activity.get('kind') == 'dedicated-runner-procfs'
+            and activity.get('collectionError') is None, 'Invalid/incomplete worker activity')
+    require(type(activity.get('peakProgressingMinions')) is int
+            and activity['peakProgressingMinions'] == record['threads'], 'Requested workers were not observed progressing')
+    if record['threads'] == 2:
+        witness = activity.get('overlapWitness')
+        require(type(activity.get('overlapWindows')) is int and activity['overlapWindows'] > 0
+                and isinstance(witness, dict) and len(witness.get('minions', [])) == 2,
+                'Missing overlapping mutation-minion evidence')
+        processes = witness['minions']
+        require(len({item['pid'] for item in processes}) == 2
+                and all(all(type(item.get(field)) is int and item[field] >= 0
+                            for field in ('pid', 'startTicks', 'beforeTicks', 'afterTicks'))
+                        and item['pid'] > 0 and item['afterTicks'] > item['beforeTicks'] for item in processes),
+                'Invalid overlapping progress witness')
+    return {**activity, 'mutationUnits': int(counts[0])}
+
+
 def compare_worker_probes(first: Path | str, second: Path | str) -> dict:
     """Compare exploratory one/two-thread outcomes; never emit an acceptance aggregate."""
     records = [load_json(Path(path) / 'record.json') for path in (first, second)]
@@ -659,10 +696,13 @@ def compare_worker_probes(first: Path | str, second: Path | str) -> dict:
         require(records[0][field] == records[1][field], 'Probe inputs differ: ' + field)
     rows = [completed_rows(path, record) for path, record in zip((first, second), records)]
     require(rows[0] == rows[1], 'Worker probe identities/statuses differ')
+    require(len({key[0] for key in rows[0]}) >= 2, 'Probe requires multiple mutated classes')
+    activity = [probe_activity(path, record) for path, record in zip((first, second), records)]
     return {'version': 1, 'kind': 'worker-probe-only', 'revision': records[0]['revision'],
             'counts': dict(Counter(rows[0].values())),
-            'observations': [{'threads': record['threads'], 'elapsedSeconds': record['elapsedSeconds']}
-                             for record in records]}
+            'observations': [{'threads': record['threads'], 'elapsedSeconds': record['elapsedSeconds'],
+                              'activity': observed}
+                             for record, observed in zip(records, activity)]}
 
 
 def select_revisions(root: Path | str, base: str, candidate: str, head: str | None = None,
@@ -770,10 +810,11 @@ def main() -> int:
     args = parser.parse_args()
     if args.command == 'worker-probe':
         require(os.environ.get('GITHUB_ACTIONS') == 'true', 'CI execution only; use local for Mac feedback')
-        require((args.checkout / 'src/main/java/dev/samhb/interleave/bytecode/BytecodeIntrinsics.java').is_file(),
-                'Selected revision lacks the BytecodeIntrinsics probe population')
+        for name in PROBE_SCOPE:
+            require((args.checkout / ('src/main/java/' + name.replace('.', '/') + '.java')).is_file(),
+                    'Selected revision lacks the ' + name.rsplit('.', 1)[-1] + ' probe population')
         ci_run(args.checkout, args.revision, 'candidate', 'affected', args.output,
-               ['dev.samhb.interleave.bytecode.BytecodeIntrinsics'], trial='worker-probe', threads=args.threads)
+               list(PROBE_SCOPE), trial='worker-probe', threads=args.threads)
         return 0
     if args.command == 'compare-worker-probes':
         save_json(args.output, compare_worker_probes(args.one, args.two))
