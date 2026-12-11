@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: Intrinsic registry PIT with ${{ matrix.threads }} threads
+    name: Multi-unit PIT with ${{ matrix.threads }} threads
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -27,6 +27,18 @@ jobs:
           mkdir -p evidence
           printf '%s\n' 'Exploratory worker probe; not acceptance evidence.' > evidence/context.txt
           test "$DISPATCH_REF" = refs/heads/main
+      - name: Record runner capacity for timing interpretation
+        run: |
+          {
+            uname -sr
+            nproc
+            lscpu
+            awk '/^Cpus_allowed_list:/' /proc/self/status
+            for setting in cpu.max memory.max; do
+              printf '%s: ' "$setting"
+              if [ -r "/sys/fs/cgroup/$setting" ]; then cat "/sys/fs/cgroup/$setting"; else echo unavailable; fi
+            done
+          } > evidence/runner-capacity.txt
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: controller
@@ -47,7 +59,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '26'
-      - name: Execute complete intrinsic registry population
+      - name: Execute complete intrinsic and loader populations
         env:
           REVISION: ${{ inputs.revision }}
           THREADS: ${{ matrix.threads }}
@@ -74,7 +86,7 @@ jobs:
         with:
           pattern: worker-probe-*
           path: probes
-      - name: Compare exact identities and assertion-backed statuses
+      - name: Compare exact outcomes and require observed worker activity
         run: python3 tools/mutation.py compare-worker-probes --one probes/worker-probe-1/execution --two probes/worker-probe-2/execution --output comparison/worker-probe.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

@@ -608,10 +608,10 @@ experiment. Further logging/process/oracle optimization and future feature-table
 ### Exploratory probe interface
 
 The manual `Mutation worker probe` workflow is a prerequisite experiment, not acceptance. It runs
-all BytecodeIntrinsics mutants with every configured eligible test/operator at one and two threads
+all BytecodeIntrinsics and BytecodeLoader mutants with every configured eligible test/operator at one and two threads
 on the same immutable revision, with separate fresh runners/outputs and matrix concurrency1. This
-small population exercises the reported registry timeout plus survivor work; it is not a full
-BytecodeLoader or whole-project performance proxy. CLI `worker-probe` is CI-only; trial identity
+two-class population exercises the reported registry timeout plus loader survivor work. It is not
+a whole-project performance proxy. CLI `worker-probe` is CI-only; trial identity
 worker-probe cannot fill any acceptance assignment. `compare-worker-probes` permits only the bound
 worker-count/isolation differences, requires identical revision/controller/inputs/targets and exact
 identity/status equality, and emits kind worker-probe-only rather than an acceptance aggregate.
@@ -621,3 +621,49 @@ measure summed concurrent resident memory. Retain raw logs, all failed trials an
 resource conditions. A successful small probe permits further measurements; it cannot adopt the
 profile or certify full calibration. A reverse-order run is required if runner variability leaves
 the performance observation inconclusive. Main-only dispatch and immutable ancestry checks apply.
+
+
+### F03 correction — Require a genuinely multi-unit worker probe
+
+Run48718707027 on a49c218 preserved all411outcomes (355K/44S/12NC), but both logs report one
+mutation unit. Configured two threads therefore did not establish parallel mutation throughput.
+Its318.056s/488.974s observations remain historical; never select them as parallel speed evidence.
+
+- The fixed probe selection SHALL include the complete BytecodeIntrinsics and BytecodeLoader
+  classes, without narrowing eligible tests, methods or operators. Both source populations must
+  exist before launch. Exact outcome and protocol/input comparison remain mandatory.
+- A successful comparison SHALL require at least two actual mutation units in PIT's final unit
+  summary and at least two mutated classes in the completed report. Missing/changed summary format
+  is unproven evidence, not permission to assume one unit per selected name.
+- On dedicated GitHub-hosted Ubuntu runners, probe-only monitoring SHALL sample procfs every
+  nominal250ms while Gradle runs. Match the Java mutation-minion main class from pinned PIT1.30.0;
+  exclude coverage/oracle JVMs. Do not store or print command lines. No other PIT invocation may
+  share this runner; detached Gradle JVMs make inferred launcher ancestry insufficient here.
+- Bind each minion's PID and kernel start time to its user/system CPU ticks. A progress window
+  requires positive CPU deltas for the same live identity in consecutive samples. PID reuse,
+  missing samples and idle/terminated processes cannot supply progress. Retain bounded summary
+  counters and one two-minion witness with sampling-window elapsed times and before/after ticks.
+- Require one progressing minion in the one-thread arm and two, with a valid overlapping witness,
+  in the two-thread arm. Configuration alone is insufficient. This establishes observed process
+  CPU progress within a shared sampling window, not simultaneous execution at instruction precision
+  or proof of deterministic parallel correctness. Busy GC/startup is included in process CPU work.
+- Hash-bind worker-activity.json to the execution record and reject stale, missing or failed
+  collection. Collection failures preserve the engine result/log and explicit error; they cannot
+  validate worker overlap. Routine acceptance remains on its existing subprocess path and policy.
+- Report the sampled sum of minion RSS separately: it excludes Gradle/coordinator/oracle processes,
+  can miss peaks between samples and double-counts shared pages. Neither it nor GNU time is a
+  complete concurrent-memory census. No whole-run memory or speed guarantee follows from it.
+
+Retain all previous probe evidence. Validate one-unit rejection against the real completed first
+probe, then test procfs parsing, excluded JVMs, PID reuse, empty samples, true/idle progress, real
+child completion and collector failures through filesystem/process fixtures. Use diagnosing-bugs,
+codebase-design/ponytail-review and actual CodeRabbit review. No Java production behavior changes;
+Python/config checks are the local gate. Existing local Gradle limits remain binding if needed.
+After merge, run the corrected remote probe before considering full calibration; no automatic
+adoption or follow-up dispatch in this correction PR. Actual Linux/parallel performance remains a
+remote gate rather than a claim based on Mac procfs fixtures.
+
+
+Preserve per-run kernel, logical CPU/CPU-model and cgroup CPU/memory limits alongside activity
+observations. Runner capacity differences require interpretation before attributing elapsed changes
+to worker count. Missing cgroup files are explicitly marked unavailable, not treated as unlimited.

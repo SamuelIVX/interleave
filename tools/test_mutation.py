@@ -710,6 +710,14 @@ class AggregateTest(unittest.TestCase):
             record.update(trial='worker-probe', threads=count, elapsedSeconds=10.0)
             record['protocol'].update(workerThreads=count, artifactIsolation='process-v1',
                                       childArgs=['-Dinterleave.mutationArtifacts=true', '-Xmx1024m'])
+            (directory / 'run.log').write_text((directory / 'run.log').read_text() + 'Created 2 mutation test units\n')
+            activity = {'version': 1, 'kind': 'dedicated-runner-procfs', 'collectionError': None,
+                        'peakProgressingMinions': count, 'overlapWindows': count - 1,
+                        'overlapWitness': {'minions': [
+                            {'pid': 20, 'startTicks': 10, 'beforeTicks': 0, 'afterTicks': 1},
+                            {'pid': 21, 'startTicks': 11, 'beforeTicks': 1, 'afterTicks': 2}]} if count == 2 else None}
+            mutation.save_json(directory / 'worker-activity.json', activity)
+            record['workerActivityHash'] = mutation.fingerprint(directory / 'worker-activity.json')
             mutation.save_json(directory / 'record.json', record)
         result = mutation.compare_worker_probes(first, second)
         self.assertEqual('worker-probe-only', result['kind'])
@@ -738,6 +746,45 @@ class AggregateTest(unittest.TestCase):
         log.write_text(log.read_text().replace('mutations Killed 2', 'mutations Killed 1'))
         with self.assertRaisesRegex(ValueError, 'identities/statuses differ'):
             mutation.compare_worker_probes(first, second)
+
+    def test_single_unit_probe_is_rejected_from_actual_failure_shape(self):
+        """The original completed probe's one-unit log cannot establish a parallel comparison."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            (path / 'run.log').write_text('Created 1 mutation test units in pre scan\nCreated 1 mutation test units\n')
+            with self.assertRaisesRegex(ValueError, 'multiple mutation test units'):
+                mutation.probe_activity(path, {'threads': 2})
+
+    def test_unobserved_parallelism_and_changed_activity_fail(self):
+        """Two configured workers and two units are insufficient without observed CPU progress."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            (path / 'run.log').write_text('Created 2 mutation test units\n')
+            activity = {'version': 1, 'kind': 'dedicated-runner-procfs', 'collectionError': None,
+                        'peakProgressingMinions': 1}
+            mutation.save_json(path / 'worker-activity.json', activity)
+            record = {'threads': 2, 'workerActivityHash': mutation.fingerprint(path / 'worker-activity.json')}
+            with self.assertRaisesRegex(ValueError, 'not observed progressing'):
+                mutation.probe_activity(path, record)
+            activity['peakProgressingMinions'] = 2
+            mutation.save_json(path / 'worker-activity.json', activity)
+            with self.assertRaisesRegex(ValueError, 'Stale/missing'):
+                mutation.probe_activity(path, record)
+            record['workerActivityHash'] = mutation.fingerprint(path / 'worker-activity.json')
+            with self.assertRaisesRegex(ValueError, 'overlapping'):
+                mutation.probe_activity(path, record)
+            activity.update(overlapWindows=1, overlapWitness={'minions': [
+                {'pid': 20, 'startTicks': 10, 'beforeTicks': 0, 'afterTicks': 1},
+                {'pid': 20, 'startTicks': 11, 'beforeTicks': 1, 'afterTicks': 2}]})
+            mutation.save_json(path / 'worker-activity.json', activity)
+            record['workerActivityHash'] = mutation.fingerprint(path / 'worker-activity.json')
+            with self.assertRaisesRegex(ValueError, 'Invalid overlapping'):
+                mutation.probe_activity(path, record)
+            activity['collectionError'] = 'PermissionError'
+            mutation.save_json(path / 'worker-activity.json', activity)
+            record['workerActivityHash'] = mutation.fingerprint(path / 'worker-activity.json')
+            with self.assertRaisesRegex(ValueError, 'incomplete worker activity'):
+                mutation.probe_activity(path, record)
 
     def test_two_thread_profile_is_bound_and_calibration_only(self):
         """Experimental workers require isolated outputs, fixed heaps and one-revision full calibration."""
