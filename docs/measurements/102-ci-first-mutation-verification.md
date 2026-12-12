@@ -887,3 +887,47 @@ observation tooling changed. Unchanged Gradle/Javadoc/full mutation/browser chec
 repeated locally. The independent source/probe correction does not weaken required remote CI.
 No local two-thread run, remote probe, full calibration or routine two-thread adoption is claimed.
 After merge/continuation authorization, run the corrected probe first; publish this PR and stop.
+
+
+## F03 controlled same-runner series after run48892122554
+
+The [corrected probe](https://github.com/SamuelIVX/interleave/actions/runs/48892122554) passes all
+1459identities/statuses (1198K/193S/68NC), with observed1/2progressing minions and1044overlap windows.
+Execution2165.380s versus2334.150s is7.8%longer at two threads. Both runners expose4logical CPUs,
+but models differ (AMD EPYC9V45 versus9V74). Coverage126/114s and mutation analysis2011/2187s are
+separate phases. Approximate class-tagged mutation spans also show imbalance: Loader1759/2105s
+versus Intrinsics166/290s. These are observations, not a causal estimate of thread costs or complete
+unit startup accounting. No adoption/full calibration follows from a speed claim. Raw evidence and
+ANALYSIS.md remain in sibling interleave-101-evidence/worker-probe48892122554.
+
+The selected correction starts from main682aee7 in interleave-paired-probe. One hosted runner runs
+four fresh detached worktrees in the predefined sequence1,2,2,1. It preserves every trial and uses
+receipt/position/capacity binding so incomplete or mixed evidence cannot select favorable results.
+Both orders and all four outcomes are checked, with separate rounded PIT-phase and total timings.
+A shared dependency/OS cache is disclosed; fresh workspaces are not a completely cold runner.
+GNU time now wraps Gradle inside each probe, rather than the outer Python command; waited-family
+CPU/RSS are diagnostic observations, not directly interchangeable with the older outer-wrapper
+resource figures or aggregate concurrent memory. The existing sampler/activity gates are retained.
+
+The canceled full baseline48483560372 at18f9eb0 supplies historical selection evidence. From the
+first mutation to last class-tagged outcome, Intrinsics216s, LibraryAnalysis228s, Snapshots214s and
+Strings193s are close enough to motivate a balanced exploratory selection. These omit unit setup,
+are older-input observations, and do not promise current balance. All four complete populations
+are required in every trial; no methods/operators/eligible tests are removed. The previous loader
+bottleneck remains separately recorded. Do not present a smaller/different population's elapsed
+change as whole-project improvement or compare new totals against the prior1459mutant population.
+
+Fresh unchanged-main Python baseline passes78checks (10.256s); final candidate passes87checks
+(12.120s). Real owned Git-worktree integration exercises all four trials with an external executor
+fixture; it does not measure native PIT throughput. Actionlint, local links, whitespace and staged
+secret checks pass. Actual CodeRabbit CLI0.8.1 completed all five files with one minor finding:
+isolate inherited Git repository environment variables before fixture commands. It was valid and
+fixed using Git's own repository-local variable list. A sentinel regression failed before the fix
+and now proves the sentinel config/index/HEAD remain untouched. Narrow follow-ups retain immediate
+semantic-drift stopping, typed positions/order, explicit pair execution order and attempt-specific
+artifacts. Final87checks include these changes. Agent-setup records the completed CLI evidence.
+
+Logs, review NDJSON and final source hashes are archived in sibling
+interleave-101-evidence/paired-worker-probe. No Java source/tests or Gradle build configuration
+changed; unchanged Java/Javadoc/PIT/browser gates were not repeated locally. No native parallel
+PIT, remote controlled series, full calibration or routine adoption has been measured by this change. Publish the implementation PR and stop; Sam provides CI/merge and continuation.

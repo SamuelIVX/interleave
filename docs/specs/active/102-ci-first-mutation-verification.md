@@ -607,20 +607,11 @@ experiment. Further logging/process/oracle optimization and future feature-table
 
 ### Exploratory probe interface
 
-The manual `Mutation worker probe` workflow is a prerequisite experiment, not acceptance. It runs
-all BytecodeIntrinsics and BytecodeLoader mutants with every configured eligible test/operator at one and two threads
-on the same immutable revision, with separate fresh runners/outputs and matrix concurrency1. This
-two-class population exercises the reported registry timeout plus loader survivor work. It is not
-a whole-project performance proxy. CLI `worker-probe` is CI-only; trial identity
-worker-probe cannot fill any acceptance assignment. `compare-worker-probes` permits only the bound
-worker-count/isolation differences, requires identical revision/controller/inputs/targets and exact
-identity/status equality, and emits kind worker-probe-only rather than an acceptance aggregate.
-GC logging is enabled identically in both probes. GNU time records CPU and largest individual-process
-RSS for its waited process family; detached JVMs may be incompletely represented. It does not
-measure summed concurrent resident memory. Retain raw logs, all failed trials and
-resource conditions. A successful small probe permits further measurements; it cannot adopt the
-profile or certify full calibration. A reverse-order run is required if runner variability leaves
-the performance observation inconclusive. Main-only dispatch and immutable ancestry checks apply.
+The manual Mutation worker probe workflow remains exploratory and never supplies acceptance
+artifacts. The current controlled series below supersedes the separate-runner and two-class
+experimental selections; those recorded runs remain historical evidence. The single-run
+worker-probe/compare-worker-probes commands remain available for independent evidence inspection.
+They do not become acceptance aggregates. Actual parallel-worker and exact outcome guards apply.
 
 
 ### F03 correction — Require a genuinely multi-unit worker probe
@@ -629,9 +620,10 @@ Run48718707027 on a49c218 preserved all411outcomes (355K/44S/12NC), but both log
 mutation unit. Configured two threads therefore did not establish parallel mutation throughput.
 Its318.056s/488.974s observations remain historical; never select them as parallel speed evidence.
 
-- The fixed probe selection SHALL include the complete BytecodeIntrinsics and BytecodeLoader
-  classes, without narrowing eligible tests, methods or operators. Both source populations must
-  exist before launch. Exact outcome and protocol/input comparison remain mandatory.
+- The initial corrected probe selected complete BytecodeIntrinsics and BytecodeLoader classes.
+  The current balanced selection below supersedes that diagnostic selection, without narrowing
+  eligible tests, methods or operators within any selected class. All selected populations must
+  exist before launch; exact outcome and protocol/input comparison remain mandatory.
 - A successful comparison SHALL require at least two actual mutation units in PIT's final unit
   summary and at least two mutated classes in the completed report. Missing/changed summary format
   is unproven evidence, not permission to assume one unit per selected name.
@@ -667,3 +659,54 @@ remote gate rather than a claim based on Mac procfs fixtures.
 Preserve per-run kernel, logical CPU/CPU-model and cgroup CPU/memory limits alongside activity
 observations. Runner capacity differences require interpretation before attributing elapsed changes
 to worker count. Missing cgroup files are explicitly marked unavailable, not treated as unlimited.
+
+
+### F03 controlled series — Same runner, both orders, balanced units
+
+Run48892122554 proves observed one/two-worker execution and equal1459outcomes, but two threads
+were7.8%slower. Different AMD CPU models and a dominant loader unit confound interpretation. Do not
+repeat unchanged until favorable data appears or adopt two-thread routine acceptance from that pair.
+
+1. The workflow SHALL run one orchestration process in one dedicated hosted-Ubuntu job, executing
+   the fixed chronological sequence1,2,2,1. Use four fresh detached Git worktrees at the same full
+   immutable source SHA. Every trial has a new build/report/workspace; never reuse compiled model,
+   test results or mutation histories across them. The existing dependency/OS caches may remain;
+   both orders expose order effects and do not establish a completely cold machine.
+2. The fixed population SHALL be the complete BytecodeIntrinsics, BytecodeLibraryAnalysis,
+   BytecodeSnapshots and BytecodeStrings classes. Historical measured per-class mutation spans
+   motivated this selection; current balance and speed remain measurements, not guarantees. All
+   four selected classes must appear in each report with at least four actual mutation units.
+   Tests/operators stay complete. No new-series total may be compared with the prior1459-mutant
+   population as a before/after optimization. Loader results remain a separate bottleneck diagnostic.
+3. Record a series receipt using GitHub run/attempt/job plus a fresh invocation ID and fixed trial
+   positions. Hash-bind the runner-capacity file. The one-job workflow and single process enforce
+   placement; receipt grouping/order is not cryptographic hardware attestation. Each completed
+   execution retains this receipt and its position, immutable revision/controller, full inputs,
+   actual settings, XML/logs and hash-bound worker-activity evidence.
+4. Reject reused workspaces/evidence, malformed/reordered/omitted trials, mixed receipts, changed
+   capacity/inputs and unequal outcomes. Stop on an execution error, invalid trial evidence or the first cross-profile outcome/input drift,
+   and preserve the completed prefix plus failed-execution diagnostics; do not skip to successful/favorable trials. A complete
+   manifest means all four executions finished; an independently successful comparison is still
+   required. All four reports must match, not just each pair independently.
+5. Each trial SHALL retain one/two progressing-minion and exact-outcome guards. Before a probe
+   starts, reject residual mutation minions on the dedicated runner rather than mixing observations
+   across trials. Do not kill unidentified processes. Per-trial GNU time wraps the Gradle process
+   family, and CPU/GC/activity evidence remains scoped and honestly limited; it is not total RSS.
+6. Report both orders separately and retain chronology. Parse PIT's rounded coverage and mutation
+   phase timings separately from overall execution, which includes fresh build/download preparation.
+   A less-than-one-second field remains a bound, not an invented zero. First-run dependency/OS
+   warmth may affect totals; no mean may conceal a regression in one order. Unexpected timing
+   formats are unproven evidence and must fail validation rather than silently estimate a duration.
+7. Emit only worker-series-only exploratory output. Full baseline/candidate acceptance, selected
+   test/operator policy, local single-worker/thread limits, heap bounds and180-minute job limit
+   remain unchanged. No automatic adoption, calibration or retries. Artifact names include the run attempt so a manual
+   retry cannot overwrite earlier observations. Review both outcomes/orders,
+   resource observations and variability before deciding whether full calibration is justified.
+
+Use diagnosing-bugs and codebase-design for the experiment/executor seam, ponytail-review for the
+connected validation paths and actual CodeRabbit CLI before publication. Tests use real owned Git
+worktrees and literal format fixtures at the external Gradle/PIT executor boundary; do not call
+those fixtures a Linux/parallel benchmark. Cover fresh paths, both orders, execution failure,
+receipt/position/boolean/missing-trial tampering, cross-pair input drift, missing selected classes
+and bounded/invalid timing fields. No Java behavior changes require repeating unchanged Java
+build/PIT/browser gates locally; Python/config checks and the later remote study are the gates.

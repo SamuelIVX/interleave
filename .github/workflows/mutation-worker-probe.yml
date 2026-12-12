@@ -11,14 +11,9 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: Multi-unit PIT with ${{ matrix.threads }} threads
+    name: Same-runner PIT series (1, 2, 2, 1)
     runs-on: ubuntu-latest
     timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        threads: [1, 2]
     steps:
       - name: Require trusted dispatch and pin controller
         env:
@@ -50,47 +45,19 @@ jobs:
         run: |
           [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
           git -C controller merge-base --is-ancestor "$REVISION" origin/main
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ inputs.revision }}
-          path: target
-          persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '26'
-      - name: Execute complete intrinsic and loader populations
+      - name: Execute both orders with fresh workspaces
         env:
           REVISION: ${{ inputs.revision }}
-          THREADS: ${{ matrix.threads }}
-        run: |
-          mkdir -p evidence
-          /usr/bin/time -v -o evidence/process-resources.txt python3 controller/tools/mutation.py worker-probe --checkout target --revision "$REVISION" --threads "$THREADS" --output evidence/execution
+        run: python3 controller/tools/mutation.py worker-series --workspaces trial-workspaces --revision "$REVISION" --output evidence/series
       - name: Preserve every probe and failure
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: worker-probe-${{ matrix.threads }}
+          name: worker-probe-series-${{ github.run_attempt }}
           path: evidence/
-          if-no-files-found: error
-          retention-days: 30
-  compare:
-    needs: probe
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          pattern: worker-probe-*
-          path: probes
-      - name: Compare exact outcomes and require observed worker activity
-        run: python3 tools/mutation.py compare-worker-probes --one probes/worker-probe-1/execution --two probes/worker-probe-2/execution --output comparison/worker-probe.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: worker-probe-comparison
-          path: comparison/
           if-no-files-found: error
           retention-days: 30
