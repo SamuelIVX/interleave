@@ -5,6 +5,7 @@ historical 94C diagnostic, whose mixed-input reports are never promoted into CI 
 """
 from pathlib import Path
 from collections import Counter
+from collections.abc import Callable
 import argparse
 import fcntl
 import fnmatch
@@ -18,6 +19,7 @@ import subprocess
 import sys
 import time
 import zipfile
+import uuid
 import xml.etree.ElementTree as ET
 import mutation_probe
 
@@ -30,7 +32,10 @@ SCOPE = ('dev.samhb.interleave.bytecode.*', 'dev.samhb.interleave.BytecodeTraceJ
          'dev.samhb.interleave.report.ReportWriter*', 'dev.samhb.interleave.report.SoundnessAttestation*',
          'dev.samhb.interleave.cli.Main*')
 PROBE_SCOPE = ('dev.samhb.interleave.bytecode.BytecodeIntrinsics',
-               'dev.samhb.interleave.bytecode.BytecodeLoader')
+               'dev.samhb.interleave.bytecode.BytecodeLibraryAnalysis',
+               'dev.samhb.interleave.bytecode.BytecodeSnapshots',
+               'dev.samhb.interleave.bytecode.BytecodeStrings')
+PROBE_ORDER = (1, 2, 2, 1)
 DEFAULT_SCOPE = ('dev.samhb.interleave.state.*', 'dev.samhb.interleave.cb.*')
 
 
@@ -564,8 +569,10 @@ def ci_run(root: Path | str, revision: str, label: str, scope: str, output: Path
             shutil.rmtree(report_dir)
         with (output / 'run.log').open('w') as log:
             if trial == 'worker-probe':
+                require(not mutation_probe.minions(Path('/proc')), 'Existing mutation minions contaminate probe')
                 activity = output / 'worker-activity.json'
-                result = mutation_probe.run(command + tasks, root, log,
+                measured = ['/usr/bin/time', '-v', '-o', str(output / 'process-resources.txt')] + command + tasks
+                result = mutation_probe.run(measured, root, log,
                                             lambda value: save_json(activity, value))
                 record['workerActivityHash'] = fingerprint(activity)
             else:
@@ -705,6 +712,116 @@ def compare_worker_probes(first: Path | str, second: Path | str) -> dict:
                              for record, observed in zip(records, activity)]}
 
 
+def probe_timings(directory: Path | str) -> dict:
+    """Read PIT's rounded phase durations separately from fresh-build/dependency preparation."""
+    rows = re.findall(r'^> (coverage and dependency analysis|run mutation analysis) : (.+)$',
+                      (Path(directory) / 'run.log').read_text(), re.M)
+    require(len(rows) == 2 and len(dict(rows)) == 2, 'Missing/duplicate PIT phase timings')
+    result = {}
+    for name, value in rows:
+        if value == '< 1 second':
+            seconds = None  # A bound, not an exact zero; retain the original display.
+        else:
+            require(re.fullmatch(r'\d+ (?:hours?|minutes?|seconds?)(?:(?:, | and )\d+ (?:hours?|minutes?|seconds?))*', value),
+                    'Unsupported PIT phase duration')
+            terms = re.findall(r'(\d+) (hours?|minutes?|seconds?)', value)
+            units = [unit.rstrip('s') for _, unit in terms]
+            require(len(units) == len(set(units)), 'Repeated PIT duration unit')
+            seconds = sum(int(number) * {'hour': 3600, 'minute': 60, 'second': 1}[unit.rstrip('s')]
+                          for number, unit in terms)
+        result[name] = {'display': value, 'seconds': seconds}
+    return result
+
+
+def series_trial(directory: Path, plan: dict, position: int) -> dict:
+    """Validate a completed trial immediately, before spending resources on the next one."""
+    record = load_json(directory / 'record.json')
+    require(record.get('series') == dict(plan['receipt'], position=position)
+            and type(record['series'].get('position')) is int
+            and record.get('threads') == PROBE_ORDER[position - 1] and record.get('revision') == plan['revision']
+            and record.get('controller') == plan['controller']
+            and record.get('targets') == list(PROBE_SCOPE), 'Trial order/runner/provenance differs')
+    require({key[0] for key in completed_rows(directory, record)} == set(PROBE_SCOPE),
+            'Selected probe populations missing from actual mutations')
+    require(probe_activity(directory, record)['mutationUnits'] >= len(PROBE_SCOPE),
+            'Selected population did not provide enough mutation units')
+    probe_timings(directory)
+    return record
+
+
+def compare_worker_series(output: Path | str) -> dict:
+    """Require the complete fixed sequence and one invocation receipt; never select favorable trials."""
+    output = Path(output)
+    plan = load_json(output / 'series.json')
+    require(isinstance(plan, dict) and type(plan.get('version')) is int and plan['version'] == 1
+            and plan.get('order') == list(PROBE_ORDER)
+            and all(type(value) is int for value in plan['order'])
+            and plan.get('targets') == list(PROBE_SCOPE),
+            'Unsupported worker series')
+    receipt = plan['receipt']
+    require(isinstance(receipt, dict) and set(receipt) == {'runId', 'attempt', 'job', 'invocation'}
+            and all(isinstance(value, str) and value for value in receipt.values()), 'Incomplete series receipt')
+    require(plan.get('complete') is True, 'Worker series did not finish all trials')
+    require(plan['capacityHash'] == fingerprint(output.parent / 'runner-capacity.txt'), 'Runner capacity evidence differs')
+    paths = [output / f'trial-{position}-t{threads}' for position, threads in enumerate(PROBE_ORDER, 1)]
+    records = [series_trial(directory, plan, position) for position, directory in enumerate(paths, 1)]
+    pairs = [dict(compare_worker_probes(paths[0], paths[1]), executionOrder=[1, 2]),
+             dict(compare_worker_probes(paths[3], paths[2]), executionOrder=[2, 1])]
+    compare_worker_probes(paths[0], paths[2])  # Bind both pairs to the same complete inputs/outcomes.
+    return {'version': 1, 'kind': 'worker-series-only', 'revision': plan['revision'], 'receipt': receipt,
+            'counts': pairs[0]['counts'], 'pairs': pairs,
+            'chronology': [{'position': position, 'threads': record['threads'],
+                            'elapsedSeconds': record['elapsedSeconds'], 'pitTimings': probe_timings(directory)}
+                           for position, (record, directory) in enumerate(zip(records, paths), 1)]}
+
+
+def run_worker_series(workspaces: Path | str, revision: str, output: Path | str, execute: Callable[..., dict]) -> dict:
+    """Run one fixed counterbalanced series with fresh Git worktrees and the supplied CI executor.
+
+    Workflow placement and this single orchestration process keep all trials on one runner. The
+    receipt binds grouping/order; it is not cryptographic hardware attestation. Shared dependency
+    and OS caches remain possible, hence both orders and separately reported mutation-phase time.
+    """
+    require(os.environ.get('GITHUB_ACTIONS') == 'true', 'CI execution only; use local for Mac feedback')
+    require(re.fullmatch(r'[0-9a-f]{40}', revision or ''), 'Require full immutable revision')
+    workspaces, output = Path(workspaces).resolve(), Path(output).resolve()
+    require(not workspaces.exists() and not output.exists(), 'Fresh series workspaces/evidence required')
+    controller = Path(__file__).resolve().parent.parent
+    check_checkout(controller, git(controller, 'rev-parse', 'HEAD'))
+    receipt = {key: os.environ.get(name, '') for key, name in
+               (('runId', 'GITHUB_RUN_ID'), ('attempt', 'GITHUB_RUN_ATTEMPT'), ('job', 'GITHUB_JOB'))}
+    require(all(receipt.values()), 'Missing same-job series context')
+    receipt['invocation'] = uuid.uuid4().hex
+    plan = {'version': 1, 'revision': revision, 'controller': git(controller, 'rev-parse', 'HEAD'),
+            'order': list(PROBE_ORDER), 'targets': list(PROBE_SCOPE), 'receipt': receipt,
+            'capacityHash': fingerprint(output.parent / 'runner-capacity.txt'), 'complete': False}
+    workspaces.mkdir(parents=True)
+    save_json(output / 'series.json', plan)
+    for position, threads in enumerate(PROBE_ORDER, 1):
+        checkout = workspaces / f'trial-{position}'
+        git(controller, 'worktree', 'add', '--detach', str(checkout), revision)
+        for name in PROBE_SCOPE:
+            require((checkout / ('src/main/java/' + name.replace('.', '/') + '.java')).is_file(),
+                    'Selected revision lacks a probe population: ' + name)
+        directory = output / f'trial-{position}-t{threads}'
+        print(f'Series trial {position}/4: PIT threads={threads}; fresh workspace {checkout.name}', flush=True)
+        record = execute(checkout, revision, 'candidate', 'affected', directory,
+                         list(PROBE_SCOPE), trial='worker-probe', threads=threads)
+        record['series'] = dict(receipt, position=position)
+        save_json(directory / 'record.json', record)
+        series_trial(directory, plan, position)
+        if position in (2, 3):
+            compare_worker_probes(output / 'trial-1-t1', directory)
+        elif position == 4:
+            compare_worker_probes(directory, output / 'trial-3-t2')
+        print(f'Series trial {position}/4 completed in {record["elapsedSeconds"]} seconds', flush=True)
+    plan['complete'] = True
+    save_json(output / 'series.json', plan)
+    result = compare_worker_series(output)
+    save_json(output / 'comparison.json', result)
+    return result
+
+
 def select_revisions(root: Path | str, base: str, candidate: str, head: str | None = None,
                      manual: bool = False, dispatch_ref: str = 'refs/heads/main') -> dict:
     """Bind automatic evidence to the actual merge pair, or constrain manual refs/ancestry."""
@@ -798,6 +915,12 @@ def main() -> int:
     probe.add_argument('--revision', required=True)
     probe.add_argument('--threads', type=int, choices=(1, 2), required=True)
     probe.add_argument('--output', type=Path, required=True)
+    series = commands.add_parser('worker-series', help='Same-runner 1,2,2,1 exploratory series')
+    series.add_argument('--workspaces', type=Path, required=True)
+    series.add_argument('--revision', required=True)
+    series.add_argument('--output', type=Path, required=True)
+    series_compare = commands.add_parser('compare-worker-series')
+    series_compare.add_argument('--directory', type=Path, required=True)
     probe_compare = commands.add_parser('compare-worker-probes')
     probe_compare.add_argument('--one', type=Path, required=True)
     probe_compare.add_argument('--two', type=Path, required=True)
@@ -808,6 +931,12 @@ def main() -> int:
     compare.add_argument('--output', type=Path, required=True)
     compare.add_argument('--javap', default='javap')
     args = parser.parse_args()
+    if args.command == 'worker-series':
+        run_worker_series(args.workspaces, args.revision, args.output, ci_run)
+        return 0
+    if args.command == 'compare-worker-series':
+        print(json.dumps(compare_worker_series(args.directory), sort_keys=True))
+        return 0
     if args.command == 'worker-probe':
         require(os.environ.get('GITHUB_ACTIONS') == 'true', 'CI execution only; use local for Mac feedback')
         for name in PROBE_SCOPE:
