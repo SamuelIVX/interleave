@@ -71,6 +71,12 @@ the explored configurations and schedules. Bitstate remains approximate. See
 ./gradlew build
 ```
 
+Opt-in loader measurements use precompiled immutable fixtures and fresh JVMs; they do
+not run during tests or mutation coverage discovery. See the [Spec 103 contract](docs/specs/active/103-loader-efficiency.md)
+and [measurement results and reproduction](docs/measurements/103-loader-efficiency.md).
+The frozen-hierarchy trial reduced allocation but did not meet its latency target, so
+the production change was not adopted.
+
 ### Run
 
 ```bash
