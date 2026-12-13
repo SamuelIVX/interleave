@@ -1,0 +1,21 @@
+// Opt-in loader measurements; ordinary tests and PIT discovery never execute this entry point.
+gradle.projectsEvaluated {
+ def project = rootProject
+ project.tasks.register("loaderMeasure", JavaExec) {
+  dependsOn project.tasks.named("testClasses")
+  classpath = project.sourceSets.test.runtimeClasspath
+  mainClass.set("dev.samhb.interleave.bytecode.BytecodeLoaderMeasurement")
+  javaLauncher.set(project.javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(26)) })
+  maxHeapSize = "512m"
+  args(project.findProperty("loaderArgs").toString().split("\\|"))
+  doFirst {
+   def output = project.findProperty("loaderLaunch")
+   if (output != null) {
+    def launch = new File(output.toString()).toPath().toAbsolutePath()
+    java.nio.file.Files.createDirectories(launch.parent)
+    java.nio.file.Files.writeString(launch, javaLauncher.get().executablePath.asFile.absolutePath + "\n" + classpath.asPath + "\n",
+     java.nio.file.StandardOpenOption.CREATE_NEW)
+   }
+  }
+ }
+}
