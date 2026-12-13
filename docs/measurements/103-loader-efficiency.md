@@ -410,3 +410,21 @@ fixes were verified directly rather than submitted for a third external review.
 Final integrated `build javadoc` after all review fixes also passed: 2354 Java tests,
 92 Python checks, zero failures/errors/skips, strict Javadoc and unchanged production
 class bytes (`final-integrated-result.json`, `final-integrated-build.log`).
+
+## PR 166 feedback: failed process without samples
+
+The [review comment](https://github.com/SamuelIVX/interleave/pull/166#discussion_r4902807275)
+identified a summary-only gap: a JVM that failed before creating `samples.csv` left an
+explicit incomplete process record, but CSV discovery omitted that process. An earlier
+completed family could therefore make the summary command succeed with partial evidence.
+
+Summary now scans process records independently and rejects any explicit `completed: false`
+before aggregating samples. Historical records without a completion field remain supported.
+A nested completed-family/failed-marker regression failed against merged `7553c70` and
+passes with the fix. The real summary CLI also exits unsuccessfully without writing
+`summary.json` for this case, then succeeds when given the historical record shape.
+
+Validation: all 93 Python tool tests pass. No Java, browser, PIT or measurement rerun was
+needed for this Python-only feedback fix. No new CodeRabbit CLI review was run, following
+the selective policy for small existing-review corrections. Original measurement outcomes,
+the rejected optimization and the incomplete full-reference calibration remain unchanged.
