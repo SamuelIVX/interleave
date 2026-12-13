@@ -428,3 +428,30 @@ Validation: all 93 Python tool tests pass. No Java, browser, PIT or measurement 
 needed for this Python-only feedback fix. No new CodeRabbit CLI review was run, following
 the selective policy for small existing-review corrections. Original measurement outcomes,
 the rejected optimization and the incomplete full-reference calibration remain unchanged.
+
+The [follow-up review](https://github.com/SamuelIVX/interleave/pull/167#discussion_r4905149783)
+found that a family directory can itself be the summary root. Its process record is
+then a sibling outside the recursive scan. The sample-associated completion check is
+retained alongside the independent scan. A new regression failed before restoration;
+explicit failure now rejects while completed and historical records remain accepted.
+All 94 Python tool tests and the actual family-root summary CLI checks pass.
+
+PR167 CI run `49135838802` passed default mutation after the dependency-download retry,
+but baseline affected shard0 failed the strict non-assertion gate with three TIMED_OUT
+mutants; the aggregate gate correctly failed downstream. Baseline and candidate shard0
+have identical 2511 identities. Their only status differences are these baseline
+timeouts versus candidate SURVIVED observations, with byte-identical affected classes:
+
+| Class / method | Operator | Index / block |
+|---|---|---|
+| `ReportWriter.writeJson` | `MathMutator` |57 /12|
+| `BytecodeMethod.metadataCleanup` | `ConditionalsBoundaryMutator` |32 /7|
+| `BytecodeEvidence$Identity.<init>` | `NonVoidMethodCallMutator` |30 /9|
+
+Both shards retain 2222 assertion-backed kills; baseline has 233 survivors, 53 uncovered
+and 3 timeouts, while candidate has 236 survivors and 53 uncovered. The timeout root cause
+is not established by available resource telemetry. These observations do not validate
+the failed baseline or count timeouts as kills. Raw logs/XML and diagnostic comparison
+are retained under `interleave-103-evidence/pr167-{baseline0-failure,candidate0-pass}`
+and `pr167-timeout-comparison.json`. No timeout/operator/test policy is changed, and
+no favorable retry replaces the failed results. The review-fix push requires fresh CI.

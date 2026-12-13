@@ -84,6 +84,26 @@ class LoaderMeasurementTest(unittest.TestCase):
             self.assertEqual(["pairs/pair0-baseline/arithmetic/samples.csv"], list(report))
             self.assertEqual(20, next(iter(report.values()))["medianNanos"])
 
+    def test_family_root_checks_its_sibling_process_record(self):
+        """Summarizing a family directly must still authenticate its outside-root marker."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            family = root / "arithmetic"
+            family.mkdir()
+            rows = ["phase,index,nanos,allocatedBytes,gcCount,gcMillis,outcome",
+                    "first,0,900,100,0,0,ok"]
+            rows += [f"warmup,{i},500,100,0,0,ok" for i in range(10)]
+            rows += [f"recorded,{i},20,100,0,0,ok" for i in range(30)]
+            (family / "samples.csv").write_text("\n".join(rows) + "\n")
+            process = root / "arithmetic-process.json"
+            process.write_text(json.dumps({"completed": False, "repetitions": 30}))
+            with self.assertRaises(ValueError):
+                SERIES.summarize(family)
+            for conditions in ({"completed": True, "repetitions": 30}, {"repetitions": 30}):
+                with self.subTest(conditions=conditions):
+                    process.write_text(json.dumps(conditions))
+                    self.assertEqual(20, SERIES.summarize(family)["samples.csv"]["medianNanos"])
+
     def test_pair_comparison_rejects_changed_or_missing_observations(self):
         """A faster process cannot hide a changed rejection location or missing candidate."""
         baseline = {"outcomes": ["LINKAGE:actor:1"], "medianNanos": 100, "medianAllocatedBytes": 200}

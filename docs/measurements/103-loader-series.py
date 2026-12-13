@@ -53,7 +53,8 @@ def summarize(root):
         conditions = json.loads(process.read_text()) if process.is_file() else {}
         count = conditions.get("repetitions", 30)
         phases = [row.get("phase") for row in rows]
-        if (any(None in row or any(value is None for value in row.values()) for row in rows)
+        if (conditions.get("completed") is False
+                or any(None in row or any(value is None for value in row.values()) for row in rows)
                 or phases[:11] != ["first"] + ["warmup"] * 10
                 or count < 1 or len(phases) != 11 + count
                 or any(phase != "recorded" for phase in phases[11:])
