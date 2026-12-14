@@ -204,3 +204,21 @@ Final `check javadoc` passed after this fix: 2,362 JUnit tests remain green and 
 no Java or browser behavior changed in the subsequent CI-only fixes. Both workflow YAML files
 parse, and tests execute the actual planning and final-enforcement shell steps. Native
 GitHub execution and the 150-minute full-reference goal remain unverified.
+
+
+## Integration with merged PR 167
+
+The current CI baseline is `5549c650de2e22ac8777f08218c95b59a9adf635`, which includes
+PR167's loader-summary fixes. That revision was merged into this branch cleanly and
+the profile-transition declaration now names it. The original `7553c70` measurements
+above remain historical observations; they are not relabeled or reused as fresh CI evidence.
+
+The intervening main change touches only the loader-summary Python implementation,
+its two regressions and its ledger. Git comparison confirms no Java production/test,
+harness or Gradle changes. Integrated `check javadoc` passed after merging: all 104
+Python checks passed, while unchanged Java tests and strict Javadoc were up to date.
+The declaration was checked against the exact current main SHA. Scoped PIT and browser
+runs were not repeated for this Python/configuration-only integration. Fresh CI is
+required for the updated PR revision. This small merge/baseline update received direct
+diff review; the earlier completed CodeRabbit reviews remain recorded, without a new
+CLI invocation under the selective review policy.
