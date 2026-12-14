@@ -145,6 +145,57 @@ def worker_threads(protocol: dict) -> int:
     return value
 
 
+def revision_entry(revision: str, directory: Path | str, record: dict) -> dict:
+    """Bind one successful preflight to its immutable production inventory and complete assignment."""
+    require(re.fullmatch(r'[0-9a-f]{40}', revision or ''), 'Require a full immutable SHA')
+    require(type(record.get('version')) is int and record.get('version') == 1
+            and record.get('revision') == revision and record.get('scope') == 'build'
+            and record.get('exit') == 0 and record.get('complete') is True, 'Incomplete/wrong preflight')
+    check_build(record)
+    inventory = class_inventory(directory)
+    require(inventory == record['inputs']['production'], 'Preflight class hashes differ')
+    sizes = class_sizes(directory)
+    groups = partition(inventory, sizes)
+    require(any(groups), 'Empty affected population')
+    return {**{key: record[key] for key in ('revision', 'protocol', 'inputs', 'controller')},
+            'shards': groups, 'sizes': sizes}
+
+
+def transition_intent(intent: dict, base: str) -> None:
+    """Require an explicit, base-bound harness migration declaration rather than implicit fallback."""
+    require(set(intent) == {'version', 'kind', 'base', 'reason'} and type(intent['version']) is int
+            and intent['version'] == 1 and intent['kind'] == 'harness-only' and intent['base'] == base
+            and isinstance(intent['reason'], str) and intent['reason'].strip()
+            and '\n' not in intent['reason'] and '\r' not in intent['reason'], 'Invalid/stale profile-transition intent')
+
+
+def check_transition_profiles(plan: dict) -> None:
+    """Permit only an explicitly declared harness change; all other profile fields remain equal."""
+    old, new = plan['baselinePreflight'], plan['revisions']['candidate']
+    transition_intent(plan['transition'], old['revision'])
+    require(old['revision'] != new['revision'], 'Transition requires distinct revisions')
+    require(old['controller'] == new['controller'], 'Controllers differ')
+    for entry in (old, new):
+        require(worker_threads(entry['protocol']) == 1, 'Transition requires the ordinary one-thread profile')
+        require(entry['inputs']['harness'] and entry['protocol'].get('harness') == entry['inputs']['harness'],
+                'Transition harness provenance differs')
+    require(old['protocol']['harness'] != new['protocol']['harness'], 'Transition requires changed harness bytes')
+    require({k: v for k, v in old['protocol'].items() if k != 'harness'}
+            == {k: v for k, v in new['protocol'].items() if k != 'harness'},
+            'Transition may change only the harness profile')
+
+
+def make_transition_plan(base: str, candidate: str, base_classes: Path | str, candidate_classes: Path | str,
+                         base_record: dict, candidate_record: dict, intent: dict) -> dict:
+    """Validate baseline preflights and plan a candidate-only census, never paired acceptance."""
+    result = {'version': 1, 'purpose': 'harness-profile-transition', 'mode': 'sharded', 'calibrate': False,
+              'scope': list(SCOPE), 'transition': intent,
+              'baselinePreflight': revision_entry(base, base_classes, base_record),
+              'revisions': {'candidate': revision_entry(candidate, candidate_classes, candidate_record)}}
+    check_transition_profiles(result)
+    return result
+
+
 def make_plan(base: str, candidate: str, base_classes: Path | str, candidate_classes: Path | str,
               base_record: dict, candidate_record: dict, mode: str = 'full', calibrate: bool = False) -> dict:
     """Plan an exact pair from successful preflights; no source files are overlaid on either revision."""
@@ -154,19 +205,7 @@ def make_plan(base: str, candidate: str, base_classes: Path | str, candidate_cla
     for label, revision, directory, record in (
             ('baseline', base, base_classes, base_record),
             ('candidate', candidate, candidate_classes, candidate_record)):
-        require(re.fullmatch(r'[0-9a-f]{40}', revision or ''), 'Require a full immutable SHA')
-        require(type(record.get('version')) is int and record.get('version') == 1 and record.get('revision') == revision
-                and record.get('scope') == 'build' and record.get('exit') == 0 and record.get('complete') is True,
-                'Incomplete/wrong preflight')
-        check_build(record)
-        inventory = class_inventory(directory)
-        require(inventory == record['inputs']['production'], 'Preflight class hashes differ')
-        sizes = class_sizes(directory)
-        groups = partition(inventory, sizes)
-        require(any(groups), 'Empty affected population')
-        result['revisions'][label] = {key: record[key] for key in ('revision', 'protocol', 'inputs', 'controller')}
-        result['revisions'][label]['shards'] = groups
-        result['revisions'][label]['sizes'] = sizes
+        result['revisions'][label] = revision_entry(revision, directory, record)
     require(base_record['protocol'] == candidate_record['protocol'], 'Baseline/candidate protocols differ')
     require(base_record['controller'] == candidate_record['controller'], 'Controllers differ')
     if worker_threads(base_record['protocol']) == 2:
@@ -176,11 +215,17 @@ def make_plan(base: str, candidate: str, base_classes: Path | str, candidate_cla
 
 
 def expected_jobs(plan: dict) -> list[dict]:
-    """List all acceptance jobs, including explicit planned empty assignments."""
+    """List planned jobs; explicit transitions contain only candidate census assignments."""
     require(type(plan.get('version')) is int and plan.get('version') == 1 and plan.get('scope') == list(SCOPE), 'Unsupported manifest')
     require(type(plan.get('calibrate')) is bool, 'Missing calibration intent')
-    require(plan.get('mode') in ('full', 'sharded') and set(plan.get('revisions', {})) == {'baseline', 'candidate'},
+    transition = plan.get('purpose') == 'harness-profile-transition'
+    require(plan.get('purpose', 'paired') in ('paired', 'harness-profile-transition'), 'Unknown analysis purpose')
+    require(plan.get('mode') in ('full', 'sharded')
+            and set(plan.get('revisions', {})) == ({'candidate'} if transition else {'baseline', 'candidate'}),
             'Incomplete analysis plan')
+    if transition:
+        require(plan['mode'] == 'sharded' and not plan['calibrate'], 'Transition is not calibration')
+        check_transition_profiles(plan)
     counts = {worker_threads(entry['protocol']) for entry in plan['revisions'].values()}
     require(len(counts) == 1, 'Mixed worker threads in plan')
     if counts == {2}:
@@ -276,8 +321,26 @@ def decode_rows(entries: list) -> dict:
     return result
 
 
+def validated_preflights(records: dict, label: str, expected: dict) -> dict:
+    """Consume exact build/default evidence; no affected-population or cross-profile claim is made."""
+    for scope in ('build', 'default'):
+        key = (label, scope, 'all', 'acceptance')
+        require(key in records, f'Missing {label} {scope}')
+        directory, record = records.pop(key)
+        check_provenance(expected, record)
+        require(type(record.get('version')) is int and record.get('version') == 1 and record.get('exit') == 0
+                and record.get('complete') is True, f'Failed {scope} preflight')
+        if scope == 'build':
+            check_build(record)
+            require('BUILD SUCCESSFUL' in (directory / 'run.log').read_text(), 'Build did not complete')
+        else:
+            require(record.get('targets') == sorted(DEFAULT_SCOPE), 'Not the complete default population')
+            default_rows = completed_rows(directory, record)
+    return default_rows
+
+
 def validate_plan(plan: dict, reports: Path | str) -> dict:
-    """Validate all paired preflight/default/affected jobs; never average percentages or mix inputs."""
+    """Validate planned preflight/default/affected jobs without mixing inputs or promoting transitions."""
     jobs = expected_jobs(plan)
     records = {}
     for path in Path(reports).rglob('record.json'):
@@ -286,21 +349,11 @@ def validate_plan(plan: dict, reports: Path | str) -> dict:
         require(key not in records, 'Duplicate execution record')
         records[key] = (path.parent, record)
     aggregates = {}
+    if plan.get('purpose') == 'harness-profile-transition':
+        validated_preflights(records, 'baseline', plan['baselinePreflight'])
     for label, expected in plan['revisions'].items():
         combined = {}
-        for scope in ('build', 'default'):
-            key = (label, scope, 'all', 'acceptance')
-            require(key in records, f'Missing {label} {scope}')
-            directory, record = records.pop(key)
-            check_provenance(expected, record)
-            require(type(record.get('version')) is int and record.get('version') == 1 and record.get('exit') == 0
-                    and record.get('complete') is True, f'Failed {scope} preflight')
-            if scope == 'build':
-                check_build(record)
-                require('BUILD SUCCESSFUL' in (directory / 'run.log').read_text(), 'Build did not complete')
-            else:
-                require(record.get('targets') == sorted(DEFAULT_SCOPE), 'Not the complete default population')
-                default_rows = completed_rows(directory, record)
+        default_rows = validated_preflights(records, label, expected)
         for job in (value for value in jobs if value['label'] == label):
             key = (label, 'affected', job['shard'], 'acceptance')
             require(key in records, f'Missing {label} shard {job["shard"]}')
@@ -313,6 +366,8 @@ def validate_plan(plan: dict, reports: Path | str) -> dict:
             combined.update(rows)
         aggregates[label] = {'version': 1, **expected, 'rows': encode_rows(combined),
                              'defaultRows': encode_rows(default_rows), 'counts': dict(Counter(combined.values()))}
+    if plan.get('purpose') == 'harness-profile-transition':
+        aggregates['candidate']['purpose'] = plan['purpose']
     # Calibration jobs have their own exact-equality check, never enter acceptance totals.
     require(all(key[3] in ('calibration-1', 'calibration-2') for key in records), 'Unexpected execution records')
     require(bool(records) == bool(plan.get('calibrate')), 'Missing/unexpected calibration population')
@@ -335,6 +390,23 @@ def validate_plan(plan: dict, reports: Path | str) -> dict:
             require(combined == reference, 'Sharded calibration differs from full reference')
         require(not records, 'Unexpected calibration records')
     return aggregates
+
+
+def profile_transition_report(plan: dict, aggregate: dict) -> dict:
+    """Label a validated candidate census without inventing paired preservation or calibration."""
+    require(type(aggregate.get('version')) is int and aggregate['version'] == 1, 'Unsupported transition aggregate')
+    require(plan.get('purpose') == aggregate.get('purpose') == 'harness-profile-transition',
+            'Not profile-transition evidence')
+    expected_jobs(plan)
+    expected = plan['revisions']['candidate']
+    check_provenance(expected, aggregate)
+    rows = decode_rows(aggregate['rows'])
+    require(aggregate['counts'] == dict(Counter(rows.values())) and rows
+            and set(rows.values()) <= STATUSES, 'Transition census counts/statuses differ')
+    return {'version': 1, 'purpose': plan['purpose'], 'revision': expected['revision'],
+            'base': plan['baselinePreflight']['revision'], 'counts': aggregate['counts'],
+            'pairedAcceptance': False, 'calibrationAccepted': False, 'inheritedKillsPreserved': None,
+            'reason': plan['transition']['reason']}
 
 
 def git(root: Path | str, *arguments: str) -> str:
@@ -843,7 +915,16 @@ def select_revisions(root: Path | str, base: str, candidate: str, head: str | No
     names = {'build.gradle.kts', 'build.gradle', 'settings.gradle.kts', 'settings.gradle', 'gradle.properties',
              'gradlew', 'gradlew.bat'}
     required = manual or any(path.startswith(relevant) or path in names for path in paths)
-    return {'base': base, 'candidate': candidate, 'head': head, 'required': required,
+    transition = None
+    declaration = 'docs/measurements/mutation-profile-transition.json'
+    if not manual and declaration in paths and git(root, 'ls-tree', '--name-only', candidate, '--', declaration):
+        require(any(path.startswith('src/mutationHarness/') for path in paths), 'Transition requires a harness change')
+        pairs = json.loads(git(root, 'show', candidate + ':' + declaration), object_pairs_hook=list)
+        require(isinstance(pairs, list) and all(isinstance(pair, tuple) and len(pair) == 2 for pair in pairs)
+                and len(pairs) == len({pair[0] for pair in pairs}), 'Invalid/duplicate transition declaration')
+        transition = dict(pairs)
+        transition_intent(transition, base)
+    return {'base': base, 'candidate': candidate, 'head': head, 'required': required, 'profileTransition': transition,
             'reason': 'relevant changed paths or explicit dispatch' if required else 'documentation-only; no mutation run claimed'}
 
 
@@ -886,6 +967,7 @@ def main() -> int:
         plan_parser.add_argument('--' + name, required=True)
     plan_parser.add_argument('--mode', choices=('full', 'sharded'), default='full')
     plan_parser.add_argument('--calibrate', action='store_true')
+    plan_parser.add_argument('--profile-transition', type=Path)
     worker = commands.add_parser('ci-run', help='Execute one GitHub Actions analysis, not local PIT')
     worker.add_argument('--checkout', type=Path, required=True)
     worker.add_argument('--revision', required=True)
@@ -925,6 +1007,9 @@ def main() -> int:
     probe_compare.add_argument('--one', type=Path, required=True)
     probe_compare.add_argument('--two', type=Path, required=True)
     probe_compare.add_argument('--output', type=Path, required=True)
+    transition_report = commands.add_parser('transition-report', help='Candidate-only census, never paired acceptance')
+    for name in ('manifest', 'candidate', 'output'):
+        transition_report.add_argument('--' + name, type=Path, required=True)
     compare = commands.add_parser('compare')
     compare.add_argument('--baseline', type=Path, required=True)
     compare.add_argument('--candidate', type=Path, required=True)
@@ -958,6 +1043,7 @@ def main() -> int:
         selection['headRepository'] = args.head_repository
         save_json(args.output, selection)
         emit_output('required', str(selection['required']).lower())
+        emit_output('transition', str(bool(selection['profileTransition'])).lower())
         return 0
     if args.command == 'candidate-checks':
         ensure_candidate_checks(args.checkout, args.revision, args.evidence, args.threads)
@@ -974,8 +1060,13 @@ def main() -> int:
         require(metadata['targets'] == expected['targets'] and metadata['threads'] == worker_threads(expected['protocol']), 'Worker assignment/threads differ')
         return 0
     if args.command == 'plan':
-        plan = make_plan(args.base, args.candidate, args.base_classes, args.candidate_classes,
-                         load_json(args.base_record), load_json(args.candidate_record), args.mode, args.calibrate)
+        if args.profile_transition:
+            require(args.mode == 'sharded' and not args.calibrate, 'Transition is not calibration')
+            plan = make_transition_plan(args.base, args.candidate, args.base_classes, args.candidate_classes,
+                load_json(args.base_record), load_json(args.candidate_record), load_json(args.profile_transition))
+        else:
+            plan = make_plan(args.base, args.candidate, args.base_classes, args.candidate_classes,
+                load_json(args.base_record), load_json(args.candidate_record), args.mode, args.calibrate)
         save_json(args.output, plan)
         emit_output('matrix', matrix_jobs(plan))
         emit_output('mode', plan['mode'])
@@ -1019,8 +1110,12 @@ def main() -> int:
             shutil.copytree(source / 'classes', args.output / label / 'classes')
         save_json(args.output / 'measurements.json', [load_json(path) for path in args.reports.rglob('record.json')])
         return 0
+    if args.command == 'transition-report':
+        save_json(args.output, profile_transition_report(load_json(args.manifest), load_json(args.candidate)))
+        return 0
     if args.command == 'compare':
         old, new = load_json(args.baseline / 'aggregate.json'), load_json(args.candidate / 'aggregate.json')
+        require('purpose' not in old and 'purpose' not in new, 'Transition evidence is not paired acceptance')
         require(old['version'] == new['version'] == 1 and old['protocol'] == new['protocol'], 'Protocols differ')
         require(class_inventory(args.baseline / 'classes') == old['inputs']['production']
                 and class_inventory(args.candidate / 'classes') == new['inputs']['production'], 'Comparison class hashes differ')

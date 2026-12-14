@@ -1,4 +1,4 @@
-/** CLI process validation and filtering plus typed report contracts. */
+/** CLI validation and filtering, process adapter checks, and typed report contracts. */
 package dev.samhb.interleave.cli;
 
 import dev.samhb.interleave.report.BenchmarkResult;
@@ -877,13 +877,22 @@ class MainTest {
         }
     }
 
-    /** Runs the actual entry point in a child JVM because validation calls System.exit.
+    /** Runs ordinary CLI contracts in-process so PIT executes the mutated implementation.
      * @param arguments CLI arguments
      * @return exit status and merged output
      * @throws Exception if launch, resource lookup, or waiting fails
      */
     private static CliResult invokeCli(String... arguments) throws Exception {
-        return invokeCli((java.nio.file.Path) null, arguments);
+        var result = CliTestSupport.invoke(arguments);
+        return new CliResult(result.exitCode(), result.output());
+    }
+
+    /** The public adapter preserves successful and controlled-failure process statuses.
+     * @throws Exception if the child process cannot complete */
+    @Test void publicMainPreservesProcessStatuses() throws Exception {
+        assertEquals(1, invokeCli((java.nio.file.Path) null).exitCode());
+        var success = invokeCli((java.nio.file.Path) null, "generate", "--template", "lost-update", "--count", "1");
+        assertEquals(0, success.exitCode(), success.output());
     }
 
     /** Runs the entry point in an optional isolated working directory with an absolute classpath.

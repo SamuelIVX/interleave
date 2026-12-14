@@ -13,8 +13,7 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Covers the CLI-parsed context-bounded options by driving the harness the way {@code Main} does,
- * since Main's flag loop calls System.exit and is not directly testable.
+ * Covers context-bounded harness semantics and the CLI soundness predicate independently of parsing.
  */
 class MainCBFlagsTest {
 

@@ -142,18 +142,15 @@ class BytecodeReleaseTest {
         assertEquals(1,cli(directory,"--class-path",classes.toString()).getKey());
     }
 
-    /** Runs the public CLI in a separate JVM with bounded time and file-backed output.
-     * @param directory process workspace
+    /** Runs the CLI in-process and retains its file-backed transcript.
+     * @param directory transcript workspace
      * @param arguments CLI flags
      * @return status and merged output
-     * @throws Exception for process/filesystem failures */
+     * @throws Exception for filesystem failures */
     static java.util.Map.Entry<Integer,String> cli(Path directory,String... arguments) throws Exception {
-        var command=new java.util.ArrayList<String>(java.util.List.of(Path.of(System.getProperty("java.home"),"bin","java").toString(),
-            "-cp",BytecodeFixtures.classpath(dev.samhb.interleave.cli.Main.class,com.google.gson.Gson.class),"dev.samhb.interleave.cli.Main"));
-        command.addAll(java.util.List.of(arguments));var output=java.nio.file.Files.createTempFile(directory,"cli-",".log");
-        var process=new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(output.toFile()).start();
-        try {assertTrue(process.waitFor(15,java.util.concurrent.TimeUnit.SECONDS));return java.util.Map.entry(process.exitValue(),java.nio.file.Files.readString(output));}
-        finally {if(process.isAlive())process.destroyForcibly();}
+        var result = dev.samhb.interleave.cli.CliTestSupport.invoke(arguments);
+        java.nio.file.Files.writeString(java.nio.file.Files.createTempFile(directory,"cli-",".log"), result.output());
+        return java.util.Map.entry(result.exitCode(), result.output());
     }
     /** Produces fresh Java artifacts consumed by normalization and real browser CI.
      * @param directory compiler workspace

@@ -165,7 +165,7 @@ jobs:
           if-no-files-found: error
 
   affected:
-    name: Paired affected mutation
+    name: Affected mutation (paired or explicit profile transition)
     needs: [build, mutation]
     if: github.event_name == 'pull_request'
     uses: ./.github/workflows/affected-mutation.yml

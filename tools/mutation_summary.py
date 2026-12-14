@@ -3,7 +3,7 @@ from pathlib import Path
 import argparse
 import os
 import sys
-from mutation import load_json, save_json
+from mutation import load_json, save_json, profile_transition_report
 
 
 PHASE_LABELS = {'checkout': 'controller checkout', 'prepared': 'preparation artifact download',
@@ -28,12 +28,30 @@ def summarize(context: dict, steps: dict, reports: Path, validated: Path) -> dic
         phase = next(phase for phase in PHASES if steps.get(phase) != 'success')
         reason = 'Required phase did not succeed: ' + PHASE_LABELS[phase]
     else:
-        required = [reports / 'prepared/plan.json', validated / 'baseline/aggregate.json',
-                    validated / 'candidate/aggregate.json', validated / 'comparison.json',
+        transition = context.get('transition') == 'true'
+        required = [reports / 'prepared/plan.json', validated / 'candidate/aggregate.json',
                     validated / 'measurements.json']
+        required += ([validated / 'transition.json'] if transition else
+                     [validated / 'baseline/aggregate.json', validated / 'comparison.json'])
         missing = next((path for path in required if not path.is_file() or path.is_symlink()), None)
         if missing:
             reason = 'Missing required validated output: ' + str(missing)
+        elif transition:
+            try:
+                plan = load_json(required[0])
+                aggregate = load_json(validated / 'candidate/aggregate.json')
+                report = load_json(validated / 'transition.json')
+                if (profile_transition_report(plan, aggregate) != report
+                        or report['revision'] != context.get('candidate') or report['base'] != context.get('base')):
+                    raise ValueError('Transition statement/revisions differ')
+            except (ValueError, KeyError, TypeError) as failure:
+                reason = 'Invalid profile-transition evidence: ' + str(failure)
+            else:
+                result.update(verdict='transition-validated', reason='Candidate-only profile transition validated; '
+                    'paired acceptance, inherited-kill preservation and full calibration are not established')
+                return result
+        elif load_json(required[0]).get('purpose', 'paired') != 'paired':
+            reason = 'Transition evidence is not paired acceptance'
         else:
             result.update(verdict='passed', reason='Complete paired execution, validation and matched-kill comparison passed')
             return result
@@ -54,7 +72,7 @@ def main() -> int:
     args = parser.parse_args()
     if args.enforce:
         result = load_json(args.enforce)
-        if result.get('verdict') not in ('passed', 'skipped'):
+        if result.get('verdict') not in ('passed', 'skipped', 'transition-validated'):
             print('Mutation acceptance failed: ' + str(result.get('reason', 'Invalid summary')), file=sys.stderr)
             return 1
         print('Mutation gate: ' + result['verdict'])

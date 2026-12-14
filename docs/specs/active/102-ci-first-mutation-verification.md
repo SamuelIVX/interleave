@@ -710,3 +710,30 @@ those fixtures a Linux/parallel benchmark. Cover fresh paths, both orders, execu
 receipt/position/boolean/missing-trial tampering, cross-pair input drift, missing selected classes
 and bounded/invalid timing fields. No Java behavior changes require repeating unchanged Java
 build/PIT/browser gates locally; Python/config checks and the later remote study are the gates.
+
+## Explicit harness-profile transition validation
+
+A reviewed harness change can make ordinary paired acceptance impossible because harness
+bytes are part of the analysis protocol. The ordinary pair SHALL still require identical
+protocols. An explicitly declared transition is a separate candidate-only validation path,
+not an exception that makes mismatched profiles comparable.
+
+- The PR merge diff must change both `src/mutationHarness/` and
+  `docs/measurements/mutation-profile-transition.json`. The declaration has exactly version1,
+  kind `harness-only`, the actual immutable PR base SHA and a nonempty single-line reason.
+  Stale or malformed declarations fail; unchanged historical declarations do not opt later PRs in.
+- Both revisions retain fresh/validated build, strict Javadoc, tests and full default-ratchet
+  preflights under their own exact inputs. Only harness bytes may differ between their
+  protocols; all other settings and the ordinary one-thread policy remain equal.
+- Execute the candidate's complete affected population in four fresh assignments, with all
+  configured operators and covering tests. Existing provenance, assignment, complete-process,
+  XML/engine-total, duplicate and non-assertion-status checks remain mandatory.
+- The resulting plan and candidate aggregate carry purpose `harness-profile-transition`.
+  There is no baseline affected aggregate or cross-profile inherited-kill comparison.
+  The ordinary comparison command rejects transition aggregates, including a same-file pair.
+- Publish a separately named `transition-validated` decision, explicitly stating that paired
+  acceptance, inherited-kill preservation and full calibration are not established. Failure,
+  cancellation, missing evidence or a stronger/forged transition statement cannot pass it.
+- This route does not establish a full-reference runtime or accept a new calibration. The
+  approved immutable-revision/profile full references and fresh shard trials remain required.
+  Subsequent ordinary PRs use normal paired acceptance once the harness profile is shared.

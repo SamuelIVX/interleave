@@ -46,13 +46,14 @@ permissions:
   contents: read
 jobs:
   prepare:
-    name: Plan fresh mutation pair
+    name: Plan fresh mutation execution
     runs-on: ubuntu-latest
     timeout-minutes: 180
     outputs:
       required: ${{ steps.select.outputs.required }}
       matrix: ${{ steps.plan.outputs.matrix }}
       mode: ${{ steps.plan.outputs.mode }}
+      transition: ${{ steps.select.outputs.transition }}
     steps:
       - name: Require main for manual dispatch before checking out controller
         env:
@@ -151,10 +152,12 @@ jobs:
           CANDIDATE: ${{ inputs.candidate }}
           CALIBRATE: ${{ inputs.calibrate }}
           MODE: ${{ inputs.mode }}
+          TRANSITION: ${{ steps.select.outputs.transition }}
         run: |
           args=(--base "$BASE" --candidate "$CANDIDATE" --base-classes evidence/baseline-build/classes --candidate-classes evidence/candidate-build/classes --base-record evidence/baseline-build/record.json --candidate-record evidence/candidate-build/record.json --output evidence/plan.json)
           if [ "$CALIBRATE" = true ]; then MODE=full; args+=(--calibrate); fi
           args+=(--mode "$MODE")
+          if [ "$TRANSITION" = true ]; then args+=(--profile-transition controller/docs/measurements/mutation-profile-transition.json); fi
           python3 controller/tools/mutation.py plan "${args[@]}"
       - name: Upload preparation and failure evidence
         if: always()
@@ -220,7 +223,7 @@ jobs:
           retention-days: 30
           if-no-files-found: error
   summary:
-    name: Affected mutation gate
+    name: ${{ needs.prepare.outputs.transition == 'true' && 'Profile transition validation (not paired acceptance)' || 'Affected mutation gate' }}
     needs: [prepare, analysis]
     if: always()
     runs-on: ubuntu-latest
@@ -232,6 +235,7 @@ jobs:
           ANALYSIS: ${{ needs.analysis.result }}
           REQUIRED: ${{ needs.prepare.outputs.required }}
           MODE: ${{ needs.prepare.outputs.mode }}
+          TRANSITION: ${{ needs.prepare.outputs.transition }}
           BASE: ${{ inputs.base }}
           CANDIDATE: ${{ inputs.candidate }}
           HEAD: ${{ inputs.head }}
@@ -240,7 +244,7 @@ jobs:
           python3 - <<'PYTHON'
           import json, os
           from pathlib import Path
-          context = {key.lower(): os.environ[key] for key in ('PREPARE','ANALYSIS','REQUIRED','MODE','BASE','CANDIDATE','HEAD','RUN_URL')}
+          context = {key.lower(): os.environ[key] for key in ('PREPARE','ANALYSIS','REQUIRED','MODE','TRANSITION','BASE','CANDIDATE','HEAD','RUN_URL')}
           root = Path('diagnostics')
           root.mkdir(exist_ok=True)
           (root / 'context.json').write_text(json.dumps(context, indent=2) + '\n')
@@ -282,11 +286,18 @@ jobs:
         if: always() && needs.prepare.outputs.required == 'true' && needs.prepare.result == 'success' && needs.analysis.result == 'success' && steps.checkout.outcome == 'success' && steps.java.outcome == 'success' && steps.prepared.outcome == 'success' && steps.analysis.outcome == 'success'
         shell: bash
         run: python3 controller/tools/mutation.py validate --manifest reports/prepared/plan.json --reports reports --analysis-artifacts reports/analysis --output validated 2>&1 | tee diagnostics/validation.log
-      - name: Compare inherited kills
+      - name: Compare inherited kills or record explicit transition
         id: compare
         if: always() && steps.validate.outcome == 'success'
         shell: bash
-        run: python3 controller/tools/mutation.py compare --baseline validated/baseline --candidate validated/candidate --output validated/comparison.json 2>&1 | tee diagnostics/comparison.log
+        env:
+          TRANSITION: ${{ needs.prepare.outputs.transition }}
+        run: |
+          if [ "$TRANSITION" = true ]; then
+            python3 controller/tools/mutation.py transition-report --manifest reports/prepared/plan.json --candidate validated/candidate/aggregate.json --output validated/transition.json 2>&1 | tee diagnostics/comparison.log
+          else
+            python3 controller/tools/mutation.py compare --baseline validated/baseline --candidate validated/candidate --output validated/comparison.json 2>&1 | tee diagnostics/comparison.log
+          fi
       - name: Record validation decision without concealing upstream failures
         id: report
         if: always() && steps.checkout.outcome == 'success'
@@ -310,7 +321,7 @@ jobs:
           if-no-files-found: error
       - name: Upload completed validated evidence
         id: validated_upload
-        if: always() && steps.report.outputs.verdict == 'passed' && steps.diagnostics.outcome == 'success'
+        if: always() && (steps.report.outputs.verdict == 'passed' || steps.report.outputs.verdict == 'transition-validated') && steps.diagnostics.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: mutation-validated
@@ -331,7 +342,7 @@ jobs:
             python3 -c 'import json; print(json.load(open("diagnostics/status.json"))["reason"])'
             exit 1
           fi
-          if [ "$VERDICT" = passed ] && { [ "$DIAGNOSTICS" != success ] || [ "$VALIDATED" != success ]; }; then
+          if { [ "$VERDICT" = passed ] || [ "$VERDICT" = transition-validated ]; } && { [ "$DIAGNOSTICS" != success ] || [ "$VALIDATED" != success ]; }; then
             echo 'Required mutation evidence publication failed' >&2
             exit 1
           fi

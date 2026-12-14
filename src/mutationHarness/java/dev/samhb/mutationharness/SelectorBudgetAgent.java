@@ -1,4 +1,4 @@
-/** Entry point for PIT-only selector, compiler and parser logical-work assertions. */
+/** Entry point for PIT-only selector, compiler, parser and CLI logical-work assertions. */
 package dev.samhb.mutationharness;
 
 import java.lang.classfile.*;
@@ -32,6 +32,7 @@ public final class SelectorBudgetAgent {
         ParserWorkBudget.install(instrumentation);
         BytecodeWorkBudget.install(instrumentation);
         LibraryWorkBudget.install(instrumentation);
+        CliWorkBudget.install(instrumentation);
     }
 
     /** Instruments one expected selector definition with an invocation-local expansion counter.
