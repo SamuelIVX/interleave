@@ -1,4 +1,4 @@
-/** Adversarial input, annotation, link and purity cases through the complete internal load seam. */
+/** Adversarial input, annotation, link and purity cases through the complete loader seam. */
 package dev.samhb.interleave.bytecode;
 
 import java.nio.file.*;
@@ -12,6 +12,18 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BytecodeAdmissionTest {
+    /** A missing classpath retains its requested path without inventing a bytecode position.
+     * @param directory isolated existing parent directory */
+    @Test void missingClasspathKeepsItsDiagnosticContext(@TempDir Path directory) {
+        Path missing=directory.resolve("absent-classpath");
+        var failure=assertThrows(BytecodeLoadException.class,
+            ()->dev.samhb.interleave.format.BytecodeProgramLoader.load(missing,"Fixture"));
+        assertEquals("IO",failure.category());
+        assertNull(failure.location());
+        assertTrue(failure.getMessage().contains(missing.toString()),failure.getMessage());
+        assertFalse(failure.getMessage().contains(" at null"),failure.getMessage());
+    }
+
     /** Unsupported execution cannot slip through alternate branches, helpers or annotations.
      *
      * @param directory compiler workspace
@@ -109,14 +121,23 @@ class BytecodeAdmissionTest {
             else builder.with(element);
         });
         Files.write(classes.resolve("Fixture.class"),broken);
-        assertEquals("LINKAGE",assertThrows(BytecodeLoadException.class,()->BytecodeLoader.load(classes,"Fixture",BytecodeLimits.defaults())).category);
+        var linkage=assertThrows(BytecodeLoadException.class,
+            ()->dev.samhb.interleave.format.BytecodeProgramLoader.load(classes,"Fixture"));
+        assertEquals("LINKAGE",linkage.category());
+        assertEquals(new BytecodeLocation("Fixture","actor","()V",2),linkage.location());
+        assertTrue(linkage.getMessage().contains("actor"),linkage.getMessage());
         // Same-size raw corruption avoids the builder repairing/generating stack maps for us.
         var model=parser.parse(original); var actor=model.methods().stream().filter(m->m.methodName().equalsString("actor")).findFirst().orElseThrow();
         byte[] code=((CodeAttribute)actor.code().orElseThrow()).codeArray();
         byte[] bad=original.clone(); int offset=find(bad,code);
         assertTrue(offset>=0); bad[offset]=(byte)Opcode.ICONST_0.bytecode();
         Files.write(classes.resolve("Fixture.class"),bad);
-        assertEquals("MALFORMED",assertThrows(BytecodeLoadException.class,()->BytecodeLoader.load(classes,"Fixture",BytecodeLimits.defaults())).category);
+        var malformed=assertThrows(BytecodeLoadException.class,
+            ()->dev.samhb.interleave.format.BytecodeProgramLoader.load(classes,"Fixture"));
+        assertEquals("MALFORMED",malformed.category());
+        assertNull(malformed.location());
+        assertTrue(malformed.getMessage().contains("actor"),malformed.getMessage());
+        assertFalse(malformed.getMessage().contains(" at null"),malformed.getMessage());
         Files.write(classes.resolve("Fixture.class"),original);
         byte[] missing=parser.transformClass(parser.parse(original),(builder,element)-> {
             if(element instanceof java.lang.classfile.Superclass) builder.withSuperclass(ClassDesc.of("Absent")); else builder.with(element);
