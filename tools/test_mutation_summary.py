@@ -74,7 +74,7 @@ class SummaryTest(unittest.TestCase):
         source = workflow.read_text()
         step = source.split('      - name: Capture dependency diagnostics before network collection', 1)[1].split('\n      - ', 1)[0]
         script = textwrap.dedent(step.split('        run: |\n', 1)[1])
-        env = dict(os.environ, PREPARE='success', ANALYSIS='cancelled', REQUIRED='true', MODE='full',
+        env = dict(os.environ, PREPARE='success', ANALYSIS='cancelled', REQUIRED='true', MODE='full', TRANSITION='false',
                    BASE='a' * 40, CANDIDATE='b' * 40, HEAD='c' * 40, RUN_URL='https://example.invalid/run')
         result = subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', script], cwd=self.root,
                                 env=env, capture_output=True, text=True)

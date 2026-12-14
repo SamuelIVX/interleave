@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "kind": "harness-only",
+  "base": "5549c650de2e22ac8777f08218c95b59a9adf635",
+  "reason": "Add a PIT-only finite-argument guard after reproducing six CLI counter cycles; candidate census is not paired acceptance or full calibration"
+}
