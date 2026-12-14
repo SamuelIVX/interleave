@@ -410,3 +410,48 @@ fixes were verified directly rather than submitted for a third external review.
 Final integrated `build javadoc` after all review fixes also passed: 2354 Java tests,
 92 Python checks, zero failures/errors/skips, strict Javadoc and unchanged production
 class bytes (`final-integrated-result.json`, `final-integrated-build.log`).
+
+## PR 166 feedback: failed process without samples
+
+The [review comment](https://github.com/SamuelIVX/interleave/pull/166#discussion_r4902807275)
+identified a summary-only gap: a JVM that failed before creating `samples.csv` left an
+explicit incomplete process record, but CSV discovery omitted that process. An earlier
+completed family could therefore make the summary command succeed with partial evidence.
+
+Summary now scans process records independently and rejects any explicit `completed: false`
+before aggregating samples. Historical records without a completion field remain supported.
+A nested completed-family/failed-marker regression failed against merged `7553c70` and
+passes with the fix. The real summary CLI also exits unsuccessfully without writing
+`summary.json` for this case, then succeeds when given the historical record shape.
+
+Validation: all 93 Python tool tests pass. No Java, browser, PIT or measurement rerun was
+needed for this Python-only feedback fix. No new CodeRabbit CLI review was run, following
+the selective policy for small existing-review corrections. Original measurement outcomes,
+the rejected optimization and the incomplete full-reference calibration remain unchanged.
+
+The [follow-up review](https://github.com/SamuelIVX/interleave/pull/167#discussion_r4905149783)
+found that a family directory can itself be the summary root. Its process record is
+then a sibling outside the recursive scan. The sample-associated completion check is
+retained alongside the independent scan. A new regression failed before restoration;
+explicit failure now rejects while completed and historical records remain accepted.
+All 94 Python tool tests and the actual family-root summary CLI checks pass.
+
+PR167 CI run `49135838802` passed default mutation after the dependency-download retry,
+but baseline affected shard0 failed the strict non-assertion gate with three TIMED_OUT
+mutants; the aggregate gate correctly failed downstream. Baseline and candidate shard0
+have identical 2511 identities. Their only status differences are these baseline
+timeouts versus candidate SURVIVED observations, with byte-identical affected classes:
+
+| Class / method | Operator | Index / block |
+|---|---|---|
+| `ReportWriter.writeJson` | `MathMutator` |57 /12|
+| `BytecodeMethod.metadataCleanup` | `ConditionalsBoundaryMutator` |32 /7|
+| `BytecodeEvidence$Identity.<init>` | `NonVoidMethodCallMutator` |30 /9|
+
+Both shards retain 2222 assertion-backed kills; baseline has 233 survivors, 53 uncovered
+and 3 timeouts, while candidate has 236 survivors and 53 uncovered. The timeout root cause
+is not established by available resource telemetry. These observations do not validate
+the failed baseline or count timeouts as kills. Raw logs/XML and diagnostic comparison
+are retained under `interleave-103-evidence/pr167-{baseline0-failure,candidate0-pass}`
+and `pr167-timeout-comparison.json`. No timeout/operator/test policy is changed, and
+no favorable retry replaces the failed results. The review-fix push requires fresh CI.

@@ -42,6 +42,9 @@ def run_arm(launch, corpus, output, repetitions=30, profile=False):
 
 def summarize(root):
     """Report all process medians, first-load costs and warmup trends without dropping outliers."""
+    for process in sorted(root.glob("**/*-process.json")):
+        if json.loads(process.read_text()).get("completed") is False:
+            raise ValueError(f"Incomplete process: {process}")
     result = {}
     for path in sorted(root.glob("**/samples.csv")):
         with path.open() as stream:
