@@ -317,7 +317,8 @@ class BytecodeAdmissionTest {
         }
     }
 
-    /** Mutually exclusive member visibility bits reject, including declarations outside the actor call graph.
+    /** Mutually exclusive member visibility bits reject, retaining the fixture/member diagnostic context.
+     * Includes declarations outside the actor call graph.
      * @param directory compiler workspace
      * @throws Exception for fixture failures */
     @Test void rejectsConflictingMemberVisibility(@TempDir Path directory) throws Exception {
@@ -332,8 +333,11 @@ class BytecodeAdmissionTest {
             ClassFile.ACC_PRIVATE|ClassFile.ACC_PROTECTED,ClassFile.ACC_PUBLIC|ClassFile.ACC_PRIVATE|ClassFile.ACC_PROTECTED};
         for(String member:List.of("actor","<init>","helper","value"))for(int visibility:conflicts) {
             Files.write(file,withMemberVisibility(original,member,visibility));
-            assertEquals("MALFORMED",assertThrows(BytecodeLoadException.class,
-                ()->BytecodeLoader.load(classes,"Fixture",BytecodeLimits.defaults())).category,member+":"+visibility);
+            var failure=assertThrows(BytecodeLoadException.class,
+                ()->dev.samhb.interleave.format.BytecodeProgramLoader.load(classes,"Fixture"));
+            assertEquals("MALFORMED",failure.category(),member+":"+visibility);
+            assertTrue(failure.getMessage().contains("Fixture"),failure.getMessage());
+            assertTrue(failure.getMessage().contains(member),failure.getMessage());
         }
     }
 
