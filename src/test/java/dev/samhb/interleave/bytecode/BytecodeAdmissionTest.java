@@ -194,6 +194,25 @@ class BytecodeAdmissionTest {
             ()->BytecodeLoader.load(classes,"Fixture",BytecodeLimits.defaults())).category);
     }
 
+    /** A malformed constant-pool class reference keeps the parser explanation in a load diagnostic.
+     * @param directory isolated compiler workspace
+     * @throws Exception for fixture generation failures */
+    @Test void malformedClassReferenceRetainsParserReason(@TempDir Path directory) throws Exception {
+        Path classes=BytecodeFixtures.compile(directory,26,
+            "@Model public class Fixture { public Fixture() {} @Actor(id=0) public void actor() {} }");
+        assertDoesNotThrow(()->dev.samhb.interleave.format.BytecodeProgramLoader.load(classes,"Fixture"));
+        Path file=classes.resolve("Fixture.class");byte[] input=Files.readAllBytes(file);var type=ClassFile.of().parse(input);
+        int flags=type.flags().flagsMask(),self=type.thisClass().index(),parent=type.superclass().orElseThrow().index();
+        byte[] header={(byte)(flags>>>8),(byte)flags,(byte)(self>>>8),(byte)self,(byte)(parent>>>8),(byte)parent,0,0};
+        int offset=find(input,header);assertTrue(offset>0);
+        int wrong=type.thisClass().name().index();input[offset+2]=(byte)(wrong>>>8);input[offset+3]=(byte)wrong;Files.write(file,input);
+        var failure=assertThrows(BytecodeLoadException.class,
+            ()->dev.samhb.interleave.format.BytecodeProgramLoader.load(classes,"Fixture"));
+        assertEquals("MALFORMED",failure.category());
+        assertTrue(failure.getMessage().contains("ClassEntry"),failure.getMessage());
+        assertNull(failure.location());
+    }
+
     /** Binary names admit supplementary identifier code points and reject punctuation/start/dangling-surrogate input.
      *
      * @param directory compiler workspace
