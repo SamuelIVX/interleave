@@ -2,6 +2,7 @@
 package dev.samhb.interleave.bytecode;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.lang.classfile.*;
 import java.util.*;
 import static dev.samhb.interleave.bytecode.BytecodeLoader.problem;
@@ -16,10 +17,29 @@ final class BytecodePlatform {
         "java/lang/ArrayStoreException","java/lang/IndexOutOfBoundsException","java/lang/IllegalArgumentException",
         "java/lang/IllegalStateException","java/lang/Error","java/lang/LinkageError","java/lang/IncompatibleClassChangeError",
         "java/lang/String","java/lang/StringIndexOutOfBoundsException","java/lang/AutoCloseable");
-    /** Immutable bootstrap hierarchy cache; no target classpath bytes enter it. */
-    private static volatile Map<String,ClassModel> bootstrap;
-    /** Prevents construction of this metadata utility. */
-    private BytecodePlatform() {}
+    /** Only this java.base reader supplies production metadata. */
+    private static final BytecodePlatform SHARED=new BytecodePlatform();
+    /** Resource access for one independent bootstrap. */
+    private final Resources resources;
+    /** Published only after the entire hierarchy has been read and frozen. */
+    private volatile Map<String,ClassModel> bootstrap;
+
+    /** Opens class resources by module-relative path. */
+    @FunctionalInterface
+    interface Resources {
+        /** Opens a resource for the caller to close.
+         * @param path class resource including the .class suffix
+         * @return input stream or null for a missing resource
+         * @throws IOException if the resource cannot be opened */
+        InputStream open(String path) throws IOException;
+    }
+
+    /** Creates an independent reader for the trusted java.base module. */
+    BytecodePlatform(){this(path->Object.class.getModule().getResourceAsStream(path));}
+
+    /** Creates an isolated bootstrap that cannot replace or populate the shared cache.
+     * @param resources source of class files for this reader only */
+    BytecodePlatform(Resources resources){this.resources=resources;}
 
     /** Tests explicit reference admission, independently of the broader metadata-only ancestor closure.
      * @param name JVM internal type
@@ -29,12 +49,18 @@ final class BytecodePlatform {
     /** Resolves frozen platform metadata without application class loading or reflection.
      * @return immutable java.base hierarchy closure
      * @throws BytecodeLoadException for unavailable trusted bootstrap metadata */
-    static Map<String,ClassModel> metadata() {
+    static Map<String,ClassModel> metadata() {return SHARED.load();}
+
+    /** Reads the hierarchy once per cold caller. Concurrent first reads may race harmlessly.
+     * A failed read leaves the next caller free to retry.
+     * @return immutable closure of the admitted types and their ancestors
+     * @throws BytecodeLoadException for a missing or unreadable class resource */
+    Map<String,ClassModel> load() {
         var cached=bootstrap;if(cached!=null)return cached;
         var types=new TreeMap<String,ClassModel>();var pending=new ArrayDeque<>(ADMITTED);
         while(!pending.isEmpty()) {
             String name=pending.removeFirst();if(types.containsKey(name))continue;
-            try(var input=Object.class.getModule().getResourceAsStream(name+".class")) {
+            try(var input=resources.open(name+".class")) {
                 if(input==null)throw problem("METADATA","Missing trusted platform type "+name,null);
                 var model=ClassFile.of().parse(input.readAllBytes());types.put(name,model);
                 model.superclass().ifPresent(parent->pending.add(parent.asInternalName()));
