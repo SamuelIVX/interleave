@@ -82,9 +82,14 @@ class BytecodeDporAdmissionTest {
         var classes=BytecodeFixtures.compile(directory,26,"@Model public class Fixture {public int x;public Fixture(){}@Actor(id=0)public void a(){x=1;}}");
         var program=BytecodeLoader.load(classes,"Fixture",limits(1,4096,1024));var proved=BytecodeDporAnalysis.analyze(BytecodeLoader.load(classes,"Fixture",BytecodeLimits.defaults()));
         var injected=new BytecodeDporAnalysis.Decision(program,null,proved.summaries(),false);
-        var result=new BytecodeExplorer(program,BytecodeScheduler.Mode.BATCHED,null,false,null,injected).explore(1000);
+        var result=new BytecodeExplorer(program,BytecodeScheduler.Mode.BATCHED,null,true,null,injected).explore(1000);
         assertFalse(result.traversalComplete());assertFalse(result.exhaustive());
-        assertTrue(result.witnesses().stream().anyMatch(w->"DPOR_CERTIFICATE_CONTRADICTION".equals(w.outcome().interruption())));
+        var stopped=result.witnesses().stream().filter(w->"DPOR_CERTIFICATE_CONTRADICTION".equals(w.outcome().interruption())).findFirst();
+        assertTrue(stopped.isPresent());
+        var witness=stopped.get();
+        assertFalse(witness.schedule().isEmpty());
+        assertEquals(witness.schedule().size()+1,witness.snapshots().size());
+        assertNotNull(witness.snapshots().getLast());
     }
 
     /** Selects independent test allowances without changing the rest of the execution profile.

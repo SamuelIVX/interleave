@@ -1,0 +1,101 @@
+/** Public search identity, execution evidence and retained observer findings. */
+package dev.samhb.interleave.bytecode;
+
+import dev.samhb.interleave.Strategy;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import static org.junit.jupiter.api.Assertions.*;
+
+class BytecodeRuntimeBoundaryTest {
+    /** Each overload records the selected strategy and the real actors in a completed schedule.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test void overloadsPreserveIdentityAndActors(@TempDir Path directory) throws Exception {
+        var classes=BytecodeFixtures.compile(directory,26,"""
+            @Model public class Fixture {
+                public Fixture(){}
+                @Actor(id=0) public void a(){}
+                @Actor(id=1) public void b(){}
+            }
+            """);
+        var program=BytecodeLoader.load(classes,"Fixture",BytecodeLimits.defaults());
+        long start=System.nanoTime();
+        var dfs=assertDoesNotThrow(()->BytecodeRuntime.run(program,0,Duration.ofDays(1)));
+        long elapsed=(System.nanoTime()-start)/1_000_000;
+        assertNotNull(dfs);
+        assertTrue(dfs.wallTimeMs()>=0 && dfs.wallTimeMs()<=elapsed);
+        assertEquals(BytecodeRuntime.identity(program),dfs.bytecodeIdentity());
+        assertFalse(dfs.completedTraces().isEmpty());
+        var transitions=dfs.completedTraces().getFirst().bytecodeEvidence().transitions();
+        assertEquals(Set.of(0,1),transitions.stream().map(t->t.actor()).collect(Collectors.toSet()));
+        var cbs=assertDoesNotThrow(()->BytecodeRuntime.run(program,0,null,Strategy.CONTEXT_BOUNDED,1,false));
+        assertNotNull(cbs);
+        assertEquals(BytecodeRuntime.identity(program,1),cbs.bytecodeIdentity());
+    }
+
+    /** Program validation precedes search bound validation. */
+    @Test void missingProgramPrecedesInvalidBound() {
+        assertThrows(NullPointerException.class,()->BytecodeRuntime.run(null,-1,null));
+    }
+
+    /** A repeated observer fault remains one finding across approximate CBS iterations.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test void repeatedObserverFaultRetainedOnce(@TempDir Path directory) throws Exception {
+        var classes=BytecodeFixtures.compile(directory,26,"""
+            @Model public class Fixture {
+                int x;
+                public Fixture(){}
+                @Actor(id=0) public void a(){}
+                @Check public boolean valid(){return 1/x==0;}
+            }
+            """);
+        var program=BytecodeLoader.load(classes,"Fixture",BytecodeLimits.defaults());
+        var result=assertDoesNotThrow(()->BytecodeRuntime.run(program,0,null,Strategy.CONTEXT_BOUNDED,2,true,4096,2));
+        assertEquals(2,result.bytecodeIdentity().maxPreemptions());
+        assertEquals(1,result.incompleteTraces().size());
+        assertEquals("OBSERVER_ERROR",result.incompleteTraces().getFirst().bytecodeEvidence().terminal().kind());
+    }
+
+    /** A store into a shared reference array refreshes sharing without growing the heap.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test void arrayPublicationRefreshesSharing(@TempDir Path directory) throws Exception {
+        var classes=BytecodeFixtures.compile(directory,26,"""
+            @Model public class Fixture {
+                Object[] values=new Object[1];
+                public Fixture(){}
+                @Actor(id=0) public void a(){values[0]=this;}
+            }
+            """);
+        var program=BytecodeLoader.load(classes,"Fixture",BytecodeLimits.defaults());
+        var scheduler=new BytecodeScheduler(program,BytecodeScheduler.Mode.REFERENCE);
+        var state=program.initialState();
+        for(int i=0;i<program.methods.get(program.actors.getFirst()).ops.size();i++){
+            var step=scheduler.advance(state,0);
+            if(step.executed().getFirst().opcode()==java.lang.classfile.Opcode.AASTORE){
+                assertEquals(1,step.sharing().traversals());
+                return;
+            }
+            state=step.state();
+        }
+        fail("Missing reference store");
+    }
+
+    /** A cutoff event at the next opcode consumes no additional fuel.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test void cutoffRetainsEvent(@TempDir Path directory) throws Exception {
+        var classes=BytecodeFixtures.compile(directory,26,"@Model public class Fixture {int x; public Fixture(){} @Actor(id=0) public void a(){x=1;}}");
+        var program=BytecodeLoader.load(classes,"Fixture",new BytecodeLimits(1,8,64,8,8,8,64,8,64,8));
+        var scheduler=new BytecodeScheduler(program,BytecodeScheduler.Mode.REFERENCE);
+        var first=scheduler.advance(program.initialState(),0);
+        var cutoff=scheduler.advance(first.state(),0);
+        assertEquals(0,cutoff.instructions());
+        assertEquals("FUEL_CUTOFF",cutoff.executed().getFirst().event());
+    }
+}

@@ -123,6 +123,10 @@ class BytecodeBitstateProductTest {
         // in a mutation test whose purpose is to detect removal of that very preflight.
         assertEquals(268435460L,new BytecodeMembership(Integer.MAX_VALUE,1).requiredBytes());
         assertEquals(8589934596L,new BytecodeMembership(1,Integer.MAX_VALUE).requiredBytes());
+        // One eight-byte filter word and one four-byte scratch index fit exactly.
+        var exact=new BytecodeExplorer(program,BytecodeScheduler.Mode.BATCHED,null,true,null,null,64,1);
+        assertTrue(exact.explore(new BytecodeExplorer.Budget(100,12)).traversalComplete());
+        assertTrue(exact.occupiedBits()>0);
         var scratchLimited=new BytecodeExplorer(program,BytecodeScheduler.Mode.BATCHED,null,true,null,null,1,8);
         var scratchStop=scratchLimited.explore(new BytecodeExplorer.Budget(100,16));
         assertFalse(scratchStop.traversalComplete());assertEquals(0,scratchLimited.occupiedBits());
