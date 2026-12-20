@@ -152,8 +152,11 @@ class BytecodeOpcodeBoundaryTest {
         var state=BytecodeFixtures.run(program,program.initialState(),0);
         var execution=state.executions.get(0);
         assertEquals(Phase.FAILED,execution.phase);
-        assertEquals("fail",execution.fault.location().name());
-        assertEquals(List.of("fail","actor"),execution.fault.stack().stream().map(BytecodeLocation::name).toList());
+        // NEW (3 bytes), DUP (1) and INVOKESPECIAL (3) precede ATHROW in fail.
+        var origin=new BytecodeLocation("Fixture","fail","()V",7);
+        assertEquals(origin,execution.fault.location());
+        // The actor invokes fail immediately after ALOAD_0.
+        assertEquals(List.of(origin,new BytecodeLocation("Fixture","actor","()V",1)),execution.fault.stack());
     }
 
     /** Throwable construction reports new edges for both monitored and direct bodies, unlike reads.
