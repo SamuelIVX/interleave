@@ -3,9 +3,11 @@ package dev.samhb.interleave.bytecode;
 
 import java.io.*;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
+import static dev.samhb.interleave.bytecode.BytecodeState.*;
 
 class BytecodeEncodingTest {
     /** Literal schema expectations ensure even constant tags/counts cannot be omitted without detection.
@@ -160,5 +162,81 @@ class BytecodeEncodingTest {
     private static void text(DataInputStream in,String expected) throws IOException {
         int length=in.readInt();assertEquals(expected.length(),length); var value=new StringBuilder();
         for(int i=0;i<length;i++) value.append(in.readChar());assertEquals(expected,value.toString());
+    }
+
+    /** Reads raw floating-point bits, wide padding, literal text and a complete thrown frame.
+     * @throws IOException for truncated data */
+    @Test void typedSlotsPreserveTagsAndFaultDepth() throws IOException {
+        var position=new BytecodeLocation("Fixture","actor","()V",3);
+        var bytes=new ByteArrayOutputStream();
+        var out=new DataOutputStream(bytes);
+        for(var slot:List.<Value>of(new Literal("A\u0000"),Unavailable.MESSAGE,new LongValue(-7),Top.SLOT,
+                new FloatBits(0x7fc00001),new DoubleBits(Long.MIN_VALUE),
+                new Thrown(new Fault("java/lang/Error",position,List.of(position))))) {
+            assertDoesNotThrow(()->value(out,slot),slot.toString());
+        }
+        var in=new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()));
+        assertEquals(6,in.readUnsignedByte());text(in,"A\u0000");
+        assertEquals(5,in.readUnsignedByte());
+        assertEquals(7,in.readUnsignedByte());assertEquals(-7L,in.readLong());
+        assertEquals(8,in.readUnsignedByte());
+        assertEquals(9,in.readUnsignedByte());assertEquals(0x7fc00001,in.readInt());
+        assertEquals(10,in.readUnsignedByte());assertEquals(Long.MIN_VALUE,in.readLong());
+        assertEquals(3,in.readUnsignedByte());assertEquals(1,in.read());
+        text(in,"java/lang/Error");location(in,"actor",3);
+        assertEquals(1,in.readInt());location(in,"actor",3);assertEquals(-1,in.read());
+    }
+
+    /** Decodes array length and pending exception payload independently of heap traversal.
+     * @throws IOException for truncated data */
+    @Test void arrayAndPendingCauseAreFramed() throws IOException {
+        var state=new BytecodeState();
+        var array=new ObjectValue("[I");
+        array.initialized=true;
+        array.elements=new java.util.ArrayList<>(List.of(new Int(7)));
+        state.heap.put(new Ref(0,0),array);
+        var execution=new Execution();
+        execution.phase=Phase.EXCEPTION;
+        execution.faultPayload=new BytecodeThrowables.Payload(new Ref(0,1),new Ref(0,2),true);
+        state.executions.put(0,execution);
+        var in=new DataInputStream(new ByteArrayInputStream(state.canonicalBytes()));
+        assertEquals(5,in.readInt());assertEquals(1,in.readInt());
+        reference(in,0,0);text(in,"[I");objectHeader(in);assertEquals(0,in.readInt());
+        assertTrue(in.readBoolean());assertEquals(1,in.readInt());integer(in,7);
+        assertEquals(0,in.readInt());assertEquals(1,in.readInt());
+        assertEquals(0,in.readInt());assertEquals(Phase.EXCEPTION.ordinal(),in.readInt());
+        assertEquals(0,in.readInt());assertEquals(0,in.readInt());assertEquals(0,in.readInt());
+        assertEquals(0L,in.readLong());assertEquals(0,in.readUnsignedByte());
+        assertTrue(in.readBoolean());reference(in,0,1);reference(in,0,2);assertTrue(in.readBoolean());
+        assertFalse(in.readBoolean());assertFalse(in.readBoolean());assertFalse(in.readBoolean());
+        assertEquals(0,in.readUnsignedByte());assertFalse(in.readBoolean());assertEquals(0,in.readInt());
+        assertEquals(-1,in.read());
+    }
+
+    /** Sparse locals and nonempty operand stacks retain their boundaries in the final frame.
+     * @param directory compiler workspace
+     * @throws Exception for fixture or decoding failures */
+    @Test void sparseLocalAndOperandRetainTheirPositions(@TempDir Path directory) throws Exception {
+        var classes=BytecodeFixtures.compile(directory,26,"""
+            @Model public class Fixture {
+                public static final String NAME="fixture";
+                public static class Nested {}
+                Nested item;
+                public Fixture() {}
+                @Actor(id=0) public void actor() { int value=7; }
+            }
+            """);
+        var program=BytecodeLoader.load(classes,"Fixture",BytecodeLimits.defaults());
+        var state=program.initialState();
+        assertNotNull(program.strings.get("fixture"));
+        assertEquals(program.strings.get("fixture"),state.statics.get(new BytecodeProgram.FieldId("Fixture","NAME","Ljava/lang/String;")));
+        assertTrue(program.classes.contains("Fixture$Nested"));
+        assertNotEquals(classMonitor("Fixture",program),classMonitor("Fixture$Nested",program));
+        state.frame(0).locals.put(1,new Int(7));
+        state.frame(0).stack.add(new Int(9));
+        var bytes=state.canonicalBytes();
+        // Final local index, tagged int, stack length and tagged operand.
+        var in=new DataInputStream(new ByteArrayInputStream(bytes,bytes.length-18,18));
+        assertEquals(1,in.readInt());integer(in,7);assertEquals(1,in.readInt());integer(in,9);
     }
 }
