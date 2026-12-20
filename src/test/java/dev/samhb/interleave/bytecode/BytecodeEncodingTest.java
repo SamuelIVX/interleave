@@ -223,7 +223,7 @@ class BytecodeEncodingTest {
                 public static class Nested {}
                 Nested item;
                 public Fixture() {}
-                @Actor(id=0) public void actor() { int value=7; }
+                @Actor(id=0) public void actor() { int first=0, value=7; }
             }
             """);
         var program=BytecodeLoader.load(classes,"Fixture",BytecodeLimits.defaults());
@@ -232,11 +232,22 @@ class BytecodeEncodingTest {
         assertEquals(program.strings.get("fixture"),state.statics.get(new BytecodeProgram.FieldId("Fixture","NAME","Ljava/lang/String;")));
         assertTrue(program.classes.contains("Fixture$Nested"));
         assertNotEquals(classMonitor("Fixture",program),classMonitor("Fixture$Nested",program));
-        state.frame(0).locals.put(1,new Int(7));
-        state.frame(0).stack.add(new Int(9));
-        var bytes=state.canonicalBytes();
-        // Final local index, tagged int, stack length and tagged operand.
-        var in=new DataInputStream(new ByteArrayInputStream(bytes,bytes.length-18,18));
-        assertEquals(1,in.readInt());integer(in,7);assertEquals(1,in.readInt());integer(in,9);
+        // Isolate the actor so the frame boundary is independent of setup and interned objects.
+        var isolated=new BytecodeState();
+        isolated.executions.put(0,state.executions.get(0).copy());
+        isolated.frame(0).locals.put(2,new Int(7));
+        isolated.frame(0).stack.add(new Int(9));
+        var in=new DataInputStream(new ByteArrayInputStream(isolated.canonicalBytes()));
+        assertEquals(5,in.readInt());assertEquals(0,in.readInt());assertEquals(0,in.readInt());
+        assertEquals(1,in.readInt());assertEquals(0,in.readInt());assertEquals(Phase.RUNNING.ordinal(),in.readInt());
+        assertEquals(0,in.readInt());assertEquals(0,in.readInt());assertEquals(0,in.readInt());assertEquals(0L,in.readLong());
+        assertEquals(0,in.readUnsignedByte());assertFalse(in.readBoolean());assertFalse(in.readBoolean());
+        assertFalse(in.readBoolean());assertFalse(in.readBoolean());assertEquals(0,in.readUnsignedByte());assertFalse(in.readBoolean());
+        assertEquals(1,in.readInt());location(in,"actor",0);assertTrue(in.readBoolean());
+        assertEquals(0,in.readUnsignedByte());assertEquals(0,in.readUnsignedByte());
+        assertEquals(2,in.readInt()); // receiver and slot two, with slot one absent
+        assertEquals(0,in.readInt());reference(in,-1,0);
+        assertEquals(2,in.readInt());integer(in,7);
+        assertEquals(1,in.readInt());integer(in,9);assertEquals(-1,in.read());
     }
 }
