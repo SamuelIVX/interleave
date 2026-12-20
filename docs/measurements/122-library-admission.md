@@ -65,7 +65,7 @@ This scoped comparison does not establish full-reference CI performance.
 Indexes below are scoped to the named method. The inventory retains the
 full coordinates and raw statuses. Each argument changes one operation.
 
-### Equivalent under the current admission rules
+### Equivalent under the original review
 
 **call 205.** BytecodeAtomics.payload supplies a synthetic field key for the
 one AtomicReference payload summary. Removing the call consistently substitutes
@@ -84,24 +84,14 @@ summary. An incompatible local at a join is unusable until redefined.
 The numeric value itself is never represented by this analysis. Writing
 ONE to the same slot again introduces no origin, width or worklist change.
 
-**validate 90.** Omitting check roots removes read-only work. BytecodeLoader
-tracks the role on each reachable application method and revisits dispatch
-when the class set grows. Under CHECK, BytecodeVerifier excludes stores to
-fields or arrays, allocation and monitors. Call admission excludes concat
-allocation, array cloning, suppressed-array allocation and atomic writes.
-Pure intrinsics cannot publish aliases. Additional platform receivers in the
-analysis cannot select application overrides through their own ancestry.
+**Correction for validate 90.** The original review classified this case
+as equivalent because observer work cannot publish aliases. That argument
+missed failures during the walk itself. A verified join in a pure check
+can change admission when the root is omitted. [Spec 123 evidence](123-library-joins.md)
+supersedes that disposition. The table above retains the measured Spec 122
+results.
 
-A helper used by an actor and a check has separate input and return entries
-because Work includes the owner. Observer work uses -4 and can read field
-and element summaries but cannot add writers, escape edges, clones or
-allocations. Deleting observer entries from each insertion-ordered work
-snapshot preserves the relative order and discovery round of setup and
-actor work. Extra passes caused solely by observer input or return growth
-repeat an already stable non-observer state. This changes analysis work,
-without changing admission, diagnostics or modeled execution.
-
-### Open follow-up
+### Cases open at the end of Spec 122
 
 **method 268.** Replacing the boxed increment slot with null adds a map entry
 that no slot load reads. Its propagation can still cause an extra visit at
