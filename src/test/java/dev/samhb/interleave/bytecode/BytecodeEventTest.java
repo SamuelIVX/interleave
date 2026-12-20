@@ -145,7 +145,7 @@ class BytecodeEventTest {
      *
      * @param flags extra actor flags
      * @param fuel actor instruction allowance
-     * @param body valid category-one bytecode
+     * @param body actor bytecode
      *
      * @return internal immutable program */
     private static BytecodeProgram program(int flags,int fuel,Consumer<CodeBuilder> body) {
@@ -164,5 +164,74 @@ class BytecodeEventTest {
         var state=BytecodeState.beforeSetup(program); state.executions.get(SETUP).phase=Phase.TERMINATED;
         state.heap.get(FIXTURE).initialized=true;
         state.start(0,program.methods.get(program.actors.getFirst()),List.of(FIXTURE)); return state;
+    }
+
+    /** Verifies the complete sequence of observable boundaries in straight-line actor code.
+     * @param body instruction sequence ending in a void return
+     * @param expected observable opcodes in execution order */
+    private static void boundaries(Consumer<CodeBuilder> body,Opcode... expected) {
+        var program=program(0,64,body);
+        var state=start(program);
+        var actual=new ArrayList<Opcode>();
+        for(int i=0;i<64;i++) {
+            var probe=OpcodeExecutor.probe(program,state,0);
+            assertEquals(OpcodeExecutor.Availability.READY,probe.availability());
+            if(probe.observable())actual.add(probe.opcode());
+            if(probe.opcode()==Opcode.RETURN)break;
+            state=OpcodeExecutor.step(program,state,0).state();
+        }
+        assertEquals(List.of(expected),actual);
+    }
+
+    /** Only overwrites of live references require a separate schedule point, including wide tails. */
+    @Test void wideStoresDistinguishLiveAndNullTails() {
+        boundaries(c->c.aload(0).astore(2).iconst_0().istore(1)
+            .lconst_0().lstore(1).aload(0).astore(2).dconst_0().dstore(1)
+            .aconst_null().astore(2).lconst_0().lstore(1)
+            .aconst_null().astore(1).iconst_0().istore(1).return_(),
+            Opcode.LSTORE_1,Opcode.DSTORE_1,Opcode.RETURN);
+    }
+
+    /** A discarded wide operand leaves the live reference below it intact. */
+    @Test void discardsOnlyObserveConsumedLiveRoots() {
+        boundaries(c->c.aload(0).lconst_0().pop2().pop()
+            .aload(0).iconst_0().pop2().iconst_0().aload(0).pop2()
+            .aconst_null().aconst_null().pop2().iconst_0().iconst_1().pop2()
+            .aconst_null().pop().return_(),Opcode.POP,Opcode.POP2,Opcode.POP2,Opcode.RETURN);
+    }
+
+    /** Primitive and reference allocations and element accesses are scheduling boundaries. */
+    @Test void arrayOperationsRetainIndividualBoundaries() {
+        boundaries(c->c.iconst_1().newarray(TypeKind.INT).dup().iconst_0().iconst_1().iastore()
+            .iconst_0().iaload().pop().iconst_1().anewarray(ConstantDescs.CD_Object).pop()
+            .iconst_1().iconst_1().multianewarray(ConstantDescs.CD_int.arrayType(2),2).pop().return_(),
+            Opcode.NEWARRAY,Opcode.IASTORE,Opcode.IALOAD,Opcode.ANEWARRAY,Opcode.POP,
+            Opcode.MULTIANEWARRAY,Opcode.POP,Opcode.RETURN);
+    }
+
+    /** A committed cutoff stops sibling probes before they inspect an instruction. */
+    @Test void committedCutoffStopsOtherProbes() {
+        var program=program(0,1,CodeBuilder::return_);
+        var state=start(program);
+        state.start(1,program.methods.get(program.actors.getFirst()),List.of(FIXTURE));
+        state.executions.get(1).instructions=1;
+        state=OpcodeExecutor.step(program,state,1).state();
+        assertEquals(OpcodeExecutor.Availability.READY,OpcodeExecutor.probe(program,state,0).availability());
+        state=OpcodeExecutor.step(program,state,1).state();
+        assertEquals(Phase.CUTOFF,state.executions.get(1).phase);
+        assertEquals(OpcodeExecutor.Availability.DONE,OpcodeExecutor.probe(program,state,0).availability());
+    }
+
+    /** An exhausted allocation budget reports zero remaining even with heap space. */
+    @Test void allocationCutoffReportsZeroRemaining() {
+        var program=program(0,8,c->c.iconst_2().newarray(TypeKind.INT).pop().return_());
+        var state=start(program);
+        state.executions.get(0).allocations=program.limits.actorAllocations();
+        state=OpcodeExecutor.step(program,state,0).state();
+        var result=OpcodeExecutor.step(program,state,0);
+        assertEquals(OpcodeExecutor.Kind.PENDING,result.kind());
+        var cutoff=result.state().executions.get(0).cutoff;
+        assertEquals("ALLOCATIONS",cutoff.reason());
+        assertEquals(1,cutoff.required());assertEquals(0,cutoff.remaining());
     }
 }
