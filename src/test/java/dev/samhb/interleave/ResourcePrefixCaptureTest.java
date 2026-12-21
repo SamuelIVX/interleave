@@ -23,15 +23,44 @@ class ResourcePrefixCaptureTest {
     void captureDoesNotExecuteTheModelOrPropertyAgain(Strategy strategy) {
         var original = model("shared int x = 0; thread 0 { atomic { x = 1; } atomic { x = 2; } }");
         var transitions = new AtomicInteger(); var properties = new AtomicInteger();
-        var thread = original.program().threads().getFirst();
-        var steps = thread.steps().stream().map(step -> (Step)new CountingStep((SourceStep)step, transitions)).toList();
-        var program = new Program(original.program().initialConfiguration().state(), List.of(new ModelThread(0, steps)), original.program().sourceDigest());
+        var program = countedProgram(original,transitions);
         var result = InterleaveRunner.builder().strategy(strategy).maxStates(2)
             .invariant((s, c) -> {properties.incrementAndGet();return true;}).build().run(program);
         assertEquals(1, transitions.get()); assertEquals(1, properties.get());
         var prefix = result.resourcePrefix().orElseThrow();
         assertEquals(List.of(0), prefix.threadIds()); assertEquals(1, prefix.terminalState().fields().get("x"));
         assertEquals(ScheduleExecution.Kind.PREFIX, prefix.replay(program, null).kind());
+    }
+
+    /** Changing the verdict on a one-write prefix must not cause an extra diagnostic replay. */
+    @Test void sourceFailuresAvoidDuplicateReplay() {
+        var complete=model("shared int x = 0; thread 0 { atomic { x = 1; } }");
+        var blocked=model("shared int x = 0; thread 0 { atomic { x = 1; } atomic when (false) {} }");
+        var transitions=new AtomicInteger();
+        var program=countedProgram(complete,transitions);
+        var success=InterleaveRunner.builder().build().run(program);
+        assertEquals(1,success.completedTraces().size());
+        int ordinary=transitions.getAndSet(0);
+        var violation=InterleaveRunner.builder().invariant((s,c)->!c.allTerminated()).build().run(program);
+        assertEquals(1,violation.failingTraces().size());
+        assertEquals(ordinary,transitions.getAndSet(0));
+        var deadlock=InterleaveRunner.builder().build().run(countedProgram(blocked,transitions));
+        assertEquals(1,deadlock.deadlockedTraces().size());
+        assertEquals(ordinary,transitions.get());
+        for(var trace:List.of(success.completedTraces().getFirst(),violation.failingTraces().getFirst(),deadlock.deadlockedTraces().getFirst())){
+            assertEquals(List.of(0),trace.threadIds());
+            assertEquals(List.of(0,1),trace.states().stream().map(state->state.fields().get("x")).toList());
+        }
+    }
+
+    /** Count executed transitions while preserving the source definition and digest.
+     * @param original one-thread source fixture
+     * @param transitions observed transition count
+     * @return equivalent instrumented program */
+    private static Program countedProgram(BenchmarkProgram original,AtomicInteger transitions) {
+        var thread = original.program().threads().getFirst();
+        var steps = thread.steps().stream().map(step -> (Step)new CountingStep((SourceStep)step, transitions)).toList();
+        return new Program(original.program().initialConfiguration().state(), List.of(new ModelThread(0, steps)), original.program().sourceDigest());
     }
 
     /** Time boundaries use the existing clock seam; simultaneous limits keep state precedence.
@@ -118,6 +147,10 @@ class ResourcePrefixCaptureTest {
             assertEquals(1, prefix.terminalState().fields().get("b")); assertEquals(List.of(0, 1), prefix.programCounters());
             assertEquals(property.isEmpty()?1:0, result.completedTraces().size());
             assertEquals(property.isEmpty()?0:1, result.failingTraces().size());
+            var trace = (property.isEmpty() ? result.completedTraces() : result.failingTraces()).getFirst();
+            assertEquals(List.of(0, 1), trace.threadIds());
+            assertEquals(List.of(0, 1, 1), trace.states().stream().map(s -> s.fields().get("a")).toList());
+            assertEquals(List.of(0, 0, 1), trace.states().stream().map(s -> s.fields().get("b")).toList());
         }
         var blocked = model("shared bool gate = true; thread 0 { atomic { gate = false; } } "
             + "thread 1 { atomic when (gate) { gate = true; } }");
