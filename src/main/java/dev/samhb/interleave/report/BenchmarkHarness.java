@@ -17,6 +17,7 @@ import dev.samhb.interleave.search.TraceReplayer;
 import dev.samhb.interleave.state.BitstateStore;
 import dev.samhb.interleave.state.HashingStateStore;
 import java.util.*;
+import java.util.function.LongSupplier;
 
 /**
  * Runs the full benchmark suite across all programs and strategies.
@@ -33,6 +34,22 @@ public final class BenchmarkHarness {
     private static final int DEFAULT_MAX_PREEMPTIONS = ContextBoundedExplorer.DEFAULT_MAX_PREEMPTIONS;
     /** Context bounded. */
     private static final String CONTEXT_BOUNDED = "CONTEXT_BOUNDED";
+
+    /** Per-search measurement sources, shared by every strategy and store in the harness.
+     * @param clock wall clock in milliseconds
+     * @param collect collection request before the first heap reading
+     * @param total committed heap in bytes
+     * @param free unused committed heap in bytes */
+    record Measurements(LongSupplier clock, Runnable collect, LongSupplier total, LongSupplier free) {
+        /** Binds the JVM clock and heap without caching a sample.
+         * @param runtime process runtime supplying heap observations */
+        private Measurements(Runtime runtime) {
+            this(System::currentTimeMillis, runtime::gc, runtime::totalMemory, runtime::freeMemory);
+        }
+    }
+
+    /** Non-bytecode searches measure the explorer only. */
+    private final Measurements measurements;
 
     /** Bitstate size. */
     private final int bitstateSize;
@@ -112,6 +129,23 @@ public final class BenchmarkHarness {
     public BenchmarkHarness(int bitstateSize, int bitstateK,
                             Set<StoreType> storeFilter, Set<String> strategyFilter,
                             int maxPreemptions, boolean iterativeDeepening, boolean symmetryReduction) {
+        this(bitstateSize, bitstateK, storeFilter, strategyFilter, maxPreemptions, iterativeDeepening,
+            symmetryReduction, new Measurements(Runtime.getRuntime()));
+    }
+
+    /** Uses the same filters and validation as the public harness with supplied measurement sources.
+     * @param bitstateSize bit capacity
+     * @param bitstateK probe count
+     * @param storeFilter selected stores or null for all
+     * @param strategyFilter selected strategies or null for all
+     * @param maxPreemptions nonnegative CBS bound
+     * @param iterativeDeepening whether CBS starts at zero
+     * @param symmetryReduction enable checked orbit search
+     * @param measurements sources for non-bytecode runs, whose failures propagate
+     * @throws IllegalArgumentException for a negative bound or unsupported symmetry selection */
+    BenchmarkHarness(int bitstateSize, int bitstateK, Set<StoreType> storeFilter, Set<String> strategyFilter,
+                     int maxPreemptions, boolean iterativeDeepening, boolean symmetryReduction, Measurements measurements) {
+        this.measurements = measurements;
         this.storeFilter = storeFilter == null ? null : Set.copyOf(storeFilter);
         this.strategyFilter = strategyFilter == null ? null : Set.copyOf(strategyFilter);
         boolean approximateSymmetry = symmetryReduction && Set.of(StoreType.BITSTATE).equals(this.storeFilter);
@@ -425,15 +459,14 @@ public final class BenchmarkHarness {
      * @return the result with timing info
      */
     private DfsResultWithTiming runExplorer(java.util.function.Supplier<DfsResult> explorer) {
-        Runtime runtime = Runtime.getRuntime();
-        runtime.gc();
-        long memBefore = runtime.totalMemory() - runtime.freeMemory();
-        long start = System.currentTimeMillis();
+        measurements.collect.run();
+        long memBefore = measurements.total.getAsLong() - measurements.free.getAsLong();
+        long start = measurements.clock.getAsLong();
 
         DfsResult result = explorer.get();
 
-        long memAfter = runtime.totalMemory() - runtime.freeMemory();
-        long wallTime = System.currentTimeMillis() - start;
+        long memAfter = measurements.total.getAsLong() - measurements.free.getAsLong();
+        long wallTime = measurements.clock.getAsLong() - start;
         long peakMemory = Math.max(0, memAfter - memBefore);
 
         return new DfsResultWithTiming(result, wallTime, peakMemory);

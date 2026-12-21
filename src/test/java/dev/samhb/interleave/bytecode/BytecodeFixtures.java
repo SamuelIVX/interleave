@@ -7,7 +7,7 @@ import java.util.*;
 import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
-final class BytecodeFixtures {
+public final class BytecodeFixtures {
     /** Test annotation classpath, without relying on Gradle's worker bootstrap classpath. */
     private static final String ANNOTATIONS = classpath(Model.class);
     /** Shared bounded byte owner for this test classloader; fixture state remains fresh. */
@@ -56,7 +56,7 @@ final class BytecodeFixtures {
      *
      * @throws IOException for fixture file failures
      */
-    static Path compile(Path directory, int release, String body) throws IOException {
+    public static Path compile(Path directory, int release, String body) throws IOException {
         return compile(directory, release, body, true);
     }
 
