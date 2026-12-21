@@ -3,6 +3,7 @@ package dev.samhb.interleave;
 
 import dev.samhb.interleave.cb.ContextBoundedExplorer;
 import dev.samhb.interleave.core.Configuration;
+import dev.samhb.interleave.core.CutoffEvidence;
 import dev.samhb.interleave.core.Program;
 import dev.samhb.interleave.core.StateSnapshot;
 import dev.samhb.interleave.search.*;
@@ -14,6 +15,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -26,6 +28,8 @@ import java.util.function.LongSupplier;
  * The concrete-store builder option may reuse a supplied store when freshCopy is unsupported.
  */
 public final class InterleaveRunner implements Serializable {
+    /** Preserve the previous stream identity when adding the heap sampling overload. */
+    private static final long serialVersionUID = -5660385043953092517L;
     /** Whether a caller supplied generic membership that bytecode must reject before invocation. */
     private final boolean stateStoreExplicit;
     /** Whether a symmetry backend was explicitly selected. */
@@ -147,11 +151,24 @@ public final class InterleaveRunner implements Serializable {
      * @return exploration result, preserving captured traces and marking resource-limit interruption
      */
     TestResult run(Program program, LongSupplier clock) {
+        Runtime runtime = Runtime.getRuntime();
+        return run(program, clock, runtime::gc, runtime::totalMemory, runtime::freeMemory);
+    }
+    /** Follows {@link #run(Program, LongSupplier)} and propagates heap callback failures.
+     * @param program program to explore
+     * @param clock elapsed time source in milliseconds
+     * @param collect collection request before the first sample
+     * @param totalMemory committed heap in bytes
+     * @param freeMemory unused committed heap in bytes
+     * @return result with nonnegative growth in used heap
+     * @throws IllegalArgumentException before callbacks if bytecode bitstate is configured
+     */
+    TestResult run(Program program, LongSupplier clock, Runnable collect,
+                   LongSupplier totalMemory, LongSupplier freeMemory) {
         if(bytecodeBits>0)throw new IllegalArgumentException("bytecodeBitstate applies only to runBytecode");
         long start = clock.getAsLong();
-        Runtime runtime = Runtime.getRuntime();
-        runtime.gc();
-        long memBefore = runtime.totalMemory() - runtime.freeMemory();
+        collect.run();
+        long memBefore = totalMemory.getAsLong() - freeMemory.getAsLong();
 
         // Lazy: DFS, STATIC_POR and DPOR each need exactly one store, but iterative deepening
         // obtains one per bound and must not trigger an extra factory call here -- that would
@@ -193,11 +210,11 @@ public final class InterleaveRunner implements Serializable {
             }
         } catch (LimitExceededException e) {
             // Explorer was interrupted by limit - return partial results including traces
-            long memAfter = runtime.totalMemory() - runtime.freeMemory();
+            long memAfter = totalMemory.getAsLong() - freeMemory.getAsLong();
             long wallTime = clock.getAsLong() - start;
             long heapDelta = Math.max(0, memAfter - memBefore);
 
-            for (TraceRecord previous : limitState.sourceCutoffHistory) {
+            for (TraceRecord previous : limitState.sourceCutoffHistory.values()) {
                 if (limitState.partialResult.incompleteTraces().stream().noneMatch(t -> previous.evidence().cutoff().equals(
                         t.evidence() == null ? null : t.evidence().cutoff()))) {
                     limitState.partialResult = limitState.partialResult.withTrace(previous);
@@ -209,7 +226,7 @@ public final class InterleaveRunner implements Serializable {
             return symmetryReduction ? partial.withSymmetryReduction() : partial;
         }
 
-        long memAfter = runtime.totalMemory() - runtime.freeMemory();
+        long memAfter = totalMemory.getAsLong() - freeMemory.getAsLong();
         long wallTime = clock.getAsLong() - start;
         long heapDelta = Math.max(0, memAfter - memBefore);
 
@@ -292,9 +309,8 @@ public final class InterleaveRunner implements Serializable {
                     }
                 }
                 limitState.partialResult = limitState.partialResult.withTrace(record);
-                if (program.isSource() && trace.cutoff() != null && limitState.sourceCutoffHistory.stream()
-                        .noneMatch(previous -> trace.cutoff().equals(previous.evidence().cutoff()))) {
-                    limitState.sourceCutoffHistory.add(record);
+                if (program.isSource() && trace.cutoff() != null) {
+                    limitState.sourceCutoffHistory.putIfAbsent(trace.cutoff(), record);
                 }
             }
         };
@@ -306,7 +322,7 @@ public final class InterleaveRunner implements Serializable {
         /** Approximate stores cannot justify an exact absence-of-bug label. */
         boolean approximate;
         /** Source bound witnesses retained across K passes only for resource-interrupted results. */
-        final List<TraceRecord> sourceCutoffHistory = new ArrayList<>();
+        final LinkedHashMap<CutoffEvidence, TraceRecord> sourceCutoffHistory = new LinkedHashMap<>();
         /** Resource cause, checked in deterministic state-before-time order. */
         dev.samhb.interleave.core.ResourceLimitReason resourceLimitReason;
         /** Source path frozen before traversal unwinds from the known resource interruption. */
