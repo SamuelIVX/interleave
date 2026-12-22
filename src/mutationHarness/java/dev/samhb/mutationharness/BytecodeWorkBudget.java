@@ -65,7 +65,10 @@ final class BytecodeWorkBudget {
                 remaining=code.allocateLocal(search ? TypeKind.LONG : TypeKind.INT);
                 if(search) {
                     var budget=ClassDesc.of((PACKAGE+"BytecodeExplorer$Budget").replace('/','.'));
-                    code.aload(1).invokevirtual(budget,"maxStates",MethodTypeDesc.of(CD_long)).lstore(remaining);
+                    // Let the explorer reject null itself. Reading it here masks a removed validation call.
+                    code.aload(1).ifThenElse(Opcode.IFNULL,
+                        absent->absent.lconst_0().lstore(remaining),
+                        present->present.aload(1).invokevirtual(budget,"maxStates",MethodTypeDesc.of(CD_long)).lstore(remaining));
                     code.lload(remaining).ldc(Long.MAX_VALUE/9).lcmp().ifThenElse(Opcode.IFGT,
                         high->high.ldc(Long.MAX_VALUE).lstore(remaining),
                         bounded->bounded.lload(remaining).ldc(9L).lmul().lstore(remaining));

@@ -23,6 +23,24 @@ class BytecodeWorkBudgetTest {
         assertEquals("OUTCOMES [CHECK_FALSE, COMPLETED]",run(null,null,true,"unbounded"));
     }
 
+    /** The progress agent must leave null validation and its side effects to the explorer.
+     * @throws Exception for class or child failures */
+    @Test void preservesNullBudgetValidationOrder() throws Exception {
+        var file=classFile();int[] changes={0};
+        var mutant=file.transformClass(file.parse(bytes("BytecodeExplorer")),ClassTransform.transformingMethodBodies(
+            method->method.methodName().equalsString("explore"),(code,element)->{
+                if(element instanceof InvokeInstruction call && call.owner().asInternalName().equals("java/util/Objects")
+                        && call.name().equalsString("requireNonNull") && call.type().equalsString("(Ljava/lang/Object;)Ljava/lang/Object;")) {
+                    code.pop().aconst_null();changes[0]++;
+                } else code.with(element);
+            }));
+        assertEquals(1,changes[0]);assertEquals(List.of(),file.verify(mutant));
+        for(boolean agent:new boolean[]{false,true}) {
+            assertEquals("FILTER_PRESERVED",run(null,null,agent,"null-budget"));
+            assertEquals("FILTER_CLEARED",run("BytecodeExplorer",mutant,agent,"null-budget"));
+        }
+    }
+
     /** Interrupts deterministically after an actual primitive commit, including a shared write and method entry.
      * @throws Exception for class/child failures */
     @Test void cancellationAfterPrimitiveCommitKeepsParentOwned() throws Exception {

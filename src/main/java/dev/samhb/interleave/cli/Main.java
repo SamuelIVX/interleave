@@ -342,7 +342,7 @@ public final class Main {
 
         if (symmetryReduction) {
             try {
-                dev.samhb.interleave.format.dsl.SourceSymmetry.groups(program.program(), program.invariant().orElse(null));
+                validateSymmetry(program);
             } catch (IllegalArgumentException e) {
                 err.println("Error: --symmetry requires eligible source or certified declarative input: " + e.getMessage());
                 return 1;
@@ -354,8 +354,8 @@ public final class Main {
             return 1;
         }
 
-        String cutoffMode = shortestCutoffCandidates != null ? "--shortest-cutoff" : "--simplify-cutoff";
-        if ((simplifyCutoff || shortestCutoffCandidates != null) && (all || program == null || !program.program().isSource()
+        String cutoffMode = shortestCutoffCandidates != null ? "--shortest-cutoff" : simplifyCutoff ? "--simplify-cutoff" : null;
+        if (cutoffMode != null && (all || program == null || !program.program().isSource()
                 || !json || !EXACT.equals(storeFilter) || strategyFilter == null)) {
             err.println("Error: " + cutoffMode + " requires --source, --json, --store exact and an explicit --strategy");
             return 1;
@@ -376,19 +376,40 @@ public final class Main {
         BenchmarkHarness harness = new BenchmarkHarness(
             bitstateSize, bitstateK, storeFilterSet, strategyFilterSet, maxPreemptions, iterativeDeepening, symmetryReduction);
 
+        BenchmarkProgram selectedProgram = program;
+        return writeReport(all ? harness::runAll : () -> harness.runProgram(selectedProgram),
+            program, json, cutoffMode, shortestCutoffCandidates, out, err);
+    }
+
+    /** Checks symmetry against the property that will actually run.
+     * @param program selected benchmark
+     * @throws IllegalArgumentException for unsupported models or properties */
+    static void validateSymmetry(BenchmarkProgram program) {
+        dev.samhb.interleave.format.dsl.SourceSymmetry.groups(program.program(), program.invariant().orElse(null));
+    }
+
+    /** Executes the selected benchmarks and writes a report or an authenticated cutoff.
+     * Only argument failures during benchmark execution become CLI diagnostics.
+     * @param execution configured benchmark invocation
+     * @param program selected benchmark, or null for the full corpus
+     * @param json whether to emit JSON
+     * @param cutoffMode requested cutoff flag, or null for a benchmark report
+     * @param shortestCutoffCandidates candidate budget for shortest search, otherwise null
+     * @param out report destination
+     * @param err diagnostic destination
+     * @return zero on success or one for a controlled failure */
+    static int writeReport(java.util.function.Supplier<List<BenchmarkResult>> execution,
+                           BenchmarkProgram program, boolean json, String cutoffMode,
+                           Integer shortestCutoffCandidates, PrintStream out, PrintStream err) {
         List<BenchmarkResult> allResults;
         try {
-            if (all) {
-                allResults = harness.runAll();
-            } else {
-                allResults = harness.runProgram(program);
-            }
+            allResults = execution.get();
         } catch (IllegalArgumentException e) {
             err.println("Error: " + e.getMessage());
             return 1;
         }
 
-        if (simplifyCutoff || shortestCutoffCandidates != null) {
+        if (cutoffMode != null) {
             BenchmarkResult selected = allResults.getFirst();
             if (!"INCOMPLETE".equals(selected.verdict()) || selected.incompleteTraces().isEmpty()
                     || selected.incompleteTraces().getFirst().cutoff() == null) {
@@ -407,7 +428,7 @@ public final class Main {
         }
 
         // Generate report using all results (preserves soundness attestation and baseline data)
-        ReportWriter writer = new ReportWriter(allResults, all ? BugCorpus.all() : List.of(program));
+        ReportWriter writer = new ReportWriter(allResults, program == null ? BugCorpus.all() : List.of(program));
 
         if (json) {
             out.println(writer.writeJson());

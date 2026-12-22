@@ -14,6 +14,18 @@ public final class BytecodeWorkProbe {
     public static void main(String[] arguments) {
         try {
             var program=BytecodeLoader.load(Path.of(arguments[0]),"Fixture",BytecodeLimits.defaults());
+            if(arguments.length>1 && arguments[1].equals("null-budget")) {
+                var explorer=new BytecodeExplorer(program,BytecodeScheduler.Mode.BATCHED,null,true,null,null,1009,2);
+                explorer.explore(100);
+                int occupied=explorer.occupiedBits();
+                if(occupied==0)throw new IllegalStateException("Expected populated filter");
+                try {explorer.explore((BytecodeExplorer.Budget)null);}
+                catch(NullPointerException expected) {
+                    System.out.println(explorer.occupiedBits()==occupied ? "FILTER_PRESERVED" : "FILTER_CLEARED");
+                    return;
+                }
+                throw new IllegalStateException("Expected null rejection");
+            }
             if(arguments.length>1 && arguments[1].equals("cancel")){cancelAfterCommit(program);System.out.println("CANCELLATION_OWNED");return;}
             if(arguments.length>1 && (arguments[1].equals("zero") || arguments[1].equals("positive"))) {
                 var duration=arguments[1].equals("zero") ? java.time.Duration.ZERO : java.time.Duration.ofMillis(1);
