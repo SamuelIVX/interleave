@@ -23,7 +23,11 @@ class BenchmarkMeasurementTest {
             () -> { events.add("total"); return total.remove(); },
             () -> { events.add("free"); return free.remove(); });
         var harness = new BenchmarkHarness(1024, 2, null, Set.of("DFS"), 0, false, false, measurements);
-        var program = new BenchmarkProgram("flags", TestPrograms.independentFlags());
+        // DFS checks the root between paired clock reads. A violation proves each store ran the check.
+        var program = new BenchmarkProgram("flags", TestPrograms.independentFlags(), "VIOLATION", (state, config) -> {
+            assertEquals(1, clock.size() % 2, "DFS must run after the start reading and before the end reading");
+            return false;
+        });
         var rows = assertDoesNotThrow(() -> harness.runProgram(program));
         // Only exploration belongs inside the timed interval for each store.
         assertEquals(List.of(
@@ -31,9 +35,11 @@ class BenchmarkMeasurementTest {
             "collect", "total", "free", "clock", "clock", "total", "free"), events);
         assertEquals(2, rows.size());
         assertEquals(StoreType.EXACT, rows.getFirst().storeType());
+        assertEquals("VIOLATION", rows.getFirst().verdict());
         assertEquals(7, rows.getFirst().wallTimeMs());
         assertEquals(350, rows.getFirst().heapDeltaBytes());
         assertEquals(StoreType.BITSTATE, rows.getLast().storeType());
+        assertEquals("VIOLATION", rows.getLast().verdict());
         assertEquals(13, rows.getLast().wallTimeMs());
         assertEquals(200, rows.getLast().heapDeltaBytes());
     }

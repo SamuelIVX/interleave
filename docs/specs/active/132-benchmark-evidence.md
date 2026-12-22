@@ -8,12 +8,14 @@ Keep the public benchmark API, serialized schemas and mutation policy unchanged.
   Preserve the source cutoff exception to the expectation check. Capture
   source snapshots under symmetry. Stop increasing the context bound on
   a real deadlock even for approximate storage.
-- Measure each exploration independently. Request collection before the
+- For non-bytecode benchmarks, request collection before each search’s
   initial heap reading and time only the explorer. Report zero for negative
   elapsed time or negative heap growth.
   Exercise both stores without requiring a minimum runtime or allocation.
 - Reject empty bytecode selections. Report the bound actually reached,
-  precision, filter statistics, measured values and fallback provenance.
+  precision, filter statistics and fallback provenance. Copy the bytecode
+  runner’s elapsed time and signed heap delta unchanged, including negative
+  deltas when the JVM reclaims memory.
   Preserve JSON values and Markdown content under the existing
   [JSON](44-report-json-contracts.md) and [Markdown](45-report-markdown-contracts.md) contracts.
 - Keep legacy expectations separate from bytecode models with the same

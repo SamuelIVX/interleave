@@ -70,10 +70,11 @@ class BytecodeReportTest {
         assertTrue(assertDoesNotThrow(() -> new SoundnessAttestation(List.of(row), List.of())).isSound());
 
         var exact = new TestResult.BytecodeStorage(identity, 0, 0, 0);
-        var stopped = new TestResult(Strategy.DFS, 1, 0, 0, List.of(), List.of(), List.of(), true);
+        var stopped = new TestResult(Strategy.DFS, 1, 0, -17, List.of(), List.of(), List.of(), true);
         var partial = new BenchmarkResult(program, stopped.withBytecodeStorage(exact));
         assertEquals(StoreType.EXACT, partial.storeType());
         assertEquals("INCOMPLETE", partial.verdict());
+        assertEquals(-17, partial.heapDeltaBytes());
         var attestation = assertDoesNotThrow(() -> new SoundnessAttestation(List.of(partial), List.of()));
         assertFalse(attestation.isSound());
         assertEquals("Missing BYTECODE evidence", attestation.failureReason());
