@@ -61,7 +61,7 @@ class BytecodeAdmissionInvariantTest {
         }
     }
 
-    /** An unsupported inherited platform call rejects even without a concrete application alternative.
+    /** An Object call must report the resolved declaration rather than an overriding runtime method.
      * @param directory compiler workspace
      * @throws Exception for fixture failures */
     @Test void unsupportedPlatformCallsNeedNoConcreteAlternative(@TempDir Path directory) throws Exception {
@@ -69,6 +69,24 @@ class BytecodeAdmissionInvariantTest {
             "abstract class Base{}@Model public class Fixture{Base item;public Fixture(){}@Actor(id=0)public void actor(){item.toString();}}");
         var error=failure(classes,"UNSUPPORTED","Unsupported platform operation",new BytecodeLocation("Fixture","actor","()V",4));
         for(String part:new String[]{"java/lang/Object","toString","()Ljava/lang/String;"})assertTrue(error.getMessage().contains(part),error.getMessage());
+    }
+
+    /** An unsupported inherited method must reject even when no concrete receiver can dispatch it.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test void unsupportedInheritedCallRejectsBeforeDispatch(@TempDir Path directory) throws Exception {
+        // Unlike Object.toString, javac names Base here. No concrete class is assignable to Base.
+        var classes=BytecodeFixtures.compile(directory,26,"""
+            abstract class Base extends RuntimeException {}
+            @Model public class Fixture {
+                Base item;
+                public Fixture() {}
+                @Actor(id=0) public void actor() { item.getLocalizedMessage(); }
+            }
+            """);
+        var error=failure(classes,"UNSUPPORTED","Unsupported platform operation",new BytecodeLocation("Fixture","actor","()V",4));
+        for(String part:new String[]{"java/lang/Throwable","getLocalizedMessage","()Ljava/lang/String;"})
+            assertTrue(error.getMessage().contains(part),error.getMessage());
     }
 
     /** Missing dispatch targets identify the failing runtime class rather than an anonymous null.

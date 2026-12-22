@@ -134,6 +134,23 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual([{'class': 'B', 'method': 'added', 'descriptor': '()V', 'change': 'added',
                            'baseline_mutants': 0, 'candidate_mutants': 0}], result['unmatched_methods'])
 
+    def test_identical_classes_protect_kills_even_when_javap_cannot_resolve_a_bootstrap(self):
+        """Unresolved text still needs review, but identical class bytes fix the raw PIT coordinates."""
+        method = ('A', 'run', '()V')
+        key = method + ('NonVoidMethodCall', (345,), (107,))
+        reason = 'unresolved-bootstrap-or-constant'
+        before = {method: MethodCode(None, 'same', reason)}
+        for status in ('SURVIVED', 'NO_COVERAGE', None, 'KILLED'):
+            with self.subTest(status=status):
+                candidate = {} if status is None else {key: status}
+                result = mutation.compare_methods(before, before, {key: 'KILLED'}, candidate, protocol_verified=True)
+                self.assertEqual([] if status == 'KILLED' else [key], result['lost_kills'])
+                self.assertEqual(reason, result['unmatched_methods'][0]['change'])
+        changed = {method: MethodCode(None, 'different', reason)}
+        self.assertEqual([], mutation.compare_methods(before, changed, {key: 'KILLED'}, {},
+                                                     protocol_verified=True)['lost_kills'])
+        self.assertEqual([], mutation.compare_methods(before, before, {key: 'KILLED'}, {})['lost_kills'])
+
     def test_unverified_protocol_cannot_establish_a_lost_or_preserved_kill(self):
         """The historical four-argument comparison has no authority to match PIT coordinates."""
         method = ('A', 'run', '()V')

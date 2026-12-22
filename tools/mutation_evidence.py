@@ -146,8 +146,11 @@ def compare_methods(before: dict, after: dict, baseline: dict, candidate: dict, 
     """Match raw coordinates only with caller-verified protocol equality; otherwise report obligations."""
     # shortcut: raw ASM indexes are proved stable only for identical defining class bytes;
     # use an independently validated instruction mapper before widening this proven subset.
-    unchanged = {key for key in before.keys() & after.keys()
-                 if protocol_verified and before[key].code is not None and before[key] == after[key]}
+    # Identical class bytes cover bootstrap data even when javap cannot render it.
+    # Protect the raw kills while keeping unresolved methods in the human review list.
+    protected = {key for key in before.keys() & after.keys()
+                 if protocol_verified and before[key].class_digest == after[key].class_digest}
+    unchanged = {key for key in protected if before[key].code is not None and before[key] == after[key]}
     comparable = {key: status for key, status in baseline.items() if key[:3] in unchanged}
     unmatched = []
     methods = before.keys() | after.keys() | {key[:3] for key in baseline} | {key[:3] for key in candidate}
@@ -167,8 +170,8 @@ def compare_methods(before: dict, after: dict, baseline: dict, candidate: dict, 
                               baseline_mutants=sum(k[:3] == key for k in baseline),
                               candidate_mutants=sum(k[:3] == key for k in candidate)))
     return {'unchanged_method_baseline': dict(Counter(comparable.values())),
-            'lost_kills': [key for key, status in comparable.items()
-                           if status == 'KILLED' and candidate.get(key) != 'KILLED'],
+            'lost_kills': [key for key, status in baseline.items()
+                           if status == 'KILLED' and key[:3] in protected and candidate.get(key) != 'KILLED'],
             'improvements': {str(key): count for key, count in Counter(
                 (status, candidate[key]) for key, status in comparable.items()
                 if key in candidate and status != candidate[key]).items()},
