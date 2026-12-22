@@ -43,6 +43,9 @@ class MainRunTest {
         var empty = CliTestSupport.invoke();
         assertEquals(1, empty.exitCode());
         assertTrue(empty.stdout().startsWith("Usage: interleave <bug-name>"));
+        String sectionBreak = System.lineSeparator().repeat(2);
+        assertTrue(empty.stdout().contains(sectionBreak + "Flags:"));
+        assertTrue(empty.stdout().contains(sectionBreak + "Available bugs:"));
         for (String option : List.of("interleave --file <path>", "interleave --source <path.ilv>",
                 "interleave --bytecode <binary-name>", "BYTECODE: bounded", "interleave --all",
                 "interleave generate --template", "Flags:", "--shortest-cutoff N", "--json ",
