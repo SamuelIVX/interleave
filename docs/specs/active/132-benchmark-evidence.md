@@ -9,7 +9,8 @@ Keep the public benchmark API, serialized schemas and mutation policy unchanged.
   source snapshots under symmetry. Stop increasing the context bound on
   a real deadlock even for approximate storage.
 - Measure each exploration independently. Request collection before the
-  initial heap reading, time the explorer and clamp negative growth to zero.
+  initial heap reading and time only the explorer. Report zero for negative
+  elapsed time or negative heap growth.
   Exercise both stores without requiring a minimum runtime or allocation.
 - Reject empty bytecode selections. Report the bound actually reached,
   precision, filter statistics, measured values and fallback provenance.

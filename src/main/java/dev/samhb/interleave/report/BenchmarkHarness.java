@@ -465,8 +465,8 @@ public final class BenchmarkHarness {
 
         DfsResult result = explorer.get();
 
+        long wallTime = Math.max(0L, measurements.clock.getAsLong() - start);
         long memAfter = measurements.total.getAsLong() - measurements.free.getAsLong();
-        long wallTime = measurements.clock.getAsLong() - start;
         long peakMemory = Math.max(0, memAfter - memBefore);
 
         return new DfsResultWithTiming(result, wallTime, peakMemory);

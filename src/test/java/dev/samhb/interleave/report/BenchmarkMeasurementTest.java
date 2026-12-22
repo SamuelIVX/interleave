@@ -17,15 +17,18 @@ class BenchmarkMeasurementTest {
         var total = new ArrayDeque<>(List.of(1000L, 1200L, 1400L, 900L));
         var free = new ArrayDeque<>(List.of(700L, 550L, 800L, 100L));
         var events = new ArrayList<String>();
-        var measurements = new BenchmarkHarness.Measurements(clock::remove, () -> events.add("collect"),
-            () -> { events.add("read"); return total.remove(); },
-            () -> { events.add("read"); return free.remove(); });
+        var measurements = new BenchmarkHarness.Measurements(
+            () -> { events.add("clock"); return clock.remove(); },
+            () -> events.add("collect"),
+            () -> { events.add("total"); return total.remove(); },
+            () -> { events.add("free"); return free.remove(); });
         var harness = new BenchmarkHarness(1024, 2, null, Set.of("DFS"), 0, false, false, measurements);
         var program = new BenchmarkProgram("flags", TestPrograms.independentFlags());
         var rows = assertDoesNotThrow(() -> harness.runProgram(program));
-        // Each search requests collection before both pairs of total/free readings.
-        assertEquals(List.of("collect", "read", "read", "read", "read",
-            "collect", "read", "read", "read", "read"), events);
+        // Only exploration belongs inside the timed interval for each store.
+        assertEquals(List.of(
+            "collect", "total", "free", "clock", "clock", "total", "free",
+            "collect", "total", "free", "clock", "clock", "total", "free"), events);
         assertEquals(2, rows.size());
         assertEquals(StoreType.EXACT, rows.getFirst().storeType());
         assertEquals(7, rows.getFirst().wallTimeMs());
@@ -35,13 +38,16 @@ class BenchmarkMeasurementTest {
         assertEquals(200, rows.getLast().heapDeltaBytes());
     }
 
-    /** Reclaimed heap is reported as zero even when committed capacity also changes. */
+    /** Reclaimed heap and a backward clock adjustment both yield zero deltas. */
     @Test void reclaimedHeap() {
+        var clock = new ArrayDeque<>(List.of(20L, 15L));
         var total = new ArrayDeque<>(List.of(1400L, 900L));
         var free = new ArrayDeque<>(List.of(800L, 700L));
-        var measurements = new BenchmarkHarness.Measurements(() -> 0L, () -> {}, total::remove, free::remove);
+        var measurements = new BenchmarkHarness.Measurements(clock::remove, () -> {}, total::remove, free::remove);
         var harness = new BenchmarkHarness(128, 2, Set.of(StoreType.EXACT), Set.of("DFS"), 0, false, false, measurements);
         var program = new BenchmarkProgram("flags", TestPrograms.independentFlags());
-        assertEquals(0, harness.runProgram(program).getFirst().heapDeltaBytes());
+        var row = harness.runProgram(program).getFirst();
+        assertEquals(0, row.heapDeltaBytes());
+        assertEquals(0, row.wallTimeMs());
     }
 }

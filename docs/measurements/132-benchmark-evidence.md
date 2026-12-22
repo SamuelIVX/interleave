@@ -4,6 +4,9 @@
 [Spec 132](../specs/active/132-benchmark-evidence.md) covers the 83
 historical cases in the four report targets. Both scoped runs use the
 same operators, covering-test policy and parent tree from #195 at `3e123de`.
+The candidate counts and indexes refer to `a5fff98`, before the review
+patch moved the ending clock read ahead of the final heap sample and
+clamped negative elapsed time to zero.
 
 ```sh
 python3 -B tools/mutation.py local --classes 'dev.samhb.interleave.report.BenchmarkHarness*,dev.samhb.interleave.report.BenchmarkResult*,dev.samhb.interleave.report.ReportWriter*,dev.samhb.interleave.report.SoundnessAttestation*'
