@@ -19,6 +19,26 @@ class BenchmarkHarnessCBTest {
         throw new IllegalArgumentException("no such program: " + name);
     }
 
+    /** Ordinary deepening must reject even nonconsecutive reuse before exploring the third bound.
+     * @throws ReflectiveOperationException if the private factory boundary changes */
+    @Test void rejectsEarlierStoreOnThirdBound() throws ReflectiveOperationException {
+        var harness = new BenchmarkHarness(1009, 2, Set.of(StoreType.BITSTATE), Set.of("CONTEXT_BOUNDED"), 2, true);
+        var fixture = named("peterson");
+        var first = new dev.samhb.interleave.state.BitstateStore(1009, 2, 2);
+        var second = new dev.samhb.interleave.state.BitstateStore(1009, 2, 2);
+        var stores = new ArrayDeque<>(List.of(first, second, first));
+        java.util.function.Supplier<dev.samhb.interleave.search.StateStore> factory = stores::remove;
+        // Public entry points always construct fresh stores. Exercise the guard without exposing a factory API.
+        var run = BenchmarkHarness.class.getDeclaredMethod("runCbsIterative", dev.samhb.interleave.core.Program.class,
+            dev.samhb.interleave.search.Invariant.class, java.util.function.Supplier.class);
+        run.setAccessible(true);
+        var failure = assertThrows(java.lang.reflect.InvocationTargetException.class,
+            () -> run.invoke(harness, fixture.program(), fixture.invariant().orElse(null), factory));
+        assertTrue(stores.isEmpty());
+        var cause = assertInstanceOf(IllegalStateException.class, failure.getCause());
+        assertTrue(cause.getMessage().contains("fresh StateStore"), cause.getMessage());
+    }
+
     // --- Result shape -------------------------------------------------------------
 
     @Test

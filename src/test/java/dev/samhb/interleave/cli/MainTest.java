@@ -389,6 +389,28 @@ class MainTest {
         assertEquals("INCOMPLETE", ordinaryJson.getAsJsonArray("benchmarks").get(0).getAsJsonObject().get("verdict").getAsString());
     }
 
+    /** Deleting the first half reaches 12 instead of 15. Both enable the cutoff,
+     * but the source property forbids 12 before the loop can run. */
+    @Test void simplifyCutoffPreservesSourceProperty() {
+        var model = new dev.samhb.interleave.format.SourceProgramLoader().load(
+            "program weighted { shared int x = 0; thread 0 { atomic { x = x + 1; } } "
+            + "thread 1 { atomic { x = x + 2; } } thread 2 { atomic { x = x + 4; } } "
+            + "thread 3 { atomic { x = x + 8; } } "
+            + "thread 4 { atomic when (x == 12 || x == 15) { while (true) limit 0 {} } } invariant always (x != 12); }");
+        var execution = new dev.samhb.interleave.core.ExecutionDriver().runDetailed(model.program(),
+            new dev.samhb.interleave.core.Schedule(List.of(0, 1, 2, 3, 4)), model.invariant().orElseThrow());
+        var row = new BenchmarkResult("DFS", "weighted", 1, 0, 0, "INCOMPLETE").withExploration(model.program(),
+            new dev.samhb.interleave.search.DfsResult(java.util.Map.of(), List.of(execution.trace()), 1));
+        var output = new java.io.ByteArrayOutputStream();
+        var errors = new java.io.ByteArrayOutputStream();
+        try (var out = new java.io.PrintStream(output); var err = new java.io.PrintStream(errors)) {
+            assertEquals(0, Main.writeReport(() -> List.of(row), model, true, "--simplify-cutoff", null, out, err));
+        }
+        assertEquals(0, errors.size());
+        var payload = com.google.gson.JsonParser.parseString(output.toString(java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+        assertEquals("[0,1,2,3]", payload.getAsJsonArray("threads").toString());
+    }
+
     /** The presentation seam must pass the source property into shortest search.
      * The weights 1,2,4,8 permit x=5 or 15 at the cutoff; the property forbids the pair for 5.
      * All fifteen proper subsets therefore reject; removing the property would return two choices.
