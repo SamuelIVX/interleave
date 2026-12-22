@@ -355,7 +355,12 @@ and `"#34"` must remain different constants. A pool-index relocation with unchan
 remain comparable. Compare the union of both compiled class/method inventories, including candidate-only
 classes/methods and synthetic methods. Added, changed, removed or moved methods are unmatched, reported
 with their available mutation counts and require R7's human disposition, including zero-mutant methods.
-Only methods present and understood in both revisions can establish inherited-kill preservation.
+Keep methods with unresolved disassembly in the review list. Independently, when both
+inventories contain the method, the protocol is verified and the defining class bytes are
+identical, require every inherited kill at its original coordinates. The class digest covers
+bootstrap data omitted by javap. A missing identity, survivor or uncovered replacement fails
+this check even when the method remains unmatched for normalized reporting. See the
+[loader regression](../../measurements/134-inherited-kills.md).
 
 Method-body correspondence alone does not prove PIT coordinate correspondence. Raw PIT indexes can
 count ASM line/frame/label nodes, so moved debug nodes can change identities without changing the
