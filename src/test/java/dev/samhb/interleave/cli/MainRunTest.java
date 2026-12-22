@@ -3,6 +3,7 @@ package dev.samhb.interleave.cli;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -41,16 +42,53 @@ class MainRunTest {
     @Test void outputDestinationsAndValidationOrderAreStable() {
         var empty = CliTestSupport.invoke();
         assertEquals(1, empty.exitCode());
-        assertTrue(empty.stdout().startsWith("Usage: interleave"));
+        assertTrue(empty.stdout().startsWith("Usage: interleave <bug-name>"));
+        for (String option : List.of("interleave --file <path>", "interleave --source <path.ilv>",
+                "interleave --bytecode <binary-name>", "BYTECODE: bounded", "interleave --all",
+                "interleave generate --template", "Flags:", "--shortest-cutoff N", "--json ",
+                "--symmetry ", "--simplify-cutoff ", "--store exact|bitstate",
+                "--strategy DFS|STATIC_POR|DPOR|CONTEXT_BOUNDED", "--max-preemptions N",
+                "--iterative-deepening ", "--bitstate-size N", "--bitstate-k N", "--all ")) {
+            assertTrue(empty.stdout().lines().map(String::stripLeading).anyMatch(line -> line.startsWith(option)), option);
+        }
         assertEquals("", empty.stderr());
         var unknown = CliTestSupport.invoke("--unknown", "--store");
         assertEquals(1, unknown.exitCode());
         assertTrue(unknown.stderr().contains("Error: unknown flag '--unknown'"), unknown.stderr());
-        assertTrue(unknown.stdout().startsWith("Usage: interleave"));
+        assertEquals(empty.stdout(), unknown.stdout());
         assertEquals(unknown.stderr() + unknown.stdout(), unknown.output());
+        var noSelection = CliTestSupport.invoke("--json");
+        assertEquals(1, noSelection.exitCode());
+        assertEquals("Error: specify a bug name, --file, --source, or --all" + System.lineSeparator(), noSelection.stderr());
+        assertEquals(empty.stdout(), noSelection.stdout());
+    }
+
+    /** An unknown bug lists the same choices as help without emitting a benchmark report. */
+    @Test void unknownBugListsAvailableNames() {
+        var available = CliTestSupport.invoke().stdout().lines().filter(line -> line.startsWith("Available bugs: "))
+            .findFirst().orElseThrow();
+        assertTrue(available.contains("peterson"));
+        assertTrue(available.contains("torn-counter"));
+        var result = CliTestSupport.invoke("unknown-bug");
+        assertEquals(1, result.exitCode());
+        assertEquals("", result.stdout());
+        assertEquals(List.of("Unknown bug: unknown-bug", available), result.stderr().lines().toList());
+    }
+
+    /** Generation usage lists the templates, options and defaults on both selection errors. */
+    @Test void generationHelp() {
         var missing = CliTestSupport.invoke("generate");
         assertEquals(1, missing.exitCode());
         assertEquals("Error: --template is required" + System.lineSeparator(), missing.stderr());
-        assertTrue(missing.stdout().startsWith("Usage: interleave generate"));
+        assertTrue(missing.stdout().startsWith("Usage: interleave generate --template <id>"));
+        for (String detail : List.of("Flags:", "available: lost-update, counter-race", "--count N", "--seed N",
+                "--max-steps N", "--max-states N", "--threads N", "default 42", "default 10000")) {
+            assertTrue(missing.stdout().contains(detail), detail);
+        }
+        var unknown = CliTestSupport.invoke("generate", "--other");
+        assertEquals(1, unknown.exitCode());
+        assertEquals("Error: unknown flag '--other' for generate" + System.lineSeparator(), unknown.stderr());
+        assertEquals(missing.stdout(), unknown.stdout());
+        assertEquals(unknown.stderr() + missing.stdout(), unknown.output());
     }
 }
