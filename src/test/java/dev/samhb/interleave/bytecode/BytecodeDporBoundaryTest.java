@@ -106,6 +106,17 @@ class BytecodeDporBoundaryTest {
      * @return loaded model
      * @throws Exception for fixture failures */
     private static BytecodeProgram generated(Path directory,String members,Map<String,Consumer<CodeBuilder>> bodies) throws Exception {
+        var classes=generatedClasses(directory,members,bodies);
+        return BytecodeLoader.load(classes,"Fixture",new BytecodeLimits(4096,128,8192,32,64,256,4096,128,8192,1024));
+    }
+
+    /** Write the transformed fixture so a test can also supply nonstandard debug metadata.
+     * @param directory compiler workspace
+     * @param members additional fixture declarations
+     * @param bodies replacement method bodies by name
+     * @return class directory
+     * @throws Exception for fixture failures */
+    private static Path generatedClasses(Path directory,String members,Map<String,Consumer<CodeBuilder>> bodies) throws Exception {
         var classes=BytecodeFixtures.compile(directory,26,"@Model public class Fixture {public Fixture(){} @Actor(id=0) public void a(){}"+members+"}");
         var file=classes.resolve("Fixture.class");var api=ClassFile.of();
         Files.write(file,api.transformClass(api.parse(file),(builder,element)->{
@@ -114,7 +125,7 @@ class BytecodeDporBoundaryTest {
                     if(item instanceof CodeModel)out.withCode(bodies.get(method.methodName().stringValue()));else out.with(item);
                 });else builder.with(element);
         }));
-        return BytecodeLoader.load(classes,"Fixture",new BytecodeLimits(4096,128,8192,32,64,256,4096,128,8192,1024));
+        return classes;
     }
 
     /** Admission includes both incoming and outgoing copies of each live operand.
@@ -186,6 +197,34 @@ class BytecodeDporBoundaryTest {
         assertEquals(42,BytecodeRuntime.line(program,new BytecodeLocation("Fixture","a","()V",1)));
         assertEquals(42,BytecodeRuntime.line(program,new BytecodeLocation("Fixture","a","()V",2)));
         assertEquals(12,BytecodeRuntime.line(program,new BytecodeLocation("Fixture","a","()V",3)));
+    }
+
+    /** Out-of-order debug entries use the nearest start, with the last entry winning ties.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test void unorderedLinesUseNearestStart(@TempDir Path directory) throws Exception {
+        var classes=generatedClasses(directory,"",Map.of("a",c->
+            c.lineNumber(10).nop().lineNumber(20).nop().lineNumber(30).nop().lineNumber(40).return_()));
+        // CodeBuilder only emits ordered starts. Locate the unique four-entry table before editing it.
+        var file=classes.resolve("Fixture.class");
+        byte[] bytes=Files.readAllBytes(file);
+        var data=java.nio.ByteBuffer.wrap(bytes);
+        int table=-1;
+        for(int i=2;i<=bytes.length-16;i++) {
+            if(data.getShort(i-2)==4 && data.getLong(i)==0x0000_000a_0001_0014L
+                    && data.getLong(i+8)==0x0002_001e_0003_0028L) {
+                assertEquals(-1,table);
+                table=i;
+            }
+        }
+        assertTrue(table>=0);
+        // (start, line) pairs become (2,10), (2,20), (1,30), (3,0).
+        data.putShort(table,(short)2).putShort(table+4,(short)2).putShort(table+8,(short)1).putShort(table+14,(short)0);
+        Files.write(file,bytes);
+        var program=BytecodeLoader.load(classes,"Fixture",BytecodeLimits.defaults());
+        assertEquals(30,BytecodeRuntime.line(program,new BytecodeLocation("Fixture","a","()V",1)));
+        assertEquals(20,BytecodeRuntime.line(program,new BytecodeLocation("Fixture","a","()V",2)));
+        assertNull(BytecodeRuntime.line(program,new BytecodeLocation("Fixture","a","()V",3)));
     }
 
     /** Cancellation during choice, execution or observation retains the initial prefix.
@@ -320,6 +359,16 @@ class BytecodeDporBoundaryTest {
         // Spec 127 enumerates copy, left and right prefixes with two sleeping states.
         assertEquals(64,result.metrics().states());
         assertEquals(69,result.metrics().transitions());
+        // All 64 keys have distinct probes at 444 bits. Encoding sleeping actor 1 as actor 0
+        // or dropping it collides with a different state (see the Spec 135 enumeration).
+        var filtered=new BytecodeExplorer(program,BytecodeScheduler.Mode.BATCHED,null,true,null,proof,444,1);
+        var approximate=filtered.explore(1000);
+        assertTrue(approximate.traversalComplete());
+        assertEquals(64,filtered.occupiedBits());
+        assertEquals(69,approximate.metrics().transitions());
+        var approximateValues=new HashSet<BytecodeState.Value>();
+        for(var witness:approximate.witnesses())approximateValues.add(witness.state().fixtureField("x"));
+        assertEquals(values,approximateValues);
         // Even the empty sleep set needs a mask in the root membership key.
         var budget=new BytecodeExplorer.Budget(1000,program.initialState().canonicalBytes().length);
         var stopped=explorer.explore(budget);

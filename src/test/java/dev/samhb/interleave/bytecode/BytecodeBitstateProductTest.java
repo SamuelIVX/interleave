@@ -116,6 +116,9 @@ class BytecodeBitstateProductTest {
             "@Model public class Fixture {public Fixture(){}@Actor(id=0)public void actor(){}}"),"Fixture",BytecodeLimits.defaults());
         var explorer=new BytecodeExplorer(program,BytecodeScheduler.Mode.BATCHED,null,true,null,null,1_000_003,4);
         assertTrue(explorer.explore(100).traversalComplete());assertTrue(explorer.occupiedBits()>0);
+        int previous=explorer.occupiedBits();
+        assertThrows(NullPointerException.class,()->explorer.explore((BytecodeExplorer.Budget)null));
+        assertEquals(previous,explorer.occupiedBits(),"A rejected budget must leave the last run intact");
         var stopped=explorer.explore(new BytecodeExplorer.Budget(100,0));
         assertFalse(stopped.traversalComplete());assertEquals(0,explorer.occupiedBits());
         assertEquals("KEY_BYTES",stopped.witnesses().getFirst().outcome().interruption());

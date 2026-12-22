@@ -41,6 +41,14 @@ class CliArgumentsTest {
         reject("--all is incompatible with --file, --source, or a named bug", "--all", "peterson");
     }
 
+    /** CBS with an unsafe approximate bound must fail before emitting any benchmark rows. */
+    @Test void unsafeBitstateBoundExplainsExactAlternative() {
+        reject("--max-preemptions 3 with bitstate hashing is unsound. Bitstate filtering can discard a real state,"
+            + " so a bounded run cannot prove absence of a bug. Use --store exact"
+            + " (or a bound of 2 or less) for a meaningful result.",
+            "peterson", "--strategy", "CONTEXT_BOUNDED", "--store", "bitstate", "--max-preemptions", "3");
+    }
+
     /** Name lookup must select a later entry and honor both bitstate options. */
     @Test void namedProgramWithOneBit() {
         var result = invoke("deadlock", "--strategy", "dfs", "--store", "bitstate",

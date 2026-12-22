@@ -8,6 +8,7 @@ import java.lang.classfile.Attributes;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.*;
+import java.util.function.LongSupplier;
 
 /** Deep bytecode integration seam; no mutable execution state or caller-supplied callback is exposed.
  * Library clients normally use {@link dev.samhb.interleave.format.BytecodeProgramLoader}, whose class
@@ -66,18 +67,52 @@ public final class BytecodeRuntime {
      * @throws NullPointerException for null program
      * @throws ArithmeticException if the selected duration overflows milliseconds */
     public static TestResult run(BytecodeProgram program,long maxStates,Duration maxTime,Strategy strategy,int maxPreemptions,boolean iterativeDeepening,int bits,int hashes) {
+        return run(program,maxStates,maxTime,strategy,maxPreemptions,iterativeDeepening,bits,hashes,JVM);
+    }
+
+    /** Whole-run observations, separate from the modeled execution and its resource limits.
+     * @param nanos monotonic elapsed-time source
+     * @param millis clock for the remaining deadline at each bound
+     * @param total committed heap bytes
+     * @param free unused committed heap bytes */
+    record Measurements(LongSupplier nanos,LongSupplier millis,LongSupplier total,LongSupplier free) {
+        /** Samples instantaneous JVM use without requesting collection.
+         * @return committed minus free heap bytes */
+        long usedHeap(){return total.getAsLong()-free.getAsLong();}
+    }
+
+    /** Bind sources once, without retaining readings or run state. */
+    private static final Measurements JVM=new Measurements(System::nanoTime,System::currentTimeMillis,
+        Runtime.getRuntime()::totalMemory,Runtime.getRuntime()::freeMemory);
+
+    /** Runs the same search with explicit host measurements. Supplier failures propagate.
+     * @param program validated bytecode artifact
+     * @param maxStates whole-run state budget, zero for unlimited
+     * @param maxTime optional whole-run deadline
+     * @param strategy DFS, DPOR or context-bounded search
+     * @param maxPreemptions maximum context bound
+     * @param iterativeDeepening whether to start at bound zero
+     * @param bits filter capacity, zero for exact search
+     * @param hashes filter probes, zero for exact search
+     * @param measurements clocks and heap sources for this invocation
+     * @return selected witnesses, total work and signed heap change
+     * @throws IllegalArgumentException for invalid selection
+     * @throws NullPointerException for a null program
+     * @throws ArithmeticException for a deadline outside the millisecond range */
+    static TestResult run(BytecodeProgram program,long maxStates,Duration maxTime,Strategy strategy,
+                          int maxPreemptions,boolean iterativeDeepening,int bits,int hashes,Measurements measurements) {
         Objects.requireNonNull(program);if(maxStates<0 || maxPreemptions<0)throw new IllegalArgumentException("Negative search bound");
         if(strategy!=Strategy.DFS && strategy!=Strategy.CONTEXT_BOUNDED && strategy!=Strategy.DPOR || strategy!=Strategy.CONTEXT_BOUNDED && (iterativeDeepening || maxPreemptions!=dev.samhb.interleave.cb.ContextBoundedExplorer.DEFAULT_MAX_PREEMPTIONS))
             throw new IllegalArgumentException("Bytecode requires DFS, DPOR or CBS");
-        long started=System.nanoTime(),before=usedHeap(),startedMillis=System.currentTimeMillis();
+        long started=measurements.nanos.getAsLong(),before=measurements.usedHeap(),startedMillis=measurements.millis.getAsLong();
         Long millis=maxTime==null ? null : maxTime.toMillis();long totalStates=0;
         var admission=strategy==Strategy.DPOR ? BytecodeDporAnalysis.analyze(program) : null;
         // These are concrete terminal findings, never a visited/context membership shadow.
-        var observedIncomplete=new ArrayList<BytecodeExplorer.Witness>();
+        var observedIncomplete=new LinkedHashMap<BytecodeExplorer.Outcome,BytecodeExplorer.Witness>();
         BytecodeExplorer.Result result;Integer selectedBound=null;int occupiedBits=0;
         for(long iteration=iterativeDeepening ? 0 : maxPreemptions;;iteration++) {
             selectedBound=strategy==Strategy.CONTEXT_BOUNDED ? (int)iteration : null;
-            Duration remaining=remainingTime(millis,System.currentTimeMillis()-startedMillis);
+            Duration remaining=remainingTime(millis,measurements.millis.getAsLong()-startedMillis);
             var explorer=new BytecodeExplorer(program,BytecodeScheduler.Mode.BATCHED,remaining,true,selectedBound,admission!=null && admission.admitted() ? admission : null,bits,hashes);
             result=explorer.explore(maxStates==0 ? Long.MAX_VALUE : Math.max(0,maxStates-totalStates));
             totalStates+=result.metrics().states();occupiedBits=explorer.occupiedBits();
@@ -85,7 +120,7 @@ public final class BytecodeRuntime {
                 var outcome=witness.outcome();
                 boolean keep=outcome.kind()==BytecodeExplorer.Kind.OBSERVER_ERROR || outcome.kind()==BytecodeExplorer.Kind.OBSERVER_LIMIT
                     || outcome.cutoff()!=null && !outcome.cutoff().reason().equals("PREEMPTION_BOUND");
-                if(keep && observedIncomplete.stream().noneMatch(prior->prior.outcome().equals(outcome)))observedIncomplete.add(witness);
+                if(keep)observedIncomplete.putIfAbsent(outcome,witness);
             }
             boolean failure=result.witnesses().stream().anyMatch(w->Set.of(BytecodeExplorer.Kind.CHECK_FALSE,BytecodeExplorer.Kind.UNCAUGHT_EXCEPTION,BytecodeExplorer.Kind.DEADLOCK).contains(w.outcome().kind()));
             boolean pruned=result.witnesses().stream().anyMatch(w->w.outcome().cutoff()!=null && w.outcome().cutoff().reason().equals("PREEMPTION_BOUND"));
@@ -97,7 +132,7 @@ public final class BytecodeRuntime {
         var retained=new ArrayList<>(result.witnesses());
         // A lower-bound real prefix is still valid under the selected higher bound. Rebinding only
         // its bound identity lets strict replay authenticate it without reexecuting during capture.
-        for(var witness:observedIncomplete)if(retained.stream().noneMatch(current->current.outcome().equals(witness.outcome())))retained.add(witness);
+        for(var witness:observedIncomplete.values())if(retained.stream().noneMatch(current->current.outcome().equals(witness.outcome())))retained.add(witness);
         for(var witness:retained) {
             var trace=record(program,witness,identity(program,selectedBound,admission));switch(trace.outcome()) {
                 case VIOLATION->failed.add(trace);case DEADLOCK->deadlocked.add(trace);
@@ -107,7 +142,7 @@ public final class BytecodeRuntime {
                 case "MAX_STATES"->ResourceLimitReason.MAX_STATES;case "MAX_TIME"->ResourceLimitReason.MAX_TIME;default->null;
             };
         }
-        return new TestResult(strategy,totalStates,(System.nanoTime()-started)/1_000_000,usedHeap()-before,
+        return new TestResult(strategy,totalStates,(measurements.nanos.getAsLong()-started)/1_000_000,measurements.usedHeap()-before,
             failed,deadlocked,completed,incomplete,!result.traversalComplete()).withRunMetadata(false,resource,bits>0)
             .withBytecodeStorage(new TestResult.BytecodeStorage(identity(program,selectedBound,admission),bits,hashes,occupiedBits));
     }
@@ -240,8 +275,4 @@ public final class BytecodeRuntime {
         }
         return line;
     }
-
-    /** Reads instantaneous JVM heap use, not a retained-memory benchmark or model heap budget.
-     * @return current used JVM heap bytes */
-    private static long usedHeap(){var runtime=Runtime.getRuntime();return runtime.totalMemory()-runtime.freeMemory();}
 }
