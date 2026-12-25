@@ -392,7 +392,7 @@ Source: [src/test/java/dev/samhb/interleave/dpor/DporExplorerTest.java](../../sr
 
 ### InvariantRegistryTest.java
 
-Source: [src/test/java/dev/samhb/interleave/format/InvariantRegistryTest.java](../../src/test/java/dev/samhb/interleave/format/InvariantRegistryTest.java).
+Source: [src/test/java/dev/samhb/interleave/format/registry/InvariantRegistryTest.java](../../src/test/java/dev/samhb/interleave/format/registry/InvariantRegistryTest.java).
 
 | Baseline method | Action | Concrete check / retained coverage | Oracle and independence |
 |---|---|---|---|
@@ -452,7 +452,7 @@ Source: [src/test/java/dev/samhb/interleave/format/ProgramLoaderTest.java](../..
 
 ### StateRegistryTest.java
 
-Source: [src/test/java/dev/samhb/interleave/format/StateRegistryTest.java](../../src/test/java/dev/samhb/interleave/format/StateRegistryTest.java).
+Source: [src/test/java/dev/samhb/interleave/format/registry/StateRegistryTest.java](../../src/test/java/dev/samhb/interleave/format/registry/StateRegistryTest.java).
 
 | Baseline method | Action | Concrete check / retained coverage | Oracle and independence |
 |---|---|---|---|
@@ -480,7 +480,7 @@ Source: [src/test/java/dev/samhb/interleave/format/StateRegistryTest.java](../..
 
 ### StepRegistryTest.java
 
-Source: [src/test/java/dev/samhb/interleave/format/StepRegistryTest.java](../../src/test/java/dev/samhb/interleave/format/StepRegistryTest.java).
+Source: [src/test/java/dev/samhb/interleave/format/registry/StepRegistryTest.java](../../src/test/java/dev/samhb/interleave/format/registry/StepRegistryTest.java).
 
 | Baseline method | Action | Concrete check / retained coverage | Oracle and independence |
 |---|---|---|---|

@@ -6,9 +6,9 @@ Thank you for your interest in contributing to interleave. This is a personal le
 
 ### Prerequisites
 
-- JDK 17 or later
+- JDK 26 (required to build and run the checker; CI uses Temurin 26 — compiled bytecode inputs support Java 17–26 class files)
 - Git
-- Gradle 8.11+ (wrapper included)
+- Gradle 9.7.1 (wrapper included)
 
 ### Clone and build
 
@@ -79,7 +79,7 @@ Before opening a new issue, please search existing issues to avoid duplicates. W
 
 ## Code style
 
-- **Language:** Java 17+
+- **Language:** Java 26 (bytecode inputs: Java 17–26)
 - **Build:** Gradle with Kotlin DSL
 - **Testing:** JUnit 5
 - **Commits:** use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`)
@@ -93,7 +93,13 @@ Before opening a new issue, please search existing issues to avoid duplicates. W
 
 ## Scope boundaries
 
-This project follows a frozen 7-spec plan. Contributions that fall within the current spec boundary are preferred. Out-of-scope ideas may be noted for future work, but the priority is completing the existing specs with correctness and test coverage.
+This project is spec-driven and maintained by a single developer, with ongoing work toward an eventual real-Java concurrency checker. Contributions that align with an active spec in `docs/specs/active/` or the roadmap in `docs/plans/` are preferred. Out-of-scope ideas may be proposed via an issue before writing code.
+
+## Maintenance & AI-assisted contributions
+
+- **Solo maintainer:** expect best-effort review turnaround; small, focused PRs with clear verification get reviewed fastest.
+- **Agent-assisted code:** AI-assisted contributions are welcome when the author understands the change, keeps the diff minimal and spec-aligned, and includes reproducible verification (tests, strict Javadoc, and mutation checks where applicable).
+- **No host-JVM target execution:** never bypass the interpreter by executing target bytecode directly on the host JVM.
 
 ## Need help?
 

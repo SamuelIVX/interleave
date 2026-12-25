@@ -19,8 +19,9 @@ the [95 heap ledger](docs/measurements/95-bytecode-heap.md) records heap accepta
 [94B](docs/measurements/94B-bytecode-concurrency.md) records the earlier setup-only batching measurements.
 [Spec98](docs/specs/active/98-bytecode-cbs.md) adds exact CBS with prefix-ending preemption cutoffs and complete replay/consumer support. [Spec99](docs/specs/active/99-bytecode-dpor.md) adds restricted exact DPOR with explicit exhaustive fallback; narrow SC atomic variables are now supported by [Spec100](docs/specs/active/100-bytecode-atomics.md). [Spec101](docs/specs/active/101-bytecode-bitstate.md) adds owned bitstate membership across supported strategies, with approximate verdicts and concrete replayable witnesses. Its [implementation ledger](docs/measurements/101-bytecode-bitstate.md) separates local verification from pending remote acceptance. Weak-memory work remains unselected.
 
-The project is a spec-driven proof of concept for small explicit models, bounded `.ilv` source and a
-restricted interpreted Java profile. It does not execute unrestricted Java or claim Java Memory Model coverage.
+The project targets bounded explicit models, `.ilv` source programs, and an expanding interpreted
+Java bytecode profile (built toward an eventual real-Java checker). It does not yet execute
+unrestricted Java or claim full Java Memory Model coverage.
 
 Bytecode DPOR initially proves only forward int/boolean fixture computation and primitive static fields,
 with the setup Object constructor as its sole admitted call. General helpers/dispatch, references,
@@ -62,8 +63,8 @@ the explored configurations and schedules. Bitstate remains approximate. See
 
 ### Prerequisites
 
-- JDK 26 or later
-- Gradle 8.11+ (wrapper included)
+- JDK 26 or later (CI runs Temurin 26; compiled bytecode inputs support Java 17–26 class files)
+- Gradle 9.7.1 (wrapper included)
 
 ### Build
 
@@ -171,11 +172,11 @@ src/main/java/dev/samhb/interleave/
 
 ## Spec-driven development
 
-This project is built from a frozen 7-spec plan. Each spec defines requirements, tests, design, constraints, and cross-references before implementation begins. The exhaustive DFS oracle from Spec 2 is kept alive forever as the differential baseline for all later reduction strategies.
+This project is spec-driven: each spec defines requirements, tests, design, constraints, and cross-references before implementation begins. The exhaustive DFS oracle from Spec 2 is kept alive as the differential baseline for reduction strategies.
 
 Specs: [`docs/specs/active`](docs/specs/active)
 
-Specs 1–7 are the original frozen 7-spec plan. Specs 8–10 (corpus mining, the JSON DSL core, and its invariants) were added later as the declarative-programming surface. Spec 11 ([`11-context-bounded`](docs/specs/active/11-context-bounded/README.md)) added CBS and is shipped. Spec 12 ([`12-mutation-hardening`](docs/specs/active/12-mutation-hardening/README.md)) closes the mutation-testing gaps left by PIT and is implemented, including the assertion-backed ratchet. Spec 13 ([`13-deferred-debt`](docs/specs/active/13-deferred-debt/README.md)) is complete. It closes the deferred implementation debt, including E5 through repeated full-scope parallel CI evidence.
+Specs 1–7 were the original 7-spec foundation. The repository now spans 175 spec files, including Specs 8–10 (corpus mining, JSON DSL core, and invariants), Spec 11 ([`11-context-bounded`](docs/specs/active/11-context-bounded/README.md)) for CBS, Spec 12 ([`12-mutation-hardening`](docs/specs/active/12-mutation-hardening/README.md)) for PIT hardening and the assertion-backed ratchet, Spec 13 ([`13-deferred-debt`](docs/specs/active/13-deferred-debt/README.md)) for deferred debt closure, Spec 16 for `.ilv` source models, Specs 75–93 for symmetry reduction, and Specs 94A–136 for bounded bytecode checking and mutation/CLI hardening.
 
 The historical verification recorded in [13.10](docs/specs/active/13-deferred-debt/10-parallel-ci-and-documentation.md)
 passes 526 tests and PIT at 255/268, with zero timeout or execution-error statuses. PR #45’s final
@@ -204,8 +205,8 @@ static POR, DPOR and CBS with checked source symmetry. Specs 89–91 add source 
 
 ## Tech stack
 
-- **Language:** Java 26+
-- **Build:** Gradle 8.11+
+- **Language:** Java 26 (bytecode inputs: Java 17–26)
+- **Build:** Gradle 9.7.1
 - **Testing:** JUnit 5 (`./gradlew test`)
 - **Algorithm references:** [Holzmann SPIN](https://spinroot.com/spin/Man/README.html), [Clarke/Grumberg/Peled Model Checking](https://mitpress.mit.edu/9780262032701/model-checking/), [Flanagan & Godefroid DPOR (POPL 2005)](https://dl.acm.org/doi/10.1145/1047659.1047676), [Godefroid thesis (LNCS 1032)](https://link.springer.com/book/10.1007/BFb0055379)
 
@@ -683,4 +684,6 @@ Interleave supports two program definition formats, dispatched by the `format` f
 
 Run declaratively: `./gradlew run --args="--file examples/programs/bounded-buffer-declarative.json"` — invariants are carried end-to-end through the same explorers and harness as typed.
 
-## Future Extensions
+## Roadmap
+
+Planned work and parked items are tracked in [`docs/plans/future-work.md`](docs/plans/future-work.md) and [`docs/plans/bytecode-follow-ups.md`](docs/plans/bytecode-follow-ups.md).

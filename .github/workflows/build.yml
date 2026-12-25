@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - main
+  workflow_dispatch:
 
 concurrency:
   group: build-${{ github.workflow }}-${{ github.ref }}
@@ -16,6 +17,80 @@ permissions:
   contents: read
 
 jobs:
+  hygiene:
+    name: Repository hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Verify links, no stray binaries, and wrapper checksum
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess, sys
+
+          errors = []
+
+          # 1. No broken relative Markdown links
+          md_files = subprocess.check_output(["git", "ls-files", "*.md"], text=True).splitlines()
+          link_re = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+
+          def extract_target(raw):
+              raw = raw.strip()
+              if raw.startswith("<") and ">" in raw:
+                  dest = raw[1:raw.index(">")].strip()
+              else:
+                  # Strip optional CommonMark link title ("...", '...', or (...)).
+                  dest = raw.split(None, 1)[0] if raw else ""
+              return dest.split("#", 1)[0]
+
+          for f in md_files:
+              with open(f, encoding="utf-8", errors="replace") as fh:
+                  for i, line in enumerate(fh, 1):
+                      for m in link_re.finditer(line):
+                          target = extract_target(m.group(1))
+                          if not target or target.startswith(("http://", "https://", "mailto:", "file://")):
+                              continue
+                          resolved = os.path.normpath(os.path.join(os.path.dirname(f), target))
+                          if not os.path.exists(resolved):
+                              errors.append(f"broken link: {f}:{i} -> {target}")
+
+          # 2. No committed stray binaries (allow only gradle-wrapper.jar)
+          allowed_binaries = {"gradle/wrapper/gradle-wrapper.jar"}
+          bin_re = re.compile(r"\.(class|jar|zip|tar|gz|bin)$", re.IGNORECASE)
+          for f in subprocess.check_output(["git", "ls-files"], text=True).splitlines():
+              if bin_re.search(f) and f not in allowed_binaries:
+                  errors.append(f"forbidden committed binary: {f}")
+
+          # 3. Gradle wrapper checksum pinned (active non-comment 64-char hex value)
+          checksum = None
+          with open("gradle/wrapper/gradle-wrapper.properties", encoding="utf-8") as fh:
+              for raw_line in fh:
+                  line = raw_line.lstrip()
+                  if not line or line.startswith(("#", "!")):
+                      continue
+                  if "=" in line:
+                      key, val = line.split("=", 1)
+                      if key.strip() == "distributionSha256Sum":
+                          checksum = val.strip()
+                  elif ":" in line:
+                      key, val = line.split(":", 1)
+                      if key.strip() == "distributionSha256Sum":
+                          checksum = val.strip()
+          if not checksum or not re.fullmatch(r"[0-9a-fA-F]{64}", checksum):
+              errors.append("missing or invalid active distributionSha256Sum in gradle/wrapper/gradle-wrapper.properties")
+
+          if errors:
+              for e in errors:
+                  print(e, file=sys.stderr)
+              sys.exit(1)
+          print(f"Hygiene OK ({len(md_files)} markdown files checked)")
+          PY
+
   visualizer:
     name: Visualizer compatibility
     runs-on: ubuntu-latest
