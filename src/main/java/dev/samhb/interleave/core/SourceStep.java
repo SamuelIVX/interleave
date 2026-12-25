@@ -28,7 +28,8 @@ public interface SourceStep extends Step {
      * @return never returns
      * @throws UnsupportedOperationException when a caller bypasses TransitionExecutor
      */
-    @Override default StepOutcome execute(SharedState state) {
+    @Override
+    default StepOutcome execute(SharedState state) {
         throw new UnsupportedOperationException("Execute source instructions through TransitionExecutor");
     }
 }

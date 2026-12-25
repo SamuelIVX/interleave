@@ -1,6 +1,8 @@
 /** Literal alias and source-probe contracts without synthetic enabledness or hidden execution state. */
 package dev.samhb.interleave.por;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.format.SourceProgramLoader;
 import dev.samhb.interleave.format.dsl.DynamicState;
@@ -12,7 +14,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class IndependenceContractTest {
     /** Alias symmetry applies to visibility and either direction of a write/read dependency.
@@ -43,8 +44,8 @@ class IndependenceContractTest {
     @ParameterizedTest
     @CsvSource({"x == 0,true", "x == 1,false"})
     void sourceProbeUsesTheSuccessorForGuardChanges(String guard, boolean beforeEnabled) {
-        Program program = source("thread 0 { atomic { x = 1; } } "
-            + "thread 1 { atomic when (" + guard + ") { y = 1; } }");
+        Program program =
+                source("thread 0 { atomic { x = 1; } } " + "thread 1 { atomic when (" + guard + ") { y = 1; } }");
         Configuration initial = program.initialConfiguration();
         assertEquals(beforeEnabled, initial.enabledThreadIds().contains(1));
         assertTrue(new IndependenceRelation().hasEnableDisableInterference(initial, 0, 1, program.threads()));
@@ -55,7 +56,7 @@ class IndependenceContractTest {
     @Test
     void selectedOwnerProbeUsesItsNonzeroCurrentPc() {
         Program program = source("thread 0 { atomic when (x == 0) { x = 1; } atomic { x = 2; } } "
-            + "thread 1 { atomic when (x == 2) { y = 1; } }");
+                + "thread 1 { atomic when (x == 2) { y = 1; } }");
         Configuration position = advance(program, program.initialConfiguration(), 0);
         assertEquals(List.of(0), position.enabledThreadIds());
         assertTrue(new IndependenceRelation().hasEnableDisableInterference(position, 0, 1, program.threads()));
@@ -65,8 +66,8 @@ class IndependenceContractTest {
     /** The other owner's consumed unconditional action cannot replace its current guarded action. */
     @Test
     void otherOwnerProbeUsesItsNonzeroCurrentPc() {
-        Program program = source("thread 0 { atomic { x = 1; } } "
-            + "thread 1 { atomic {} atomic when (x == 1) { y = 1; } }");
+        Program program =
+                source("thread 0 { atomic { x = 1; } } " + "thread 1 { atomic {} atomic when (x == 1) { y = 1; } }");
         Configuration position = advance(program, program.initialConfiguration(), 1);
         assertEquals(List.of(0), position.enabledThreadIds());
         assertTrue(new IndependenceRelation().hasEnableDisableInterference(position, 0, 1, program.threads()));
@@ -76,8 +77,7 @@ class IndependenceContractTest {
     /** Self pairs and either completed owner are rejected before attempting a transition. */
     @Test
     void selfAndCompletedOwnersDoNotInterfere() {
-        Program program = source("thread 0 { atomic { x = 1; } } "
-            + "thread 1 { atomic when (x == 0) { y = 1; } }");
+        Program program = source("thread 0 { atomic { x = 1; } } " + "thread 1 { atomic when (x == 0) { y = 1; } }");
         Configuration position = advance(program, program.initialConfiguration(), 1);
         var relation = new IndependenceRelation();
         assertFalse(relation.hasEnableDisableInterference(position, 0, 0, program.threads()));
@@ -89,8 +89,7 @@ class IndependenceContractTest {
     /** A disabled selected owner cannot change another action's enabledness. */
     @Test
     void disabledSelectedOwnerDoesNotExecute() {
-        Program program = source("thread 0 { atomic when (x == 1) { x = 2; } } "
-            + "thread 1 { atomic { y = 1; } }");
+        Program program = source("thread 0 { atomic when (x == 1) { x = 2; } } " + "thread 1 { atomic { y = 1; } }");
         Configuration initial = program.initialConfiguration();
         assertEquals(List.of(1), initial.enabledThreadIds());
         assertFalse(new IndependenceRelation().hasEnableDisableInterference(initial, 0, 1, program.threads()));
@@ -104,8 +103,8 @@ class IndependenceContractTest {
     @ParameterizedTest
     @MethodSource("terminalBodies")
     void sourceTerminalAttemptsConservativelyInterfere(String body, boolean cutoff) {
-        Program program = source("thread 0 { atomic { " + body + " } } "
-            + "thread 1 { atomic when (x == 0) { y = 1; } }");
+        Program program =
+                source("thread 0 { atomic { " + body + " } } " + "thread 1 { atomic when (x == 0) { y = 1; } }");
         Configuration initial = program.initialConfiguration();
         StepTransition attempt = TransitionExecutor.execute(program, initial, 0);
         assertNull(attempt.successor());
@@ -115,7 +114,8 @@ class IndependenceContractTest {
         } else {
             assertNotNull(attempt.failure());
             assertEquals(FailureEvidence.Kind.RUNTIME_ERROR, attempt.failure().kind());
-            assertEquals(FailureEvidence.Category.MODULO_BY_ZERO, attempt.failure().category());
+            assertEquals(
+                    FailureEvidence.Category.MODULO_BY_ZERO, attempt.failure().category());
         }
         assertTrue(new IndependenceRelation().hasEnableDisableInterference(initial, 0, 1, program.threads()));
         assertPosition(initial, List.of(0, 0), 0, 0);
@@ -125,8 +125,8 @@ class IndependenceContractTest {
      * @return runtime-error and zero-limit cutoff bodies with literal classifications
      */
     private static Stream<Arguments> terminalBodies() {
-        return Stream.of(Arguments.of("x = 1; x = 1 % 0;", false),
-            Arguments.of("x = 1; while (true) limit 0 { x = 2; }", true));
+        return Stream.of(
+                Arguments.of("x = 1; x = 1 % 0;", false), Arguments.of("x = 1; while (true) limit 0 { x = 2; }", true));
     }
 
     /** Compiles the shared two-field probe fixture through the real source frontend.
@@ -134,8 +134,9 @@ class IndependenceContractTest {
      * @return validated source program with immutable definitions
      */
     private static Program source(String threads) {
-        return new SourceProgramLoader().load("program probe { shared int x = 0; shared int y = 0; "
-            + threads + " }").program();
+        return new SourceProgramLoader()
+                .load("program probe { shared int x = 0; shared int y = 0; " + threads + " }")
+                .program();
     }
 
     /** Commits a real enabled source action to establish a nonzero or completed PC.

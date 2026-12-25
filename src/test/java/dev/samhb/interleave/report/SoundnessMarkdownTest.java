@@ -1,6 +1,8 @@
 /** Complete Markdown contracts for scoped attestation claims, warnings and report integration. */
 package dev.samhb.interleave.report;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.core.CounterState;
 import dev.samhb.interleave.core.ModelThread;
@@ -14,21 +16,20 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class SoundnessMarkdownTest {
     /** Literal public section contract: checks describe their scope without proving whole-checker soundness. */
     private static final String SUCCESS = "## Soundness Attestation\n\n"
-        + "All checked EXACT DFS verdicts matched their supplied expectations. "
-        + "Source DFS results that were INCOMPLETE or APPROXIMATE_PASS were accepted as "
-        + "inconclusive, not matched verdicts; programs without expectations were not expectation-checked. "
-        + "Reported VIOLATION traces (including bitstate and context-bounded) passed execution replay. "
-        + "Supplied invariants failed at the replayed configuration, or source runtime or assertion failures were authenticated. "
-        + "Without an invariant, successful replay does not establish a property violation. "
-        + "Inconclusive results (INCOMPLETE or APPROXIMATE_PASS) are excluded "
-        + "from the cross-strategy verdict agreement above, since they assert nothing about "
-        + "the absence of a bug. "
-        + "No soundness failures were detected by these checks.\n\n";
+            + "All checked EXACT DFS verdicts matched their supplied expectations. "
+            + "Source DFS results that were INCOMPLETE or APPROXIMATE_PASS were accepted as "
+            + "inconclusive, not matched verdicts; programs without expectations were not expectation-checked. "
+            + "Reported VIOLATION traces (including bitstate and context-bounded) passed execution replay. "
+            + "Supplied invariants failed at the replayed configuration, or source runtime or assertion failures were authenticated. "
+            + "Without an invariant, successful replay does not establish a property violation. "
+            + "Inconclusive results (INCOMPLETE or APPROXIMATE_PASS) are excluded "
+            + "from the cross-strategy verdict agreement above, since they assert nothing about "
+            + "the absence of a bug. "
+            + "No soundness failures were detected by these checks.\n\n";
 
     /** Empty evidence must not produce an unconditional claim that the checker is sound. */
     @Test
@@ -57,24 +58,43 @@ class SoundnessMarkdownTest {
     /** An execution-only accepted row must not be described as an established property violation. */
     @Test
     void absentInvariantKeepsReplayQualification() {
-        var row = new BenchmarkResult("CONTEXT_BOUNDED", "subject", 1, 0, 0, "VIOLATION",
-            Trace.of(List.of(), List.of(), TraceOutcome.VIOLATION), StoreType.BITSTATE);
+        var row = new BenchmarkResult(
+                "CONTEXT_BOUNDED",
+                "subject",
+                1,
+                0,
+                0,
+                "VIOLATION",
+                Trace.of(List.of(), List.of(), TraceOutcome.VIOLATION),
+                StoreType.BITSTATE);
         assertSuccessReport(List.of(row), List.of(legacy("VIOLATION", null)));
     }
 
     /** A false property at the initial configuration supplies an authentic zero-step violation. */
     @Test
     void genuinePropertyViolationUsesQualifiedSuccessSection() {
-        var row = new BenchmarkResult("DPOR", "subject", 1, 0, 0, "VIOLATION",
-            Trace.of(List.of(), List.of(), TraceOutcome.VIOLATION), StoreType.EXACT);
+        var row = new BenchmarkResult(
+                "DPOR",
+                "subject",
+                1,
+                0,
+                0,
+                "VIOLATION",
+                Trace.of(List.of(), List.of(), TraceOutcome.VIOLATION),
+                StoreType.EXACT);
         assertSuccessReport(List.of(row), List.of(legacy("VIOLATION", (state, config) -> false)));
     }
 
     /** A genuine source runtime error remains accepted even though its supplied property is true. */
     @Test
     void sourceRuntimeViolationKeepsExceptionQualification() {
-        var model = new SourceProgramLoader().load("program subject { shared int x = 0; thread 0 { atomic { x = 1 % 0; } } invariant always (true); expected VIOLATION; }");
-        Trace trace = new DfsExplorer().explore(model.program(), model.invariant().orElseThrow()).traces().getFirst();
+        var model = new SourceProgramLoader()
+                .load(
+                        "program subject { shared int x = 0; thread 0 { atomic { x = 1 % 0; } } invariant always (true); expected VIOLATION; }");
+        Trace trace = new DfsExplorer()
+                .explore(model.program(), model.invariant().orElseThrow())
+                .traces()
+                .getFirst();
         assertEquals(TraceOutcome.VIOLATION, trace.outcome());
         var row = new BenchmarkResult("CONTEXT_BOUNDED", "subject", 1, 0, 0, "VIOLATION", trace, StoreType.EXACT);
         assertSuccessReport(List.of(row), List.of(model));
@@ -84,33 +104,53 @@ class SoundnessMarkdownTest {
     @Test
     void dfsMismatchWarningKeepsDiagnostic() {
         var row = new BenchmarkResult("DFS", "subject", 1, 0, 0, "DEADLOCK", StoreType.EXACT);
-        assertFailureReport(List.of(row), List.of(legacy("PASS", null)),
-            "DFS verdict mismatch for subject: expected PASS but got DEADLOCK");
+        assertFailureReport(
+                List.of(row),
+                List.of(legacy("PASS", null)),
+                "DFS verdict mismatch for subject: expected PASS but got DEADLOCK");
     }
 
     /** Missing evidence retains the subject, bounded strategy and approximate store in rendered output. */
     @Test
     void missingTraceWarningKeepsDiagnostic() {
         var row = new BenchmarkResult("CONTEXT_BOUNDED", "subject", 1, 0, 0, "VIOLATION", StoreType.BITSTATE);
-        assertFailureReport(List.of(row), List.of(legacy("VIOLATION", null)),
-            "Missing failing trace for subject under CONTEXT_BOUNDED (BITSTATE)");
+        assertFailureReport(
+                List.of(row),
+                List.of(legacy("VIOLATION", null)),
+                "Missing failing trace for subject under CONTEXT_BOUNDED (BITSTATE)");
     }
 
     /** An unknown model's diagnostic must survive both the attestation and outer report writer. */
     @Test
     void unknownProgramWarningKeepsDiagnostic() {
-        var row = new BenchmarkResult("DPOR", "subject", 1, 0, 0, "VIOLATION",
-            Trace.of(List.of(), List.of(), TraceOutcome.VIOLATION), StoreType.EXACT);
+        var row = new BenchmarkResult(
+                "DPOR",
+                "subject",
+                1,
+                0,
+                0,
+                "VIOLATION",
+                Trace.of(List.of(), List.of(), TraceOutcome.VIOLATION),
+                StoreType.EXACT);
         assertFailureReport(List.of(row), List.of(), "Unknown program: subject");
     }
 
     /** Replayed non-violations render the actual diagnostic instead of any success prose. */
     @Test
     void replayedNonViolationWarningKeepsDiagnostic() {
-        var row = new BenchmarkResult("DPOR", "subject", 1, 0, 0, "VIOLATION",
-            Trace.of(List.of(), List.of(), TraceOutcome.VIOLATION), StoreType.EXACT);
-        assertFailureReport(List.of(row), List.of(legacy("VIOLATION", (state, config) -> true)),
-            "Replayed trace for subject under DPOR (EXACT) does not violate invariant");
+        var row = new BenchmarkResult(
+                "DPOR",
+                "subject",
+                1,
+                0,
+                0,
+                "VIOLATION",
+                Trace.of(List.of(), List.of(), TraceOutcome.VIOLATION),
+                StoreType.EXACT);
+        assertFailureReport(
+                List.of(row),
+                List.of(legacy("VIOLATION", (state, config) -> true)),
+                "Replayed trace for subject under DPOR (EXACT) does not violate invariant");
     }
 
     /** Asserts the entire standalone section and its unchanged inclusion at the end of the full report.
@@ -131,12 +171,13 @@ class SoundnessMarkdownTest {
      * @param programs actual replay models and optional expectations/properties
      * @param reason literal expected diagnostic independent of the implementation
      */
-    private static void assertFailureReport(List<BenchmarkResult> rows, List<BenchmarkProgram> programs, String reason) {
+    private static void assertFailureReport(
+            List<BenchmarkResult> rows, List<BenchmarkProgram> programs, String reason) {
         var attestation = new SoundnessAttestation(rows, programs);
         assertFalse(attestation.isSound());
         assertEquals(reason, attestation.failureReason());
-        String expected = "## Soundness Attestation\n\nWARNING: " + reason
-            + ". The model checker may not be sound.\n\n";
+        String expected =
+                "## Soundness Attestation\n\nWARNING: " + reason + ". The model checker may not be sound.\n\n";
         assertEquals(expected, attestation.formatMarkdown());
         String report = new ReportWriter(rows, programs).writeMarkdown();
         assertTrue(report.endsWith(expected), report);

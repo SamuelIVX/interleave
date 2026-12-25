@@ -1,14 +1,14 @@
 /** Pins modeled writes and guard/outcome reads that property-aware reduction must see. */
 package dev.samhb.interleave.core;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.bugs.*;
+import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import java.util.Set;
-import java.util.stream.Stream;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 /** Checks built-in modeled footprints against state effects and enabling dependencies. */
 class StepFootprintTest {
@@ -38,15 +38,36 @@ class StepFootprintTest {
         DclState locked = DclState.of(false);
         locked.lock(0);
         return Stream.of(
-            Arguments.of(new CSEnterStep(0), PetersonState.of(false, false, 0), Set.of(), locations("inCriticalSection")),
-            Arguments.of(new CSExitStep(), new PetersonState(new boolean[2], 0, 0), Set.of(), locations("inCriticalSection")),
-            Arguments.of(new DclInitSetInitializedStep(0), DclState.of(false), Set.of(), locations("initialized")),
-            Arguments.of(new DclLockStep(0), DclState.of(false), locations("locked"), locations("locked", "lockOwner")),
-            Arguments.of(new DclUnlockStep(0), locked, locations("locked", "lockOwner"), locations("locked", "lockOwner", "control")),
-            Arguments.of(new ReadCounterStep(0), CounterState.of(7), locations("counter"), locations("registers[0]")),
-            Arguments.of(new WriteCounterStep(0), CounterState.of(7), locations("registers[0]"), locations("counter", "control")),
-            Arguments.of(new ReadSnapshotStep(0), PairState.of(1, 2), locations("high", "low"), locations("observedHigh", "observedLow", "hasObservation"))
-        );
+                Arguments.of(
+                        new CSEnterStep(0),
+                        PetersonState.of(false, false, 0),
+                        Set.of(),
+                        locations("inCriticalSection")),
+                Arguments.of(
+                        new CSExitStep(),
+                        new PetersonState(new boolean[2], 0, 0),
+                        Set.of(),
+                        locations("inCriticalSection")),
+                Arguments.of(new DclInitSetInitializedStep(0), DclState.of(false), Set.of(), locations("initialized")),
+                Arguments.of(
+                        new DclLockStep(0), DclState.of(false), locations("locked"), locations("locked", "lockOwner")),
+                Arguments.of(
+                        new DclUnlockStep(0),
+                        locked,
+                        locations("locked", "lockOwner"),
+                        locations("locked", "lockOwner", "control")),
+                Arguments.of(
+                        new ReadCounterStep(0), CounterState.of(7), locations("counter"), locations("registers[0]")),
+                Arguments.of(
+                        new WriteCounterStep(0),
+                        CounterState.of(7),
+                        locations("registers[0]"),
+                        locations("counter", "control")),
+                Arguments.of(
+                        new ReadSnapshotStep(0),
+                        PairState.of(1, 2),
+                        locations("high", "low"),
+                        locations("observedHigh", "observedLow", "hasObservation")));
     }
 
     /**

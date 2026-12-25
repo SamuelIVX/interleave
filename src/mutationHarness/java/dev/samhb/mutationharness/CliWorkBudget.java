@@ -1,6 +1,8 @@
 /** PIT-only finite-input assertion for CLI argument processing. */
 package dev.samhb.mutationharness;
 
+import static java.lang.constant.ConstantDescs.*;
+
 import java.lang.classfile.*;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
@@ -8,7 +10,6 @@ import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
 import java.security.ProtectionDomain;
 import java.util.List;
-import static java.lang.constant.ConstantDescs.*;
 
 /** Stops reproduced argument-counter cycles without changing production parsing or deadlines. */
 final class CliWorkBudget {
@@ -42,8 +43,8 @@ final class CliWorkBudget {
      * @return guarded bytes with no new fields or application dependencies
      * @throws IllegalArgumentException if class, method or read checkpoints drift */
     static byte[] instrument(byte[] bytes, ClassLoader loader) {
-        var file = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
-            ClassHierarchyResolver.ofClassLoading(loader)));
+        var file =
+                ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(ClassHierarchyResolver.ofClassLoading(loader)));
         var model = file.parse(bytes);
         if (!model.thisClass().asInternalName().equals(TARGET))
             throw new IllegalArgumentException("Unexpected CLI class shape");
@@ -68,8 +69,9 @@ final class CliWorkBudget {
      * @param name required method name
      * @return whether its name, descriptor and static local layout match */
     private static boolean matches(MethodModel method, String name) {
-        return method.methodName().equalsString(name) && method.methodType().equalsString(TYPE)
-            && method.flags().has(java.lang.reflect.AccessFlag.STATIC);
+        return method.methodName().equalsString(name)
+                && method.methodType().equalsString(TYPE)
+                && method.flags().has(java.lang.reflect.AccessFlag.STATIC);
     }
 
     /** Charges argument array reads against a finite, invocation-local counter.
@@ -78,32 +80,52 @@ final class CliWorkBudget {
      * @param reads observed static checkpoint counts
      * @return method-body transform with a fresh long counter */
     private static ClassTransform guard(String name, int index, int[] reads) {
-        return ClassTransform.transformingMethodBodies(method -> matches(method, name),
-            CodeTransform.ofStateful(() -> new CodeTransform() {
-                /** Remaining reads for this invocation, independent of the mutated cursor. */
-                private int remaining;
+        return ClassTransform.transformingMethodBodies(
+                method -> matches(method, name), CodeTransform.ofStateful(() -> new CodeTransform() {
+                    /** Remaining reads for this invocation, independent of the mutated cursor. */
+                    private int remaining;
 
-                /** Initializes the source-derived bound without int overflow.
-                 * @param code destination method body */
-                @Override public void atStart(CodeBuilder code) {
-                    remaining = code.allocateLocal(TypeKind.LONG);
-                    code.aload(0).arraylength().i2l().ldc(3L).lmul().ldc(2L).ladd().lstore(remaining);
-                }
-
-                /** Checks each original argument-element read before executing it.
-                 * @param code destination method body
-                 * @param element original bytecode element */
-                @Override public void accept(CodeBuilder code, CodeElement element) {
-                    if (element instanceof Instruction instruction && instruction.opcode() == Opcode.AALOAD) {
-                        reads[index]++;
-                        code.lload(remaining).lconst_1().lsub().lstore(remaining)
-                            .lload(remaining).lconst_0().lcmp().ifThen(Opcode.IFLT, bad ->
-                                bad.new_(ASSERTION).dup().ldc("CLI argument processing exceeded its finite input bound")
-                                    .invokespecial(ASSERTION, INIT_NAME, MethodTypeDesc.of(CD_void, CD_Object)).athrow());
+                    /** Initializes the source-derived bound without int overflow.
+                     * @param code destination method body */
+                    @Override
+                    public void atStart(CodeBuilder code) {
+                        remaining = code.allocateLocal(TypeKind.LONG);
+                        code.aload(0)
+                                .arraylength()
+                                .i2l()
+                                .ldc(3L)
+                                .lmul()
+                                .ldc(2L)
+                                .ladd()
+                                .lstore(remaining);
                     }
-                    code.with(element);
-                }
-            }));
+
+                    /** Checks each original argument-element read before executing it.
+                     * @param code destination method body
+                     * @param element original bytecode element */
+                    @Override
+                    public void accept(CodeBuilder code, CodeElement element) {
+                        if (element instanceof Instruction instruction && instruction.opcode() == Opcode.AALOAD) {
+                            reads[index]++;
+                            code.lload(remaining)
+                                    .lconst_1()
+                                    .lsub()
+                                    .lstore(remaining)
+                                    .lload(remaining)
+                                    .lconst_0()
+                                    .lcmp()
+                                    .ifThen(
+                                            Opcode.IFLT,
+                                            bad -> bad.new_(ASSERTION)
+                                                    .dup()
+                                                    .ldc("CLI argument processing exceeded its finite input bound")
+                                                    .invokespecial(
+                                                            ASSERTION, INIT_NAME, MethodTypeDesc.of(CD_void, CD_Object))
+                                                    .athrow());
+                        }
+                        code.with(element);
+                    }
+                }));
     }
 
     /** Restricts transformation to the CLI and makes shape drift fail class definition visibly. */
@@ -119,8 +141,14 @@ final class CliWorkBudget {
          * @param domain defining protection domain
          * @param bytes incoming class bytes
          * @return null for unrelated classes, guarded bytes, or invalid bytes on drift */
-        @Override public byte[] transform(Module module, ClassLoader loader, String name,
-                Class<?> redefining, ProtectionDomain domain, byte[] bytes) {
+        @Override
+        public byte[] transform(
+                Module module,
+                ClassLoader loader,
+                String name,
+                Class<?> redefining,
+                ProtectionDomain domain,
+                byte[] bytes) {
             if (!TARGET.equals(name)) return null;
             try {
                 return instrument(bytes, loader);

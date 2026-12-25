@@ -16,7 +16,8 @@ public interface DiagnosticInvariant extends Invariant {
     /** Returns whether detailed evaluation reports no failure.
      * @return whether detailed evaluation reports no failure
      */
-    @Override default boolean holds(SharedState state, Configuration config) {
+    @Override
+    default boolean holds(SharedState state, Configuration config) {
         return failure(state, config) == null;
     }
 }

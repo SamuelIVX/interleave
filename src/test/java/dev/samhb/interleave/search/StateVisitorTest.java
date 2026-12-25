@@ -1,14 +1,15 @@
 /** Explorer visit callbacks and observable use of supplied stores. */
 package dev.samhb.interleave.search;
 
-import dev.samhb.interleave.core.*;
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.*;
+import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.dpor.DporExplorer;
 import dev.samhb.interleave.por.StaticPorExplorer;
 import dev.samhb.interleave.state.HashingStateStore;
-import org.junit.jupiter.api.Test;
 import java.util.*;
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 class StateVisitorTest {
 
@@ -16,22 +17,20 @@ class StateVisitorTest {
         PetersonState initial = PetersonState.of(false, false, 0);
 
         List<Step> thread0Steps = List.of(
-            new WriteFlagStep(0, true),
-            new WriteTurnStep(1),
-            new BusyWaitStep(0, 1),
-            new CSEnterStep(0),
-            new CSExitStep(),
-            new WriteFlagStep(0, false)
-        );
+                new WriteFlagStep(0, true),
+                new WriteTurnStep(1),
+                new BusyWaitStep(0, 1),
+                new CSEnterStep(0),
+                new CSExitStep(),
+                new WriteFlagStep(0, false));
 
         List<Step> thread1Steps = List.of(
-            new WriteFlagStep(1, true),
-            new WriteTurnStep(0),
-            new BusyWaitStep(1, 0),
-            new CSEnterStep(1),
-            new CSExitStep(),
-            new WriteFlagStep(1, false)
-        );
+                new WriteFlagStep(1, true),
+                new WriteTurnStep(0),
+                new BusyWaitStep(1, 0),
+                new CSEnterStep(1),
+                new CSExitStep(),
+                new WriteFlagStep(1, false));
 
         ModelThread t0 = new ModelThread(0, thread0Steps);
         ModelThread t1 = new ModelThread(1, thread1Steps);

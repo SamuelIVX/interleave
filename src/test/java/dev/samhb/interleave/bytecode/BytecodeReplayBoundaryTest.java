@@ -1,6 +1,8 @@
 /** Replay must distinguish cancellation, malformed choices and genuine bound witnesses. */
 package dev.samhb.interleave.bytecode;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.InterleaveRunner;
 import dev.samhb.interleave.Strategy;
 import dev.samhb.interleave.TraceRecord;
@@ -16,7 +18,6 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import static org.junit.jupiter.api.Assertions.*;
 
 class BytecodeReplayBoundaryTest {
     /** Loads a real two-actor model whose first shared access permits a preemption.
@@ -35,7 +36,8 @@ class BytecodeReplayBoundaryTest {
     /** Null inputs fail before cancellation. A pre-interrupted caller never starts authentication.
      * @param directory fixture workspace
      * @throws Exception for fixture failures */
-    @Test void cancellationAtEntry(@TempDir Path directory) throws Exception {
+    @Test
+    void cancellationAtEntry(@TempDir Path directory) throws Exception {
         var program = actors(directory);
         var legacy = new TraceRecord(List.of(), List.of(), TraceOutcome.COMPLETED, null);
         var replayer = new TraceReplayer();
@@ -53,31 +55,45 @@ class BytecodeReplayBoundaryTest {
     /** An omitted choice cannot name the actor already running.
      * @param directory fixture workspace
      * @throws Exception for fixture failures */
-    @Test void boundRequiresSwitch(@TempDir Path directory) throws Exception {
+    @Test
+    void boundRequiresSwitch(@TempDir Path directory) throws Exception {
         var program = actors(directory);
-        var result = InterleaveRunner.builder().strategy(Strategy.CONTEXT_BOUNDED)
-            .maxPreemptions(0).build().runBytecode(program);
-        var prefix = result.incompleteTraces().stream().filter(t ->
-            t.bytecodeEvidence().terminal().cutoff().reason().equals("PREEMPTION_BOUND")).findFirst().orElseThrow();
+        var result = InterleaveRunner.builder()
+                .strategy(Strategy.CONTEXT_BOUNDED)
+                .maxPreemptions(0)
+                .build()
+                .runBytecode(program);
+        var prefix = result.incompleteTraces().stream()
+                .filter(t -> t.bytecodeEvidence().terminal().cutoff().reason().equals("PREEMPTION_BOUND"))
+                .findFirst()
+                .orElseThrow();
         var data = prefix.bytecodeEvidence();
         var last = prefix.threadIds().getLast();
         assertNotEquals(last, data.terminal().actor());
         var scheduler = new BytecodeScheduler(program, BytecodeScheduler.Mode.BATCHED);
         var state = program.initialState();
-        for (int actor : prefix.threadIds()) state = scheduler.advance(state, actor).state();
+        for (int actor : prefix.threadIds())
+            state = scheduler.advance(state, actor).state();
         var location = OpcodeExecutor.probe(program, state, last).location();
         var cutoff = new BytecodeEvidence.Cutoff("PREEMPTION_BOUND", location, 0, 1, 0, last);
         var end = new BytecodeEvidence.Terminal("CUTOFF", last, null, cutoff, null, List.of(), null);
         var forged = new BytecodeEvidence(4, data.identity(), data.transitions(), data.snapshots(), end, null);
-        var record = new TraceRecord(prefix.threadIds(), prefix.outcomes(), prefix.outcome(),
-            prefix.programHash(), prefix.states(), null, forged);
+        var record = new TraceRecord(
+                prefix.threadIds(),
+                prefix.outcomes(),
+                prefix.outcome(),
+                prefix.programHash(),
+                prefix.states(),
+                null,
+                forged);
         assertThrows(CorruptedTraceException.class, () -> new TraceReplayer().replayBytecode(program, record));
     }
 
     /** Diagnostic frames retain empty monitor and constructor slots for ordinary actor methods.
      * @param directory fixture workspace
      * @throws Exception for fixture failures */
-    @Test void ordinaryFrameSlots(@TempDir Path directory) throws Exception {
+    @Test
+    void ordinaryFrameSlots(@TempDir Path directory) throws Exception {
         var state = actors(directory).initialState();
         var snapshot = BytecodeSnapshots.capture(state, state.canonicalBytes());
         var row = snapshot.locals().get("0");
@@ -88,32 +104,49 @@ class BytecodeReplayBoundaryTest {
     /** A pending cancellation takes precedence over the next disabled actor.
      * @param directory fixture workspace
      * @throws Exception for fixture or worker failures */
-    @Test void cancelBeforeChoice(@TempDir Path directory) throws Exception {
+    @Test
+    void cancelBeforeChoice(@TempDir Path directory) throws Exception {
         var program = actors(directory);
-        var trace = InterleaveRunner.builder().build().runBytecode(program).completedTraces().getFirst();
+        var trace = InterleaveRunner.builder()
+                .build()
+                .runBytecode(program)
+                .completedTraces()
+                .getFirst();
         var choices = new java.util.ArrayList<>(trace.threadIds());
         choices.set(0, 7);
-        var invalid = new TraceRecord(choices, trace.outcomes(), trace.outcome(),
-            trace.programHash(), trace.states(), null, trace.bytecodeEvidence());
-        assertThrows(dev.samhb.interleave.core.IllegalScheduleException.class,
-            () -> new TraceReplayer().replayBytecode(program, invalid));
+        var invalid = new TraceRecord(
+                choices,
+                trace.outcomes(),
+                trace.outcome(),
+                trace.programHash(),
+                trace.states(),
+                null,
+                trace.bytecodeEvidence());
+        assertThrows(
+                dev.samhb.interleave.core.IllegalScheduleException.class,
+                () -> new TraceReplayer().replayBytecode(program, invalid));
         cancelAfterEntry(program, invalid);
     }
 
     /** Cancellation inside a root observer cannot be reported as a failed check.
      * @param directory fixture workspace
      * @throws Exception for fixture or worker failures */
-    @Test void cancelObserver(@TempDir Path directory) throws Exception {
+    @Test
+    void cancelObserver(@TempDir Path directory) throws Exception {
         var classes = BytecodeFixtures.compile(directory, 26, """
             @Model public class Fixture { public Fixture() {}
               @Actor(id=0) public void run() {}
               @Check(when=Check.When.ALWAYS) public boolean valid() { return false; } }
             """);
         var program = BytecodeLoader.load(classes, "Fixture", BytecodeLimits.defaults());
-        var root = InterleaveRunner.builder().build().runBytecode(program).failingTraces().getFirst();
+        var root = InterleaveRunner.builder()
+                .build()
+                .runBytecode(program)
+                .failingTraces()
+                .getFirst();
         assertTrue(root.threadIds().isEmpty());
-        assertThrows(CorruptedTraceException.class,
-            () -> new TraceReplayer().enrich(TestPrograms.independentFlags(), root));
+        assertThrows(
+                CorruptedTraceException.class, () -> new TraceReplayer().enrich(TestPrograms.independentFlags(), root));
         cancelAfterEntry(program, root);
     }
 
@@ -126,7 +159,8 @@ class BytecodeReplayBoundaryTest {
         var worker = new Thread(task) {
             private int polls;
             /** Interrupt from the second worker poll onward. */
-            @Override public boolean isInterrupted() {
+            @Override
+            public boolean isInterrupted() {
                 return super.isInterrupted() || (currentThread() == this && ++polls >= 2);
             }
         };

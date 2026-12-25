@@ -3,8 +3,8 @@ package dev.samhb.interleave.por;
 
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.search.*;
-import dev.samhb.interleave.state.HashingStateStore;
 import dev.samhb.interleave.state.CanonicalEncoder;
+import dev.samhb.interleave.state.HashingStateStore;
 import java.util.*;
 
 /**
@@ -95,18 +95,33 @@ public final class StaticPorExplorer {
         Set<CutoffEvidence> emittedCutoffs = new HashSet<>();
         long[] statesExplored = new long[1];
 
-        Optional<Set<MemoryLocation>> observations = invariant != null ? invariant.observedLocations() : Optional.empty();
+        Optional<Set<MemoryLocation>> observations =
+                invariant != null ? invariant.observedLocations() : Optional.empty();
         if (program.isSource() && invariant != null && observations.isEmpty()) {
             observations = invariant.finalObservedLocations();
         }
-        PropertyPersistentSetComputer propertySets = invariant == null ? (program.isSource() || effectiveStateStore instanceof dev.samhb.interleave.search.CheckedSymmetryStore
-            ? new PropertyPersistentSetComputer(program.threads(), Set.of(), relation) : null)
-            : observations
-                .map(locations -> new PropertyPersistentSetComputer(program.threads(), locations, relation))
-                .orElse(null);
+        PropertyPersistentSetComputer propertySets = invariant == null
+                ? (program.isSource() || effectiveStateStore instanceof dev.samhb.interleave.search.CheckedSymmetryStore
+                        ? new PropertyPersistentSetComputer(program.threads(), Set.of(), relation)
+                        : null)
+                : observations
+                        .map(locations -> new PropertyPersistentSetComputer(program.threads(), locations, relation))
+                        .orElse(null);
         Configuration initial = program.initialConfiguration();
-        porDfs(program, initial, new ArrayList<>(), new ArrayList<>(), TracePrefix.empty(),
-               visitedStates, traces, emittedCutoffs, invariant, statesExplored, effectiveStateStore, stateVisitor, propertySets);
+        porDfs(
+                program,
+                initial,
+                new ArrayList<>(),
+                new ArrayList<>(),
+                TracePrefix.empty(),
+                visitedStates,
+                traces,
+                emittedCutoffs,
+                invariant,
+                statesExplored,
+                effectiveStateStore,
+                stateVisitor,
+                propertySets);
 
         return new DfsResult(visitedStates, traces, statesExplored[0]);
     }
@@ -127,18 +142,20 @@ public final class StaticPorExplorer {
      * @param stateVisitor non-mutating observer, or null
      * @param propertySets run-local observed-property analysis, or null for the existing paths
      */
-    private void porDfs(Program program, Configuration config,
-                        List<Integer> currentThreadIds,
-                        List<StepOutcome> currentOutcomes,
-                        TracePrefix prefix,
-                        Map<String, Configuration> visitedStates,
-                        List<Trace> traces,
-                        Set<CutoffEvidence> emittedCutoffs,
-                        Invariant invariant,
-                        long[] statesExplored,
-                        StateStore stateStore,
-                        StateVisitor stateVisitor,
-                        PropertyPersistentSetComputer propertySets) {
+    private void porDfs(
+            Program program,
+            Configuration config,
+            List<Integer> currentThreadIds,
+            List<StepOutcome> currentOutcomes,
+            TracePrefix prefix,
+            Map<String, Configuration> visitedStates,
+            List<Trace> traces,
+            Set<CutoffEvidence> emittedCutoffs,
+            Invariant invariant,
+            long[] statesExplored,
+            StateStore stateStore,
+            StateVisitor stateVisitor,
+            PropertyPersistentSetComputer propertySets) {
         if (stateStore.isVisited(config)) {
             return;
         }
@@ -152,15 +169,30 @@ public final class StaticPorExplorer {
                 stateVisitor.onStateVisited(config);
             } catch (dev.samhb.interleave.LimitExceededException interrupted) {
                 if (program.isSource()) {
-                    stateVisitor.onInterruptedPrefix(config, prefix.trace(program, currentThreadIds, currentOutcomes,
-                        TraceOutcome.INCOMPLETE, null, config, null));
+                    stateVisitor.onInterruptedPrefix(
+                            config,
+                            prefix.trace(
+                                    program,
+                                    currentThreadIds,
+                                    currentOutcomes,
+                                    TraceOutcome.INCOMPLETE,
+                                    null,
+                                    config,
+                                    null));
                 }
                 throw interrupted;
             }
         }
 
         if (invariant != null && !invariant.holds(config.state(), config)) {
-            Trace trace = prefix.trace(program, List.copyOf(currentThreadIds), List.copyOf(currentOutcomes), TraceOutcome.VIOLATION, invariant, config, null);
+            Trace trace = prefix.trace(
+                    program,
+                    List.copyOf(currentThreadIds),
+                    List.copyOf(currentOutcomes),
+                    TraceOutcome.VIOLATION,
+                    invariant,
+                    config,
+                    null);
             traces.add(trace);
             if (stateVisitor != null) {
                 stateVisitor.onTraceCreated(trace);
@@ -169,7 +201,14 @@ public final class StaticPorExplorer {
         }
 
         if (config.allTerminated()) {
-            Trace trace = prefix.trace(program, List.copyOf(currentThreadIds), List.copyOf(currentOutcomes), TraceOutcome.COMPLETED, invariant, config, null);
+            Trace trace = prefix.trace(
+                    program,
+                    List.copyOf(currentThreadIds),
+                    List.copyOf(currentOutcomes),
+                    TraceOutcome.COMPLETED,
+                    invariant,
+                    config,
+                    null);
             traces.add(trace);
             if (stateVisitor != null) {
                 stateVisitor.onTraceCreated(trace);
@@ -178,8 +217,9 @@ public final class StaticPorExplorer {
         }
 
         List<Integer> enabled = config.enabledThreadIds();
-        List<Integer> branchSet = propertySets != null ? propertySets.compute(config)
-            : invariant == null ? persistentSetComputer.computePersistentSet(config, program.threads()) : enabled;
+        List<Integer> branchSet = propertySets != null
+                ? propertySets.compute(config)
+                : invariant == null ? persistentSetComputer.computePersistentSet(config, program.threads()) : enabled;
 
         // Footprints prove invisibility and persistence, not progress. Execute candidates once on
         // isolated copies and reuse them, even if a blocked/assertion result requires full fallback.
@@ -189,8 +229,8 @@ public final class StaticPorExplorer {
             for (int id : branchSet) {
                 StepTransition transition = prepare(program, config, id);
                 prepared.put(id, transition);
-                if (transition.outcome() != StepOutcome.ADVANCED
-                        && transition.outcome() != StepOutcome.TERMINATED) progresses = false;
+                if (transition.outcome() != StepOutcome.ADVANCED && transition.outcome() != StepOutcome.TERMINATED)
+                    progresses = false;
             }
             if (!progresses) branchSet = enabled;
         }
@@ -206,7 +246,14 @@ public final class StaticPorExplorer {
             CutoffEvidence evidence = transition.cutoff();
             if (evidence != null) {
                 if (emittedCutoffs.add(evidence)) {
-                    Trace cutoff = prefix.trace(program, currentThreadIds, currentOutcomes, TraceOutcome.INCOMPLETE, invariant, config, evidence);
+                    Trace cutoff = prefix.trace(
+                            program,
+                            currentThreadIds,
+                            currentOutcomes,
+                            TraceOutcome.INCOMPLETE,
+                            invariant,
+                            config,
+                            evidence);
                     traces.add(cutoff);
                     if (stateVisitor != null) stateVisitor.onTraceCreated(cutoff);
                 }
@@ -222,7 +269,14 @@ public final class StaticPorExplorer {
             nextOutcomes.add(outcome);
 
             if (outcome == StepOutcome.ASSERTION_FAILED) {
-                Trace trace = nextPrefix.trace(program, List.copyOf(nextThreadIds), List.copyOf(nextOutcomes), TraceOutcome.VIOLATION, invariant, config, null);
+                Trace trace = nextPrefix.trace(
+                        program,
+                        List.copyOf(nextThreadIds),
+                        List.copyOf(nextOutcomes),
+                        TraceOutcome.VIOLATION,
+                        invariant,
+                        config,
+                        null);
                 traces.add(trace);
                 if (stateVisitor != null) {
                     stateVisitor.onTraceCreated(trace);
@@ -232,20 +286,46 @@ public final class StaticPorExplorer {
 
             Configuration nextConfig = transition.successor();
 
-            porDfs(program, nextConfig, nextThreadIds, nextOutcomes, nextPrefix,
-                   visitedStates, traces, emittedCutoffs, invariant, statesExplored, stateStore, stateVisitor, propertySets);
+            porDfs(
+                    program,
+                    nextConfig,
+                    nextThreadIds,
+                    nextOutcomes,
+                    nextPrefix,
+                    visitedStates,
+                    traces,
+                    emittedCutoffs,
+                    invariant,
+                    statesExplored,
+                    stateStore,
+                    stateVisitor,
+                    propertySets);
         }
 
         if (config.enabledThreadIds().isEmpty() && !config.allTerminated()) {
             // Check invariant before reporting deadlock
             if (invariant != null && !invariant.holds(config.state(), config)) {
-                Trace trace = prefix.trace(program, List.copyOf(currentThreadIds), List.copyOf(currentOutcomes), TraceOutcome.VIOLATION, invariant, config, null);
+                Trace trace = prefix.trace(
+                        program,
+                        List.copyOf(currentThreadIds),
+                        List.copyOf(currentOutcomes),
+                        TraceOutcome.VIOLATION,
+                        invariant,
+                        config,
+                        null);
                 traces.add(trace);
                 if (stateVisitor != null) {
                     stateVisitor.onTraceCreated(trace);
                 }
             } else {
-                Trace trace = prefix.trace(program, List.copyOf(currentThreadIds), List.copyOf(currentOutcomes), TraceOutcome.DEADLOCK, invariant, config, null);
+                Trace trace = prefix.trace(
+                        program,
+                        List.copyOf(currentThreadIds),
+                        List.copyOf(currentOutcomes),
+                        TraceOutcome.DEADLOCK,
+                        invariant,
+                        config,
+                        null);
                 traces.add(trace);
                 if (stateVisitor != null) {
                     stateVisitor.onTraceCreated(trace);
@@ -264,6 +344,4 @@ public final class StaticPorExplorer {
     private StepTransition prepare(Program program, Configuration config, int threadId) {
         return TransitionExecutor.execute(program, config, threadId);
     }
-
-
 }

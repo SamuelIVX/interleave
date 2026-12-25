@@ -1,32 +1,27 @@
 package dev.samhb.interleave.core;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.format.dsl.DynamicState;
 import dev.samhb.interleave.format.dsl.FieldDecl;
 import dev.samhb.interleave.format.dsl.LocalDecl;
 import dev.samhb.interleave.format.dsl.StateDecl;
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Map;
-
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 class StateSnapshotExtractorTest {
 
     @Test
     void extractDynamic_capturesFieldsAndLocals() {
         StateDecl decl = new StateDecl(
-            List.of(
-                FieldDecl.ofInt("x", 42),
-                FieldDecl.ofBool("flag", true),
-                FieldDecl.ofArray("arr", new int[]{1, 2, 3})
-            ),
-            List.of(
-                LocalDecl.ofInt("locI", 10),
-                LocalDecl.ofBool("locB", false),
-                LocalDecl.ofArray("locA", new int[]{9, 8})
-            )
-        );
+                List.of(FieldDecl.ofInt("x", 42), FieldDecl.ofBool("flag", true), FieldDecl.ofArray("arr", new int[] {
+                    1, 2, 3
+                })),
+                List.of(
+                        LocalDecl.ofInt("locI", 10),
+                        LocalDecl.ofBool("locB", false),
+                        LocalDecl.ofArray("locA", new int[] {9, 8})));
         DynamicState ds = new DynamicState(decl, 2);
         ds.setInt("x", 99);
         ds.setLocalInt(1, "locI", 77);
@@ -35,13 +30,13 @@ class StateSnapshotExtractorTest {
 
         assertEquals(99, snapshot.fields().get("x"));
         assertEquals(true, snapshot.fields().get("flag"));
-        assertArrayEquals(new int[]{1, 2, 3}, (int[]) snapshot.fields().get("arr"));
+        assertArrayEquals(new int[] {1, 2, 3}, (int[]) snapshot.fields().get("arr"));
 
         Map<String, Object> t0Locals = snapshot.locals().get("0");
         assertNotNull(t0Locals);
         assertEquals(10, t0Locals.get("locI"));
         assertEquals(false, t0Locals.get("locB"));
-        assertArrayEquals(new int[]{9, 8}, (int[]) t0Locals.get("locA"));
+        assertArrayEquals(new int[] {9, 8}, (int[]) t0Locals.get("locA"));
 
         Map<String, Object> t1Locals = snapshot.locals().get("1");
         assertNotNull(t1Locals);
@@ -52,31 +47,33 @@ class StateSnapshotExtractorTest {
         ds.setArrayElement("arr", 0, 999);
         ds.setLocalInt(1, "locI", 1234);
         assertEquals(99, snapshot.fields().get("x"));
-        assertArrayEquals(new int[]{1, 2, 3}, (int[]) snapshot.fields().get("arr"));
+        assertArrayEquals(new int[] {1, 2, 3}, (int[]) snapshot.fields().get("arr"));
         assertEquals(77, snapshot.locals().get("1").get("locI"));
 
         // Modifying input array after passing to snapshot constructor does not affect snapshot
-        int[] inputArr = new int[]{10, 20};
+        int[] inputArr = new int[] {10, 20};
         StateSnapshot sManual = StateSnapshot.ofFields(Map.of("data", inputArr));
         inputArr[0] = 999;
-        assertArrayEquals(new int[]{10, 20}, (int[]) sManual.fields().get("data"));
+        assertArrayEquals(new int[] {10, 20}, (int[]) sManual.fields().get("data"));
     }
 
     @Test
     void extractPeterson_capturesFlagsAndTurn() {
-        PetersonState ps = PetersonState.of(new boolean[]{true, false, true}, 1);
+        PetersonState ps = PetersonState.of(new boolean[] {true, false, true}, 1);
         ps.setFlag(1, true);
 
         StateSnapshot snapshot = StateSnapshotExtractor.extract(ps);
 
-        assertArrayEquals(new boolean[]{true, true, true}, (boolean[]) snapshot.fields().get("flag"));
+        assertArrayEquals(
+                new boolean[] {true, true, true}, (boolean[]) snapshot.fields().get("flag"));
         assertEquals(1, snapshot.fields().get("turn"));
         assertEquals(-1, snapshot.fields().get("inCriticalSection"));
         assertTrue(snapshot.locals().isEmpty());
 
         // Immutability: modifying ps does not modify snapshot
         ps.setFlag(0, false);
-        assertArrayEquals(new boolean[]{true, true, true}, (boolean[]) snapshot.fields().get("flag"));
+        assertArrayEquals(
+                new boolean[] {true, true, true}, (boolean[]) snapshot.fields().get("flag"));
     }
 
     @Test
@@ -113,12 +110,13 @@ class StateSnapshotExtractorTest {
 
     @Test
     void extractDeadlock_capturesFlagsAndControl() {
-        DeadlockState ds = DeadlockState.of(new boolean[]{true, false});
+        DeadlockState ds = DeadlockState.of(new boolean[] {true, false});
         ds.setControl(true);
 
         StateSnapshot snapshot = StateSnapshotExtractor.extract(ds);
 
-        assertArrayEquals(new boolean[]{true, false}, (boolean[]) snapshot.fields().get("flag"));
+        assertArrayEquals(
+                new boolean[] {true, false}, (boolean[]) snapshot.fields().get("flag"));
         assertEquals(true, snapshot.fields().get("control"));
         assertTrue(snapshot.locals().isEmpty());
     }
@@ -153,10 +151,10 @@ class StateSnapshotExtractorTest {
 
     @Test
     void snapshotAccessors_returnDefensiveCopiesOfArrays() {
-        boolean[] flags = new boolean[]{false, false};
-        int[] arr = new int[]{10, 20};
+        boolean[] flags = new boolean[] {false, false};
+        int[] arr = new int[] {10, 20};
         Map<String, Object> fields = Map.of("flag", flags, "arr", arr);
-        Map<String, Map<String, Object>> locals = Map.of("0", Map.of("localArr", new int[]{99}));
+        Map<String, Map<String, Object>> locals = Map.of("0", Map.of("localArr", new int[] {99}));
 
         StateSnapshot snapshot = new StateSnapshot(fields, locals);
 

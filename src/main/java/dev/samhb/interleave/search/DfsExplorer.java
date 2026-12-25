@@ -2,8 +2,8 @@
 package dev.samhb.interleave.search;
 
 import dev.samhb.interleave.core.*;
-import dev.samhb.interleave.state.HashingStateStore;
 import dev.samhb.interleave.state.CanonicalEncoder;
+import dev.samhb.interleave.state.HashingStateStore;
 import java.util.*;
 
 /**
@@ -126,7 +126,8 @@ public final class DfsExplorer {
      * @return visited configurations, recorded traces, and exploration count
      * @throws IllegalArgumentException if a symmetry store is bound to another program, property or strategy
      */
-    public DfsResult explore(Program program, Invariant invariant, StateStore stateStore, StateVisitor stateVisitor, long maxStates) {
+    public DfsResult explore(
+            Program program, Invariant invariant, StateStore stateStore, StateVisitor stateVisitor, long maxStates) {
         this.stateStore = stateStore != null ? stateStore : defaultStateStore;
         this.stateVisitor = stateVisitor;
         this.maxStatesBudget = maxStates;
@@ -154,11 +155,13 @@ public final class DfsExplorer {
      * @param prefix immutable source evidence for actual traversal edges
      * @param invariant property to check, or null when no property is supplied
      */
-    private void dfs(Program program, Configuration config,
-                     List<Integer> currentThreadIds,
-                     List<StepOutcome> currentOutcomes,
-                     TracePrefix prefix,
-                     Invariant invariant) {
+    private void dfs(
+            Program program,
+            Configuration config,
+            List<Integer> currentThreadIds,
+            List<StepOutcome> currentOutcomes,
+            TracePrefix prefix,
+            Invariant invariant) {
         if (statesExplored >= maxStatesBudget) return;
         if (stateStore.isVisited(config)) {
             return;
@@ -173,15 +176,30 @@ public final class DfsExplorer {
                 stateVisitor.onStateVisited(config);
             } catch (dev.samhb.interleave.LimitExceededException interrupted) {
                 if (program.isSource()) {
-                    stateVisitor.onInterruptedPrefix(config, prefix.trace(program, currentThreadIds, currentOutcomes,
-                        TraceOutcome.INCOMPLETE, null, config, null));
+                    stateVisitor.onInterruptedPrefix(
+                            config,
+                            prefix.trace(
+                                    program,
+                                    currentThreadIds,
+                                    currentOutcomes,
+                                    TraceOutcome.INCOMPLETE,
+                                    null,
+                                    config,
+                                    null));
                 }
                 throw interrupted;
             }
         }
 
         if (invariant != null && !invariant.holds(config.state(), config)) {
-            Trace trace = prefix.trace(program, List.copyOf(currentThreadIds), List.copyOf(currentOutcomes), TraceOutcome.VIOLATION, invariant, config, null);
+            Trace trace = prefix.trace(
+                    program,
+                    List.copyOf(currentThreadIds),
+                    List.copyOf(currentOutcomes),
+                    TraceOutcome.VIOLATION,
+                    invariant,
+                    config,
+                    null);
             traces.add(trace);
             if (stateVisitor != null) {
                 stateVisitor.onTraceCreated(trace);
@@ -190,7 +208,14 @@ public final class DfsExplorer {
         }
 
         if (config.allTerminated()) {
-            Trace trace = prefix.trace(program, List.copyOf(currentThreadIds), List.copyOf(currentOutcomes), TraceOutcome.COMPLETED, invariant, config, null);
+            Trace trace = prefix.trace(
+                    program,
+                    List.copyOf(currentThreadIds),
+                    List.copyOf(currentOutcomes),
+                    TraceOutcome.COMPLETED,
+                    invariant,
+                    config,
+                    null);
             traces.add(trace);
             if (stateVisitor != null) {
                 stateVisitor.onTraceCreated(trace);
@@ -203,7 +228,14 @@ public final class DfsExplorer {
             StepTransition execution = TransitionExecutor.execute(program, config, threadId);
             if (execution.cutoff() != null) {
                 if (emittedCutoffs.add(execution.cutoff())) {
-                    Trace cutoff = prefix.trace(program, currentThreadIds, currentOutcomes, TraceOutcome.INCOMPLETE, invariant, config, execution.cutoff());
+                    Trace cutoff = prefix.trace(
+                            program,
+                            currentThreadIds,
+                            currentOutcomes,
+                            TraceOutcome.INCOMPLETE,
+                            invariant,
+                            config,
+                            execution.cutoff());
                     traces.add(cutoff);
                     if (stateVisitor != null) stateVisitor.onTraceCreated(cutoff);
                 }
@@ -219,7 +251,14 @@ public final class DfsExplorer {
             nextOutcomes.add(outcome);
 
             if (outcome == StepOutcome.ASSERTION_FAILED) {
-                Trace trace = nextPrefix.trace(program, List.copyOf(nextThreadIds), List.copyOf(nextOutcomes), TraceOutcome.VIOLATION, invariant, config, null);
+                Trace trace = nextPrefix.trace(
+                        program,
+                        List.copyOf(nextThreadIds),
+                        List.copyOf(nextOutcomes),
+                        TraceOutcome.VIOLATION,
+                        invariant,
+                        config,
+                        null);
                 traces.add(trace);
                 if (stateVisitor != null) {
                     stateVisitor.onTraceCreated(trace);
@@ -233,7 +272,14 @@ public final class DfsExplorer {
         }
 
         if (config.enabledThreadIds().isEmpty() && !config.allTerminated()) {
-            Trace trace = prefix.trace(program, List.copyOf(currentThreadIds), List.copyOf(currentOutcomes), TraceOutcome.DEADLOCK, invariant, config, null);
+            Trace trace = prefix.trace(
+                    program,
+                    List.copyOf(currentThreadIds),
+                    List.copyOf(currentOutcomes),
+                    TraceOutcome.DEADLOCK,
+                    invariant,
+                    config,
+                    null);
             traces.add(trace);
             if (stateVisitor != null) {
                 stateVisitor.onTraceCreated(trace);

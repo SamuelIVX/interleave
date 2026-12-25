@@ -1,14 +1,13 @@
 /** Built-in invariant factory behavior at live, terminal, and critical-section boundaries. */
 package dev.samhb.interleave.format.registry;
 
-import dev.samhb.interleave.core.*;
-import dev.samhb.interleave.bugs.WriteCounterStep;
-import dev.samhb.interleave.search.Invariant;
-import org.junit.jupiter.api.Test;
-
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.*;
+
+import dev.samhb.interleave.bugs.WriteCounterStep;
+import dev.samhb.interleave.core.*;
+import dev.samhb.interleave.search.Invariant;
+import java.util.List;
+import org.junit.jupiter.api.Test;
 
 class InvariantRegistryTest {
 
@@ -28,11 +27,9 @@ class InvariantRegistryTest {
         com.google.gson.JsonObject json = new com.google.gson.JsonObject();
         json.addProperty("type", "unknown_invariant");
 
-        RegistryException ex = assertThrows(RegistryException.class,
-            () -> registry.create(json));
+        RegistryException ex = assertThrows(RegistryException.class, () -> registry.create(json));
         assertTrue(ex.getMessage().contains("Unknown invariant type"));
     }
-
 
     @Test
     void createMutualExclusionPeterson_missingParams_throws() {
@@ -40,8 +37,7 @@ class InvariantRegistryTest {
         json.addProperty("type", "mutual_exclusion_peterson");
         // missing thread0_cs_pc
 
-        RegistryException ex = assertThrows(RegistryException.class,
-            () -> registry.create(json));
+        RegistryException ex = assertThrows(RegistryException.class, () -> registry.create(json));
         assertTrue(ex.getMessage().contains("thread0_cs_pc"));
     }
 
@@ -53,8 +49,8 @@ class InvariantRegistryTest {
         json.addProperty("thread0_cs_pc", 3);
         json.addProperty("thread1_cs_pc", 2);
         Invariant invariant = registry.create(json);
-        Configuration config = Configuration.forTest(PetersonState.of(false, false, 0),
-            List.of(3, 2), List.of(4, 3), List.of(0, 1));
+        Configuration config =
+                Configuration.forTest(PetersonState.of(false, false, 0), List.of(3, 2), List.of(4, 3), List.of(0, 1));
         assertTrue(invariant.holds(config.state(), config));
     }
 
@@ -80,8 +76,8 @@ class InvariantRegistryTest {
         json.addProperty("thread0_cs_pc", 3);
         json.addProperty("thread1_cs_pc", 2);
         Invariant invariant = registry.create(json);
-        Configuration config = Configuration.forTest(PetersonState.of(true, true, 0),
-            List.of(3, 2), List.of(4, 3), List.of(0, 1));
+        Configuration config =
+                Configuration.forTest(PetersonState.of(true, true, 0), List.of(3, 2), List.of(4, 3), List.of(0, 1));
         assertFalse(invariant.holds(config.state(), config));
     }
 
@@ -94,12 +90,12 @@ class InvariantRegistryTest {
 
         Invariant invariant = registry.create(json);
         for (List<Integer> pcs : List.of(List.of(2, 2), List.of(3, 1))) {
-            Configuration config = Configuration.forTest(PetersonState.of(true, true, 0),
-                pcs, List.of(5, 4), List.of(0, 1));
+            Configuration config =
+                    Configuration.forTest(PetersonState.of(true, true, 0), pcs, List.of(5, 4), List.of(0, 1));
             assertTrue(invariant.holds(config.state(), config));
         }
-        Configuration after = Configuration.forTest(PetersonState.of(true, true, 0),
-            List.of(4, 3), List.of(5, 4), List.of(0, 1));
+        Configuration after =
+                Configuration.forTest(PetersonState.of(true, true, 0), List.of(4, 3), List.of(5, 4), List.of(0, 1));
         assertFalse(invariant.holds(after.state(), after), "the CS zone includes counters past its boundary");
     }
 
@@ -169,21 +165,21 @@ class InvariantRegistryTest {
         Invariant invariant = registry.create(json);
 
         // PetersonState for 3 threads: flags [t0, t1, t2]
-        PetersonState sNone = PetersonState.of(new boolean[]{false, false, false}, 0);
+        PetersonState sNone = PetersonState.of(new boolean[] {false, false, false}, 0);
         Configuration cNone = Configuration.forTest(sNone, List.of(2, 2, 2), List.of(3, 3, 3), List.of(0, 1, 2));
         assertTrue(invariant.holds(sNone, cNone));
 
-        PetersonState sOne = PetersonState.of(new boolean[]{true, false, false}, 0);
+        PetersonState sOne = PetersonState.of(new boolean[] {true, false, false}, 0);
         Configuration cOne = Configuration.forTest(sOne, List.of(2, 2, 2), List.of(3, 3, 3), List.of(0, 1, 2));
         assertTrue(invariant.holds(sOne, cOne));
 
         // Two in CS -> violation (threads 1 and 2 in CS, ensuring thread 2 is checked)
-        PetersonState sTwo = PetersonState.of(new boolean[]{false, true, true}, 0);
+        PetersonState sTwo = PetersonState.of(new boolean[] {false, true, true}, 0);
         Configuration cTwo = Configuration.forTest(sTwo, List.of(1, 2, 2), List.of(3, 3, 3), List.of(0, 1, 2));
         assertFalse(invariant.holds(sTwo, cTwo));
 
         // All three in CS -> violation
-        PetersonState sThree = PetersonState.of(new boolean[]{true, true, true}, 0);
+        PetersonState sThree = PetersonState.of(new boolean[] {true, true, true}, 0);
         Configuration cThree = Configuration.forTest(sThree, List.of(2, 2, 2), List.of(3, 3, 3), List.of(0, 1, 2));
         assertFalse(invariant.holds(sThree, cThree));
     }
@@ -204,18 +200,17 @@ class InvariantRegistryTest {
         Invariant invariant = registry.create(json);
 
         // Mismatch: invariant has 2 thresholds, but configuration has 3 pcs
-        PetersonState s2 = PetersonState.of(new boolean[]{false, false}, 0);
+        PetersonState s2 = PetersonState.of(new boolean[] {false, false}, 0);
         Configuration c3 = Configuration.forTest(s2, List.of(2, 2, 2), List.of(3, 3, 3), List.of(0, 1, 2));
         IllegalArgumentException ex1 = assertThrows(IllegalArgumentException.class, () -> invariant.holds(s2, c3));
         assertTrue(ex1.getMessage().contains("Thread count mismatch"));
 
         // Mismatch: invariant has 2 thresholds, pcs has 2, but state has 3 threads
-        PetersonState s3 = PetersonState.of(new boolean[]{false, false, false}, 0);
+        PetersonState s3 = PetersonState.of(new boolean[] {false, false, false}, 0);
         Configuration c2 = Configuration.forTest(s3, List.of(2, 2), List.of(3, 3), List.of(0, 1));
         IllegalArgumentException ex2 = assertThrows(IllegalArgumentException.class, () -> invariant.holds(s3, c2));
         assertTrue(ex2.getMessage().contains("Thread count mismatch"));
     }
-
 
     @Test
     void counterEquals_holds_whenNotTerminated() {
@@ -227,10 +222,11 @@ class InvariantRegistryTest {
 
         CounterState state = CounterState.of(5);
         // Create a configuration with non-terminated threads
-        Configuration config = Configuration.initial(state, List.of(
-            new ModelThread(0, List.of(new WriteCounterStep(0))),
-            new ModelThread(1, List.of(new WriteCounterStep(1)))
-        ));
+        Configuration config = Configuration.initial(
+                state,
+                List.of(
+                        new ModelThread(0, List.of(new WriteCounterStep(0))),
+                        new ModelThread(1, List.of(new WriteCounterStep(1)))));
 
         assertTrue(invariant.holds(state, config));
     }
@@ -261,7 +257,6 @@ class InvariantRegistryTest {
         assertFalse(invariant.holds(state, config));
     }
 
-
     @Test
     void dclUninitializedObserved_holds_whenNotInitializedAndObservedNull() {
         com.google.gson.JsonObject json = new com.google.gson.JsonObject();
@@ -270,10 +265,8 @@ class InvariantRegistryTest {
         Invariant invariant = registry.create(json);
 
         DclState state = DclState.of(false); // initialized=false, instance=null, observedInstance=null
-        Configuration config = Configuration.initial(state, List.of(
-            new ModelThread(0, List.of()),
-            new ModelThread(1, List.of())
-        ));
+        Configuration config =
+                Configuration.initial(state, List.of(new ModelThread(0, List.of()), new ModelThread(1, List.of())));
 
         assertTrue(invariant.holds(state, config));
     }
@@ -290,10 +283,8 @@ class InvariantRegistryTest {
         state.setInstance(new Object());
         state.setObservedInstance(new Object());
 
-        Configuration config = Configuration.initial(state, List.of(
-            new ModelThread(0, List.of()),
-            new ModelThread(1, List.of())
-        ));
+        Configuration config =
+                Configuration.initial(state, List.of(new ModelThread(0, List.of()), new ModelThread(1, List.of())));
 
         assertTrue(invariant.holds(state, config));
     }
@@ -311,14 +302,11 @@ class InvariantRegistryTest {
         state.setInstance(null);
         state.setObservedInstance(new Object()); // T1 observed instance before initialization
 
-        Configuration config = Configuration.initial(state, List.of(
-            new ModelThread(0, List.of()),
-            new ModelThread(1, List.of())
-        ));
+        Configuration config =
+                Configuration.initial(state, List.of(new ModelThread(0, List.of()), new ModelThread(1, List.of())));
 
         assertFalse(invariant.holds(state, config));
     }
-
 
     @Test
     void tornRead_holds_whenNoObservation() {
@@ -330,10 +318,8 @@ class InvariantRegistryTest {
         Invariant invariant = registry.create(json);
 
         PairState state = PairState.of(0, 0); // No observation yet
-        Configuration config = Configuration.initial(state, List.of(
-            new ModelThread(0, List.of()),
-            new ModelThread(1, List.of())
-        ));
+        Configuration config =
+                Configuration.initial(state, List.of(new ModelThread(0, List.of()), new ModelThread(1, List.of())));
 
         assertTrue(invariant.holds(state, config));
     }
@@ -351,10 +337,8 @@ class InvariantRegistryTest {
         PairState state = new PairState(2, 2);
         state.recordObservation(2, 2);
 
-        Configuration config = Configuration.initial(state, List.of(
-            new ModelThread(0, List.of()),
-            new ModelThread(1, List.of())
-        ));
+        Configuration config =
+                Configuration.initial(state, List.of(new ModelThread(0, List.of()), new ModelThread(1, List.of())));
 
         assertTrue(invariant.holds(state, config));
     }
@@ -372,10 +356,8 @@ class InvariantRegistryTest {
         PairState state = new PairState(2, 2);
         state.recordObservation(2, 0); // Torn!
 
-        Configuration config = Configuration.initial(state, List.of(
-            new ModelThread(0, List.of()),
-            new ModelThread(1, List.of())
-        ));
+        Configuration config =
+                Configuration.initial(state, List.of(new ModelThread(0, List.of()), new ModelThread(1, List.of())));
 
         assertFalse(invariant.holds(state, config));
     }
@@ -390,15 +372,15 @@ class InvariantRegistryTest {
 
     @Test
     void validateCompatibility_throwsForMismatch() {
-        RegistryException ex = assertThrows(RegistryException.class,
-            () -> registry.validateCompatibility("counter_equals", "peterson"));
+        RegistryException ex = assertThrows(
+                RegistryException.class, () -> registry.validateCompatibility("counter_equals", "peterson"));
         assertTrue(ex.getMessage().contains("not compatible"));
     }
 
     @Test
     void validateCompatibility_unknownInvariantType_throws() {
-        RegistryException ex = assertThrows(RegistryException.class,
-            () -> registry.validateCompatibility("unknown_type", "peterson"));
+        RegistryException ex =
+                assertThrows(RegistryException.class, () -> registry.validateCompatibility("unknown_type", "peterson"));
         assertTrue(ex.getMessage().contains("Unknown invariant type"));
     }
 }

@@ -171,11 +171,11 @@ public final class DclState implements SharedState {
         if (this == o) return true;
         if (!(o instanceof DclState that)) return false;
         return initialized == that.initialized
-            && (instance != null) == (that.instance != null)
-            && locked == that.locked
-            && lockOwner == that.lockOwner
-            && control == that.control
-            && (observedInstance != null) == (that.observedInstance != null);
+                && (instance != null) == (that.instance != null)
+                && locked == that.locked
+                && lockOwner == that.lockOwner
+                && control == that.control
+                && (observedInstance != null) == (that.observedInstance != null);
     }
 
     /** {@inheritDoc} */
@@ -187,7 +187,8 @@ public final class DclState implements SharedState {
     /** {@inheritDoc} */
     @Override
     public String toString() {
-        return String.format("DclState{initialized=%b, instance=%s, locked=%b, lockOwner=%d, control=%b, observedInstance=%s}",
-            initialized, instance, locked, lockOwner, control, observedInstance);
+        return String.format(
+                "DclState{initialized=%b, instance=%s, locked=%b, lockOwner=%d, control=%b, observedInstance=%s}",
+                initialized, instance, locked, lockOwner, control, observedInstance);
     }
 }

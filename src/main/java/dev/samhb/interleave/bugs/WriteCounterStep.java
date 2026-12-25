@@ -30,10 +30,7 @@ public final class WriteCounterStep implements Step {
     /** {@inheritDoc} */
     @Override
     public Set<MemoryLocation> writes() {
-        return Set.of(
-            MemoryLocation.of("counter"),
-            MemoryLocation.of("control")
-        );
+        return Set.of(MemoryLocation.of("counter"), MemoryLocation.of("control"));
     }
 
     /** {@inheritDoc} */

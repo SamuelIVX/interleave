@@ -1,25 +1,24 @@
 package dev.samhb.interleave.state;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.bugs.BugCorpus;
 import dev.samhb.interleave.core.Configuration;
 import dev.samhb.interleave.core.PetersonState;
 import dev.samhb.interleave.core.SharedState;
 import dev.samhb.interleave.search.DfsExplorer;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 
 /**
  * Contract tests for {@link CanonicalEncoder} — Spec 12.01.
@@ -58,8 +57,7 @@ class CanonicalEncoderContractTest {
      * Crucially this is computed <b>without</b> the encoder, so the R1 assertion below is not circular:
      * the count of positions is established independently, and the encoder is then measured against it.
      */
-    private record Position(SharedState state, List<Integer> programCounters) {
-    }
+    private record Position(SharedState state, List<Integer> programCounters) {}
 
     /**
      * A {@link dev.samhb.interleave.search.StateStore} keyed by value equality, never by encoding.
@@ -126,15 +124,21 @@ class CanonicalEncoderContractTest {
             // The walk uses ValueKeyedStore so the sample is independent of the encoder under test.
             // Positions arrive through the visitor, which DfsExplorer calls for every configuration it
             // visits — including ones a lossy encoder would otherwise have pruned.
-            new DfsExplorer().explore(program.program(), null, new ValueKeyedStore(),
-                    config -> keyByPosition.putIfAbsent(
-                            new Position(config.state(), config.programCounters()), storeKey(config)));
+            new DfsExplorer()
+                    .explore(
+                            program.program(),
+                            null,
+                            new ValueKeyedStore(),
+                            config -> keyByPosition.putIfAbsent(
+                                    new Position(config.state(), config.programCounters()), storeKey(config)));
         }
 
         assertFalse(keyByPosition.isEmpty(), "the walk must reach some configurations");
 
         Set<String> keys = new HashSet<>(keyByPosition.values());
-        assertEquals(keyByPosition.size(), keys.size(),
+        assertEquals(
+                keyByPosition.size(),
+                keys.size(),
                 "two distinct positions must not share a store key — a shared key means the store "
                         + "reports one as already visited and prunes the other, silently losing a "
                         + "branch that might hold the only reachable violation");
@@ -157,7 +161,8 @@ class CanonicalEncoderContractTest {
         // is a sample the test cannot honestly measure. Measured 2026-10-01: the encoder-keyed walk
         // reached 206 configurations where this one reaches 212, so the default store was already
         // dropping positions with the encoder working correctly. See 12.01 "Count glossary".
-        assertTrue(keyByPosition.size() >= 150,
+        assertTrue(
+                keyByPosition.size() >= 150,
                 "reachable position count dropped from the recorded 160 — the corpus changed, so the "
                         + "recorded measurement and Spec 12.05's assumptions need re-checking");
     }
@@ -182,7 +187,9 @@ class CanonicalEncoderContractTest {
     void encode_isDeterministicAcrossInstances() {
         SharedState state = PetersonState.of(false, true, 2);
 
-        assertArrayEquals(new CanonicalEncoder().encode(state), ENCODER.encode(state),
+        assertArrayEquals(
+                new CanonicalEncoder().encode(state),
+                ENCODER.encode(state),
                 "the encoder must hold no per-instance state");
     }
 
@@ -212,7 +219,9 @@ class CanonicalEncoderContractTest {
         // 4 (flag count) + 2 (two flags) + 4 (turn) + 4 (inCriticalSection) = 14. Spec 13.06 added
         // the count prefix so a longer flag array is separated by an explicit extent rather than by an
         // incidental difference in byte count; it was 10 before that.
-        assertEquals(14, encoded.length,
+        assertEquals(
+                14,
+                encoded.length,
                 "a PetersonState encoding must contain all four fields; a short read means bytes were "
                         + "lost, which is the failure mode a missing flush would cause on a buffering "
                         + "stream");
@@ -229,7 +238,6 @@ class CanonicalEncoderContractTest {
         Configuration a = Configuration.initial(PetersonState.of(false, false, 0), List.of());
         Configuration b = Configuration.initial(PetersonState.of(true, false, 0), List.of());
 
-        assertFalse(storeKey(a).equals(storeKey(b)),
-                "a difference in one flag must be visible in the store key");
+        assertFalse(storeKey(a).equals(storeKey(b)), "a difference in one flag must be visible in the store key");
     }
 }

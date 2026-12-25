@@ -1,13 +1,13 @@
 /** Immutable result of a single benchmark run (one strategy + one store type). */
 package dev.samhb.interleave.report;
 
-import dev.samhb.interleave.core.StateSnapshot;
-import dev.samhb.interleave.core.Program;
 import dev.samhb.interleave.core.CutoffEvidence;
+import dev.samhb.interleave.core.Program;
+import dev.samhb.interleave.core.StateSnapshot;
 import dev.samhb.interleave.search.DfsResult;
+import dev.samhb.interleave.search.Trace;
 import dev.samhb.interleave.search.TraceOutcome;
 import dev.samhb.interleave.search.TraceReplayer;
-import dev.samhb.interleave.search.Trace;
 import java.util.List;
 import java.util.Optional;
 
@@ -65,9 +65,26 @@ public final class BenchmarkResult {
      * @param heapDeltaBytes heap memory delta in bytes
      * @param verdict the verdict ("PASS", "VIOLATION", "DEADLOCK")
      */
-    public BenchmarkResult(String strategy, String bugName, long statesExplored,
-                           long wallTimeMs, long heapDeltaBytes, String verdict) {
-        this(strategy, bugName, statesExplored, wallTimeMs, heapDeltaBytes, verdict, null, StoreType.EXACT, 0.0, 0, 0.0, null);
+    public BenchmarkResult(
+            String strategy,
+            String bugName,
+            long statesExplored,
+            long wallTimeMs,
+            long heapDeltaBytes,
+            String verdict) {
+        this(
+                strategy,
+                bugName,
+                statesExplored,
+                wallTimeMs,
+                heapDeltaBytes,
+                verdict,
+                null,
+                StoreType.EXACT,
+                0.0,
+                0,
+                0.0,
+                null);
     }
 
     /**
@@ -81,10 +98,27 @@ public final class BenchmarkResult {
      * @param verdict the verdict
      * @param failingTrace the failing trace, or null if none
      */
-    public BenchmarkResult(String strategy, String bugName, long statesExplored,
-                           long wallTimeMs, long heapDeltaBytes, String verdict,
-                           Trace failingTrace) {
-        this(strategy, bugName, statesExplored, wallTimeMs, heapDeltaBytes, verdict, failingTrace, StoreType.EXACT, 0.0, 0, 0.0, null);
+    public BenchmarkResult(
+            String strategy,
+            String bugName,
+            long statesExplored,
+            long wallTimeMs,
+            long heapDeltaBytes,
+            String verdict,
+            Trace failingTrace) {
+        this(
+                strategy,
+                bugName,
+                statesExplored,
+                wallTimeMs,
+                heapDeltaBytes,
+                verdict,
+                failingTrace,
+                StoreType.EXACT,
+                0.0,
+                0,
+                0.0,
+                null);
     }
 
     /**
@@ -98,10 +132,27 @@ public final class BenchmarkResult {
      * @param verdict the verdict
      * @param storeType the store type (EXACT or BITSTATE)
      */
-    public BenchmarkResult(String strategy, String bugName, long statesExplored,
-                           long wallTimeMs, long heapDeltaBytes, String verdict,
-                           StoreType storeType) {
-        this(strategy, bugName, statesExplored, wallTimeMs, heapDeltaBytes, verdict, null, storeType, 0.0, 0, 0.0, null);
+    public BenchmarkResult(
+            String strategy,
+            String bugName,
+            long statesExplored,
+            long wallTimeMs,
+            long heapDeltaBytes,
+            String verdict,
+            StoreType storeType) {
+        this(
+                strategy,
+                bugName,
+                statesExplored,
+                wallTimeMs,
+                heapDeltaBytes,
+                verdict,
+                null,
+                storeType,
+                0.0,
+                0,
+                0.0,
+                null);
     }
 
     /**
@@ -116,10 +167,28 @@ public final class BenchmarkResult {
      * @param failingTrace the failing trace, or null if none
      * @param storeType the store type (EXACT or BITSTATE)
      */
-    public BenchmarkResult(String strategy, String bugName, long statesExplored,
-                           long wallTimeMs, long heapDeltaBytes, String verdict,
-                           Trace failingTrace, StoreType storeType) {
-        this(strategy, bugName, statesExplored, wallTimeMs, heapDeltaBytes, verdict, failingTrace, storeType, 0.0, 0, 0.0, null);
+    public BenchmarkResult(
+            String strategy,
+            String bugName,
+            long statesExplored,
+            long wallTimeMs,
+            long heapDeltaBytes,
+            String verdict,
+            Trace failingTrace,
+            StoreType storeType) {
+        this(
+                strategy,
+                bugName,
+                statesExplored,
+                wallTimeMs,
+                heapDeltaBytes,
+                verdict,
+                failingTrace,
+                storeType,
+                0.0,
+                0,
+                0.0,
+                null);
     }
 
     /**
@@ -137,13 +206,31 @@ public final class BenchmarkResult {
      * @param bitstateBitCount number of bits set in the bit vector (0 for exact)
      * @param bitstateBitDensity fraction of bits set in [0,1] (0 for exact)
      */
-    public BenchmarkResult(String strategy, String bugName, long statesExplored,
-                           long wallTimeMs, long heapDeltaBytes, String verdict,
-                           Trace failingTrace, StoreType storeType,
-                           double estimatedFalsePositiveRate, int bitstateBitCount,
-                           double bitstateBitDensity) {
-        this(strategy, bugName, statesExplored, wallTimeMs, heapDeltaBytes, verdict, failingTrace,
-             storeType, estimatedFalsePositiveRate, bitstateBitCount, bitstateBitDensity, null);
+    public BenchmarkResult(
+            String strategy,
+            String bugName,
+            long statesExplored,
+            long wallTimeMs,
+            long heapDeltaBytes,
+            String verdict,
+            Trace failingTrace,
+            StoreType storeType,
+            double estimatedFalsePositiveRate,
+            int bitstateBitCount,
+            double bitstateBitDensity) {
+        this(
+                strategy,
+                bugName,
+                statesExplored,
+                wallTimeMs,
+                heapDeltaBytes,
+                verdict,
+                failingTrace,
+                storeType,
+                estimatedFalsePositiveRate,
+                bitstateBitCount,
+                bitstateBitDensity,
+                null);
     }
 
     /**
@@ -164,14 +251,33 @@ public final class BenchmarkResult {
      * @param bitstateBitCount number of set bits in the Bloom filter
      * @param bitstateBitDensity fraction of Bloom-filter bits that are set
      */
-    public BenchmarkResult(String strategy, String bugName, long statesExplored,
-                           long wallTimeMs, long heapDeltaBytes, String verdict,
-                           Trace failingTrace, StoreType storeType,
-                           double estimatedFalsePositiveRate, int bitstateBitCount,
-                           double bitstateBitDensity, Integer preemptionsUsed) {
-        this(strategy, bugName, statesExplored, wallTimeMs, heapDeltaBytes, verdict,
-             failingTrace, storeType, estimatedFalsePositiveRate, bitstateBitCount,
-             bitstateBitDensity, preemptionsUsed, List.of());
+    public BenchmarkResult(
+            String strategy,
+            String bugName,
+            long statesExplored,
+            long wallTimeMs,
+            long heapDeltaBytes,
+            String verdict,
+            Trace failingTrace,
+            StoreType storeType,
+            double estimatedFalsePositiveRate,
+            int bitstateBitCount,
+            double bitstateBitDensity,
+            Integer preemptionsUsed) {
+        this(
+                strategy,
+                bugName,
+                statesExplored,
+                wallTimeMs,
+                heapDeltaBytes,
+                verdict,
+                failingTrace,
+                storeType,
+                estimatedFalsePositiveRate,
+                bitstateBitCount,
+                bitstateBitDensity,
+                preemptionsUsed,
+                List.of());
     }
 
     /**
@@ -190,13 +296,22 @@ public final class BenchmarkResult {
      * @param preemptionsUsed the preemption bound the search actually ran at, or null
      * @param states captured state snapshots along the failing trace
      */
-    public BenchmarkResult(String strategy, String bugName, long statesExplored,
-                           long wallTimeMs, long heapDeltaBytes, String verdict,
-                           Trace failingTrace, StoreType storeType,
-                           double estimatedFalsePositiveRate, int bitstateBitCount,
-                           double bitstateBitDensity, Integer preemptionsUsed,
-                           List<StateSnapshot> states) {
-        this.bytecodeProgram = null; this.bytecodeResult = null;
+    public BenchmarkResult(
+            String strategy,
+            String bugName,
+            long statesExplored,
+            long wallTimeMs,
+            long heapDeltaBytes,
+            String verdict,
+            Trace failingTrace,
+            StoreType storeType,
+            double estimatedFalsePositiveRate,
+            int bitstateBitCount,
+            double bitstateBitDensity,
+            Integer preemptionsUsed,
+            List<StateSnapshot> states) {
+        this.bytecodeProgram = null;
+        this.bytecodeResult = null;
         this.symmetryReduction = false;
         this.strategy = strategy;
         this.bugName = bugName;
@@ -225,18 +340,31 @@ public final class BenchmarkResult {
      * @param symmetryReduction whether checked model orbit search produced this row
      */
     private BenchmarkResult(BenchmarkResult row, Program program, DfsResult result, boolean symmetryReduction) {
-        if (row.bytecodeResult != null) throw new IllegalArgumentException("BYTECODE rows cannot be relabeled with legacy exploration");
-        this.bytecodeProgram = null; this.bytecodeResult = null;
+        if (row.bytecodeResult != null)
+            throw new IllegalArgumentException("BYTECODE rows cannot be relabeled with legacy exploration");
+        this.bytecodeProgram = null;
+        this.bytecodeResult = null;
         this.symmetryReduction = symmetryReduction;
-        this.strategy = row.strategy; this.bugName = row.bugName; this.statesExplored = row.statesExplored;
-        this.wallTimeMs = row.wallTimeMs; this.heapDeltaBytes = row.heapDeltaBytes;
+        this.strategy = row.strategy;
+        this.bugName = row.bugName;
+        this.statesExplored = row.statesExplored;
+        this.wallTimeMs = row.wallTimeMs;
+        this.heapDeltaBytes = row.heapDeltaBytes;
         this.sourceModel = program != null && program.isSource();
-        this.verdict = (sourceModel || symmetryReduction) && row.verdict.equals("PASS") && row.storeType == StoreType.BITSTATE
-            ? "APPROXIMATE_PASS" : row.verdict;
-        this.failingTrace = row.failingTrace; this.storeType = row.storeType;
-        this.estimatedFalsePositiveRate = row.estimatedFalsePositiveRate; this.bitstateBitCount = row.bitstateBitCount;
-        this.bitstateBitDensity = row.bitstateBitDensity; this.preemptionsUsed = row.preemptionsUsed; this.states = row.states;
-        this.incompleteTraces = result.traces().stream().filter(t -> t.outcome() == TraceOutcome.INCOMPLETE).toList();
+        this.verdict =
+                (sourceModel || symmetryReduction) && row.verdict.equals("PASS") && row.storeType == StoreType.BITSTATE
+                        ? "APPROXIMATE_PASS"
+                        : row.verdict;
+        this.failingTrace = row.failingTrace;
+        this.storeType = row.storeType;
+        this.estimatedFalsePositiveRate = row.estimatedFalsePositiveRate;
+        this.bitstateBitCount = row.bitstateBitCount;
+        this.bitstateBitDensity = row.bitstateBitDensity;
+        this.preemptionsUsed = row.preemptionsUsed;
+        this.states = row.states;
+        this.incompleteTraces = result.traces().stream()
+                .filter(t -> t.outcome() == TraceOutcome.INCOMPLETE)
+                .toList();
         List<StateSnapshot> snapshots = List.of();
         if (sourceModel && !incompleteTraces.isEmpty()) {
             try {
@@ -253,26 +381,44 @@ public final class BenchmarkResult {
      * @param program frozen executed model
      * @param result actual run with bound storage precision */
     BenchmarkResult(dev.samhb.interleave.bytecode.BytecodeProgram program, dev.samhb.interleave.TestResult result) {
-        this.bytecodeProgram = program; this.bytecodeResult = result;
-        this.symmetryReduction = false; this.sourceModel = false; this.strategy = result.strategy().name();
-        this.bugName = program.modelClass(); this.statesExplored = result.statesExplored();
-        this.wallTimeMs = result.wallTimeMs(); this.heapDeltaBytes = result.heapDeltaBytes();
-        var storage=result.bytecodeStorage();boolean approximate=storage!=null && storage.bits()>0;
-        this.verdict = result.hasViolation() || !result.deadlockedTraces().isEmpty() ? "VIOLATION"
-            : result.hasIncomplete() || result.limitExceeded() ? "INCOMPLETE" : approximate ? "APPROXIMATE_PASS" : "PASS";
-        this.failingTrace = null; this.storeType = approximate ? StoreType.BITSTATE : StoreType.EXACT;
-        this.estimatedFalsePositiveRate = storage==null ? 0 : storage.estimatedFalsePositiveRate();
-        this.bitstateBitCount = storage==null ? 0 : storage.occupiedBits();this.bitstateBitDensity = storage==null ? 0 : storage.density();
-        this.preemptionsUsed = result.bytecodeIdentity().maxPreemptions(); this.states = List.of(); this.incompleteTraces = List.of(); this.incompleteStates = List.of();
+        this.bytecodeProgram = program;
+        this.bytecodeResult = result;
+        this.symmetryReduction = false;
+        this.sourceModel = false;
+        this.strategy = result.strategy().name();
+        this.bugName = program.modelClass();
+        this.statesExplored = result.statesExplored();
+        this.wallTimeMs = result.wallTimeMs();
+        this.heapDeltaBytes = result.heapDeltaBytes();
+        var storage = result.bytecodeStorage();
+        boolean approximate = storage != null && storage.bits() > 0;
+        this.verdict = result.hasViolation() || !result.deadlockedTraces().isEmpty()
+                ? "VIOLATION"
+                : result.hasIncomplete() || result.limitExceeded()
+                        ? "INCOMPLETE"
+                        : approximate ? "APPROXIMATE_PASS" : "PASS";
+        this.failingTrace = null;
+        this.storeType = approximate ? StoreType.BITSTATE : StoreType.EXACT;
+        this.estimatedFalsePositiveRate = storage == null ? 0 : storage.estimatedFalsePositiveRate();
+        this.bitstateBitCount = storage == null ? 0 : storage.occupiedBits();
+        this.bitstateBitDensity = storage == null ? 0 : storage.density();
+        this.preemptionsUsed = result.bytecodeIdentity().maxPreemptions();
+        this.states = List.of();
+        this.incompleteTraces = List.of();
+        this.incompleteStates = List.of();
     }
 
     /** Returns the actual frozen model for report-owned replay.
      * @return model, or null for legacy rows */
-    dev.samhb.interleave.bytecode.BytecodeProgram bytecodeProgram() { return bytecodeProgram; }
+    dev.samhb.interleave.bytecode.BytecodeProgram bytecodeProgram() {
+        return bytecodeProgram;
+    }
 
     /** Returns owned typed evidence without projecting it into SOURCE traces.
      * @return run, or null for legacy rows */
-    dev.samhb.interleave.TestResult bytecodeResult() { return bytecodeResult; }
+    dev.samhb.interleave.TestResult bytecodeResult() {
+        return bytecodeResult;
+    }
 
     /**
      * Attaches run evidence without altering legacy public constructor contracts.
@@ -298,26 +444,39 @@ public final class BenchmarkResult {
     /** Returns whether this row counts checked model representative visits.
      * @return true for explicitly selected checked model symmetry
      */
-    public boolean symmetryReduction() { return symmetryReduction; }
+    public boolean symmetryReduction() {
+        return symmetryReduction;
+    }
 
     /** Returns immutable bounded prefixes.
      * @return immutable bounded prefixes
      */
-    public List<Trace> incompleteTraces() { return incompleteTraces; }
+    public List<Trace> incompleteTraces() {
+        return incompleteTraces;
+    }
     /** Returns representative incomplete prefix snapshots.
      * @return representative incomplete prefix snapshots
      */
-    public List<StateSnapshot> incompleteStates() { return incompleteStates; }
+    public List<StateSnapshot> incompleteStates() {
+        return incompleteStates;
+    }
     /** Returns whether source-specific guarantees apply.
      * @return whether source-specific guarantees apply
      */
-    public boolean sourceModel() { return sourceModel; }
+    public boolean sourceModel() {
+        return sourceModel;
+    }
     /** Returns distinct cutoff reasons in stable enum order.
      * @return distinct cutoff reasons in stable enum order
      */
     public List<CutoffEvidence.Reason> incompletenessReasons() {
-        return incompleteTraces.stream().map(Trace::cutoff).filter(java.util.Objects::nonNull)
-            .map(CutoffEvidence::reason).distinct().sorted().toList();
+        return incompleteTraces.stream()
+                .map(Trace::cutoff)
+                .filter(java.util.Objects::nonNull)
+                .map(CutoffEvidence::reason)
+                .distinct()
+                .sorted()
+                .toList();
     }
 
     /**

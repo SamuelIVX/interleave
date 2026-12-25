@@ -53,12 +53,16 @@ public final class BitstateFilter {
     }
 
     /** Resets every membership bit. */
-    public void clear() { bits.clear(); }
+    public void clear() {
+        bits.clear();
+    }
 
     /** Counts occupied logical positions, never exceeding configured capacity.
      * @return actual occupied bit count
      */
-    public int bitCount() { return bits.cardinality(); }
+    public int bitCount() {
+        return bits.cardinality();
+    }
 
     /** Preserves ordinary rotated double hashing, including Java int wraparound.
      * @param h1 caller's primary signed hash

@@ -16,9 +16,15 @@ public final class CounterRaceTemplate implements CorpusTemplate {
     public CounterRaceTemplate() {}
 
     /** @return stable registered corpus-template identifier */
-    @Override public String id() { return "counter-race"; }
+    @Override
+    public String id() {
+        return "counter-race";
+    }
     /** @return description */
-    @Override public String description() { return "Random read/write mix per thread over a single counter"; }
+    @Override
+    public String description() {
+        return "Random read/write mix per thread over a single counter";
+    }
 
     /**
      * Generates a program ensuring every write follows a read for the same thread.

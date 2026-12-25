@@ -1,6 +1,8 @@
 /** PIT-only lexical-work and operator-cursor assertions for the expression parser. */
 package dev.samhb.mutationharness;
 
+import static java.lang.constant.ConstantDescs.*;
+
 import java.lang.classfile.*;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.classfile.instruction.ReturnInstruction;
@@ -10,7 +12,6 @@ import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
 import java.security.ProtectionDomain;
 import java.util.List;
-import static java.lang.constant.ConstantDescs.*;
 
 /** Bounds invocation-local work without changing production parsing or wall-clock policy. */
 final class ParserWorkBudget {
@@ -23,8 +24,8 @@ final class ParserWorkBudget {
     /** Required lexical methods, in checkpoint-ledger order. */
     private static final List<String> SCANS = List.of("parseIdent", "parseIntLit", "parseWord");
     /** Exact return layouts for the three lexical methods. */
-    private static final List<String> TYPES = List.of("()Ljava/lang/String;",
-        "()Ldev/samhb/interleave/format/dsl/Expr;", "()Ljava/lang/String;");
+    private static final List<String> TYPES =
+            List.of("()Ljava/lang/String;", "()Ldev/samhb/interleave/format/dsl/Expr;", "()Ljava/lang/String;");
     /** Independently counted static peek sites in each original method. */
     private static final List<Integer> PEEKS = List.of(3, 3, 2);
 
@@ -48,18 +49,24 @@ final class ParserWorkBudget {
      * @throws IllegalArgumentException for method/field/checkpoint binding drift
      */
     static byte[] instrument(byte[] bytes, boolean redefinition, ClassLoader loader) {
-        ClassFile file = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
-            ClassHierarchyResolver.ofClassLoading(loader)));
+        ClassFile file =
+                ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(ClassHierarchyResolver.ofClassLoading(loader)));
         ClassModel model = file.parse(bytes);
         if (!model.thisClass().asInternalName().equals(TARGET)
                 || !field(model, "input", "Ljava/lang/String;", true)
                 || !field(model, "pos", "I", false)
-                || model.methods().stream().filter(m -> matches(m, "match", "(Ljava/lang/String;)Z")).count() != 1) {
+                || model.methods().stream()
+                                .filter(m -> matches(m, "match", "(Ljava/lang/String;)Z"))
+                                .count()
+                        != 1) {
             throw new IllegalArgumentException("Unexpected parser method/field shape");
         }
         for (int i = 0; i < SCANS.size(); i++) {
             int index = i;
-            if (model.methods().stream().filter(m -> matches(m, SCANS.get(index), TYPES.get(index))).count() != 1) {
+            if (model.methods().stream()
+                            .filter(m -> matches(m, SCANS.get(index), TYPES.get(index)))
+                            .count()
+                    != 1) {
                 throw new IllegalArgumentException("Unexpected parser lexical method shape");
             }
         }
@@ -90,42 +97,60 @@ final class ParserWorkBudget {
      */
     private static ClassTransform lexical(int index, int[] sites) {
         return ClassTransform.transformingMethodBodies(
-            method -> matches(method, SCANS.get(index), TYPES.get(index)),
-            CodeTransform.ofStateful(() -> new CodeTransform() {
-                /** Invocation-local remaining peek operations, widened before arithmetic. */
-                private int remaining;
+                method -> matches(method, SCANS.get(index), TYPES.get(index)),
+                CodeTransform.ofStateful(() -> new CodeTransform() {
+                    /** Invocation-local remaining peek operations, widened before arithmetic. */
+                    private int remaining;
 
-                /**
-                 * Allows at most two peeks per source unit plus three endpoint checks.
-                 * @param code destination method body
-                 */
-                @Override public void atStart(CodeBuilder code) {
-                    remaining = code.allocateLocal(TypeKind.LONG);
-                    code.aload(0).getfield(PARSER, "input", CD_String)
-                        .invokevirtual(CD_String, "length", MethodTypeDesc.of(CD_int))
-                        .i2l().ldc(2L).lmul().ldc(3L).ladd().lstore(remaining);
-                }
-
-                /**
-                 * Checks work before the real peek, independently of a removable consume call.
-                 * @param code destination body
-                 * @param element original bytecode element
-                 */
-                @Override public void accept(CodeBuilder code, CodeElement element) {
-                    if (element instanceof InvokeInstruction invoke
-                            && invoke.owner().asInternalName().equals(TARGET)
-                            && invoke.name().equalsString("peek") && invoke.type().equalsString("()C")) {
-                        sites[index]++;
-                        code.lload(remaining).lconst_1().lsub().lstore(remaining)
-                            .lload(remaining).lconst_0().lcmp().ifThen(Opcode.IFLT, bad ->
-                                bad.new_(ASSERTION).dup()
-                                    .ldc("Parser lexical scan exceeded twice input units plus three")
-                                    .invokespecial(ASSERTION, INIT_NAME,
-                                        MethodTypeDesc.of(CD_void, CD_Object)).athrow());
+                    /**
+                     * Allows at most two peeks per source unit plus three endpoint checks.
+                     * @param code destination method body
+                     */
+                    @Override
+                    public void atStart(CodeBuilder code) {
+                        remaining = code.allocateLocal(TypeKind.LONG);
+                        code.aload(0)
+                                .getfield(PARSER, "input", CD_String)
+                                .invokevirtual(CD_String, "length", MethodTypeDesc.of(CD_int))
+                                .i2l()
+                                .ldc(2L)
+                                .lmul()
+                                .ldc(3L)
+                                .ladd()
+                                .lstore(remaining);
                     }
-                    code.with(element);
-                }
-            }));
+
+                    /**
+                     * Checks work before the real peek, independently of a removable consume call.
+                     * @param code destination body
+                     * @param element original bytecode element
+                     */
+                    @Override
+                    public void accept(CodeBuilder code, CodeElement element) {
+                        if (element instanceof InvokeInstruction invoke
+                                && invoke.owner().asInternalName().equals(TARGET)
+                                && invoke.name().equalsString("peek")
+                                && invoke.type().equalsString("()C")) {
+                            sites[index]++;
+                            code.lload(remaining)
+                                    .lconst_1()
+                                    .lsub()
+                                    .lstore(remaining)
+                                    .lload(remaining)
+                                    .lconst_0()
+                                    .lcmp()
+                                    .ifThen(
+                                            Opcode.IFLT,
+                                            bad -> bad.new_(ASSERTION)
+                                                    .dup()
+                                                    .ldc("Parser lexical scan exceeded twice input units plus three")
+                                                    .invokespecial(
+                                                            ASSERTION, INIT_NAME, MethodTypeDesc.of(CD_void, CD_Object))
+                                                    .athrow());
+                        }
+                        code.with(element);
+                    }
+                }));
     }
 
     /**
@@ -135,38 +160,46 @@ final class ParserWorkBudget {
      */
     private static ClassTransform matching(int[] returns) {
         return ClassTransform.transformingMethodBodies(
-            method -> matches(method, "match", "(Ljava/lang/String;)Z"),
-            CodeTransform.ofStateful(() -> new CodeTransform() {
-                /** Cursor snapshot belonging only to this match call. */
-                private int start;
+                method -> matches(method, "match", "(Ljava/lang/String;)Z"),
+                CodeTransform.ofStateful(() -> new CodeTransform() {
+                    /** Cursor snapshot belonging only to this match call. */
+                    private int start;
 
-                /**
-                 * Snapshots the cursor before the original match logic runs.
-                 * @param code destination body
-                 */
-                @Override public void atStart(CodeBuilder code) {
-                    start = code.allocateLocal(TypeKind.INT);
-                    code.aload(0).getfield(PARSER, "pos", CD_int).istore(start);
-                }
-
-                /**
-                 * A match may leave the cursor alone or advance it, but cannot move backwards.
-                 * @param code destination body
-                 * @param element original bytecode element
-                 */
-                @Override public void accept(CodeBuilder code, CodeElement element) {
-                    if (element instanceof ReturnInstruction instruction && instruction.opcode() == Opcode.IRETURN) {
-                        returns[0]++;
-                        code.aload(0).getfield(PARSER, "pos", CD_int).iload(start)
-                            .ifThen(Opcode.IF_ICMPLT, bad ->
-                                bad.new_(ASSERTION).dup()
-                                    .ldc("Parser operator matching moved cursor backwards")
-                                    .invokespecial(ASSERTION, INIT_NAME,
-                                        MethodTypeDesc.of(CD_void, CD_Object)).athrow());
+                    /**
+                     * Snapshots the cursor before the original match logic runs.
+                     * @param code destination body
+                     */
+                    @Override
+                    public void atStart(CodeBuilder code) {
+                        start = code.allocateLocal(TypeKind.INT);
+                        code.aload(0).getfield(PARSER, "pos", CD_int).istore(start);
                     }
-                    code.with(element);
-                }
-            }));
+
+                    /**
+                     * A match may leave the cursor alone or advance it, but cannot move backwards.
+                     * @param code destination body
+                     * @param element original bytecode element
+                     */
+                    @Override
+                    public void accept(CodeBuilder code, CodeElement element) {
+                        if (element instanceof ReturnInstruction instruction
+                                && instruction.opcode() == Opcode.IRETURN) {
+                            returns[0]++;
+                            code.aload(0)
+                                    .getfield(PARSER, "pos", CD_int)
+                                    .iload(start)
+                                    .ifThen(
+                                            Opcode.IF_ICMPLT,
+                                            bad -> bad.new_(ASSERTION)
+                                                    .dup()
+                                                    .ldc("Parser operator matching moved cursor backwards")
+                                                    .invokespecial(
+                                                            ASSERTION, INIT_NAME, MethodTypeDesc.of(CD_void, CD_Object))
+                                                    .athrow());
+                        }
+                        code.with(element);
+                    }
+                }));
     }
 
     /**
@@ -177,9 +210,10 @@ final class ParserWorkBudget {
      * @return whether the method has the exact supported layout
      */
     private static boolean matches(MethodModel method, String name, String descriptor) {
-        return method.methodName().equalsString(name) && method.methodType().equalsString(descriptor)
-            && method.flags().has(java.lang.reflect.AccessFlag.PRIVATE)
-            && !method.flags().has(java.lang.reflect.AccessFlag.STATIC);
+        return method.methodName().equalsString(name)
+                && method.methodType().equalsString(descriptor)
+                && method.flags().has(java.lang.reflect.AccessFlag.PRIVATE)
+                && !method.flags().has(java.lang.reflect.AccessFlag.STATIC);
     }
 
     /**
@@ -191,11 +225,14 @@ final class ParserWorkBudget {
      * @return whether exactly one matching field exists
      */
     private static boolean field(ClassModel model, String name, String descriptor, boolean immutable) {
-        return model.fields().stream().filter(f -> f.fieldName().equalsString(name)
-            && f.fieldType().equalsString(descriptor)
-            && f.flags().has(java.lang.reflect.AccessFlag.PRIVATE)
-            && !f.flags().has(java.lang.reflect.AccessFlag.STATIC)
-            && f.flags().has(java.lang.reflect.AccessFlag.FINAL) == immutable).count() == 1;
+        return model.fields().stream()
+                        .filter(f -> f.fieldName().equalsString(name)
+                                && f.fieldType().equalsString(descriptor)
+                                && f.flags().has(java.lang.reflect.AccessFlag.PRIVATE)
+                                && !f.flags().has(java.lang.reflect.AccessFlag.STATIC)
+                                && f.flags().has(java.lang.reflect.AccessFlag.FINAL) == immutable)
+                        .count()
+                == 1;
     }
 
     /** Rejects binding drift visibly instead of allowing the JVM to ignore transformer exceptions. */
@@ -213,8 +250,14 @@ final class ParserWorkBudget {
          * @param bytes incoming definition
          * @return null for unrelated definitions, transformed bytes, or invalid bytes on drift
          */
-        @Override public byte[] transform(Module module, ClassLoader loader, String name,
-                Class<?> redefining, ProtectionDomain domain, byte[] bytes) {
+        @Override
+        public byte[] transform(
+                Module module,
+                ClassLoader loader,
+                String name,
+                Class<?> redefining,
+                ProtectionDomain domain,
+                byte[] bytes) {
             if (!TARGET.equals(name)) return null;
             try {
                 return instrument(bytes, redefining != null, loader);

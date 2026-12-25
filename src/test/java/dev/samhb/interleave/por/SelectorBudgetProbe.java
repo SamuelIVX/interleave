@@ -31,14 +31,15 @@ public final class SelectorBudgetProbe {
             }
             """).program();
         try {
-            var result = new PropertyPersistentSetComputer(program.threads(), Set.of(),
-                new IndependenceRelation()).compute(program.initialConfiguration());
+            var result = new PropertyPersistentSetComputer(program.threads(), Set.of(), new IndependenceRelation())
+                    .compute(program.initialConfiguration());
             if (bound) throw new IllegalStateException("Expected logical owner bound to fail");
             if (!result.equals(List.of(2))) throw new AssertionError("Wrong selection: " + result);
             System.out.println("SELECTION [2]");
         } catch (AssertionError failure) {
-            if (!bound || !"Selector expanded more owners than the finite program contains"
-                    .equals(failure.getMessage())) throw failure;
+            if (!bound
+                    || !"Selector expanded more owners than the finite program contains".equals(failure.getMessage()))
+                throw failure;
             System.out.println("BOUND_EXCEEDED");
         }
     }

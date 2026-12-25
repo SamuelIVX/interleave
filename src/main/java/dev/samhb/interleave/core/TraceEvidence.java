@@ -11,8 +11,9 @@ import java.util.List;
  * @param failure source failure, when present
  * @param cutoff separate omitted action, when present
  */
-public record TraceEvidence(String sourceDigest, List<ExecutedStep> executedSteps,
-                            FailureEvidence failure, CutoffEvidence cutoff) implements Serializable {
+public record TraceEvidence(
+        String sourceDigest, List<ExecutedStep> executedSteps, FailureEvidence failure, CutoffEvidence cutoff)
+        implements Serializable {
     /** Freezes metadata and validates the fingerprint and exclusive terminal causes. */
     public TraceEvidence {
         if (sourceDigest != null && !sourceDigest.matches("[0-9a-f]{64}")) {

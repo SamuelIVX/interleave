@@ -20,11 +20,15 @@ public enum SymmetryBackend {
      * the same complete keys; no custom comparator can coarsen that identity.
      * @return independent mutable set; natural ordering for ORDERED
      */
-    Set<String> newSet() { return this == ORDERED ? new TreeSet<>() : new HashSet<>(); }
+    Set<String> newSet() {
+        return this == ORDERED ? new TreeSet<>() : new HashSet<>();
+    }
 
     /** Creates an empty run-owned map keyed by complete immutable orbit strings.
      * @param <V> retained cost or exact sleep-coverage value type
      * @return independent mutable map; natural ordering for ORDERED
      */
-    <V> Map<String,V> newMap() { return this == ORDERED ? new TreeMap<>() : new HashMap<>(); }
+    <V> Map<String, V> newMap() {
+        return this == ORDERED ? new TreeMap<>() : new HashMap<>();
+    }
 }

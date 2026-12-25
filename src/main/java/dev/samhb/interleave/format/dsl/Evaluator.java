@@ -1,8 +1,8 @@
 /** Evaluates declarative expressions against a {@link DynamicState}. */
 package dev.samhb.interleave.format.dsl;
 
-import dev.samhb.interleave.format.registry.RegistryException;
 import dev.samhb.interleave.core.FailureEvidence;
+import dev.samhb.interleave.format.registry.RegistryException;
 
 /**
  * Evaluates declarative expressions against a {@link DynamicState}.
@@ -18,9 +18,11 @@ public final class Evaluator {
      */
     static FailureEvidence.Category failureCategory(RuntimeException error) {
         String message = error.getMessage() == null ? "" : error.getMessage();
-        return message.startsWith("% by zero") ? FailureEvidence.Category.MODULO_BY_ZERO
-            : error instanceof IndexOutOfBoundsException || message.startsWith("Array index out of bounds")
-                ? FailureEvidence.Category.ARRAY_BOUNDS : FailureEvidence.Category.OTHER_EVALUATION_ERROR;
+        return message.startsWith("% by zero")
+                ? FailureEvidence.Category.MODULO_BY_ZERO
+                : error instanceof IndexOutOfBoundsException || message.startsWith("Array index out of bounds")
+                        ? FailureEvidence.Category.ARRAY_BOUNDS
+                        : FailureEvidence.Category.OTHER_EVALUATION_ERROR;
     }
 
     /**
@@ -38,11 +40,20 @@ public final class Evaluator {
                 else state.setInt(f.name(), value.asInt());
             }
             case Lhs.LocalLhs l -> {
-                if (state.decl().findLocal(l.name()).type() == FieldType.BOOL) state.setLocalBool(owner, l.name(), value.asBool());
+                if (state.decl().findLocal(l.name()).type() == FieldType.BOOL)
+                    state.setLocalBool(owner, l.name(), value.asBool());
                 else state.setLocalInt(owner, l.name(), value.asInt());
             }
-            case Lhs.ArrayLhs a -> assignArray(state.getArrayRef(a.arrayName()), eval(a.index(), state, owner).asInt(), value.asInt());
-            case Lhs.LocalArrayLhs a -> assignArray(state.getLocalArrayRef(owner, a.localName()), eval(a.index(), state, owner).asInt(), value.asInt());
+            case Lhs.ArrayLhs a ->
+                assignArray(
+                        state.getArrayRef(a.arrayName()),
+                        eval(a.index(), state, owner).asInt(),
+                        value.asInt());
+            case Lhs.LocalArrayLhs a ->
+                assignArray(
+                        state.getLocalArrayRef(owner, a.localName()),
+                        eval(a.index(), state, owner).asInt(),
+                        value.asInt());
         }
     }
 
@@ -87,18 +98,27 @@ public final class Evaluator {
          * Returns the integer payload or rejects conversion from a boolean value.
          * @return integer payload
          */
-        @Override public int asInt() { return value; }
+        @Override
+        public int asInt() {
+            return value;
+        }
         /**
          * Returns the boolean payload or rejects conversion from an integer value.
          * @return boolean payload
          * @throws IllegalStateException if the payload has the other DSL value category
          */
-        @Override public boolean asBool() { throw new IllegalStateException("not bool"); }
+        @Override
+        public boolean asBool() {
+            throw new IllegalStateException("not bool");
+        }
         /**
          * Returns type for this int val.
          * @return INT or BOOL according to the represented payload
          */
-        @Override public FieldType type() { return FieldType.INT; }
+        @Override
+        public FieldType type() {
+            return FieldType.INT;
+        }
     }
 
     /**
@@ -111,17 +131,26 @@ public final class Evaluator {
          * @return integer payload
          * @throws IllegalStateException if the payload has the other DSL value category
          */
-        @Override public int asInt() { throw new IllegalStateException("not int"); }
+        @Override
+        public int asInt() {
+            throw new IllegalStateException("not int");
+        }
         /**
          * Returns the boolean payload or rejects conversion from an integer value.
          * @return boolean payload
          */
-        @Override public boolean asBool() { return value; }
+        @Override
+        public boolean asBool() {
+            return value;
+        }
         /**
          * Returns type for this bool val.
          * @return INT or BOOL according to the represented payload
          */
-        @Override public FieldType type() { return FieldType.BOOL; }
+        @Override
+        public FieldType type() {
+            return FieldType.BOOL;
+        }
     }
 
     /**
@@ -132,7 +161,9 @@ public final class Evaluator {
          * Creates eval exception from the supplied values.
          * @param msg diagnostic explaining the failure
          */
-        public EvalException(String msg) { super(msg); }
+        public EvalException(String msg) {
+            super(msg);
+        }
     }
 
     /**
@@ -166,21 +197,27 @@ public final class Evaluator {
             if (a.arrayName().startsWith("local.")) {
                 String localName = a.arrayName().substring("local.".length());
                 LocalDecl ld = state.decl().findLocal(localName);
-                if (ld == null || ld.type() != FieldType.INT_ARRAY) throw new RegistryException("Unknown local array '" + localName + "'");
+                if (ld == null || ld.type() != FieldType.INT_ARRAY)
+                    throw new RegistryException("Unknown local array '" + localName + "'");
                 Value idxVal = eval(a.index(), state, tid);
                 if (idxVal.type() != FieldType.INT) throw new RegistryException("Array index must be int");
                 int idx = idxVal.asInt();
                 int[] arr = state.getLocalArrayRef(tid, localName);
-                if (idx < 0 || idx >= arr.length) throw new EvalException("Array index out of bounds: " + a.arrayName() + "[" + idx + "] length " + arr.length);
+                if (idx < 0 || idx >= arr.length)
+                    throw new EvalException(
+                            "Array index out of bounds: " + a.arrayName() + "[" + idx + "] length " + arr.length);
                 return new IntVal(arr[idx]);
             }
             FieldDecl f = state.decl().findField(a.arrayName());
-            if (f == null || f.type() != FieldType.INT_ARRAY) throw new RegistryException("Unknown array field '" + a.arrayName() + "'");
+            if (f == null || f.type() != FieldType.INT_ARRAY)
+                throw new RegistryException("Unknown array field '" + a.arrayName() + "'");
             Value idxVal = eval(a.index(), state, tid);
             if (idxVal.type() != FieldType.INT) throw new RegistryException("Array index must be int");
             int idx = idxVal.asInt();
             int[] arr = state.getArray(a.arrayName());
-            if (idx < 0 || idx >= arr.length) throw new EvalException("Array index out of bounds: " + a.arrayName() + "[" + idx + "] length " + arr.length);
+            if (idx < 0 || idx >= arr.length)
+                throw new EvalException(
+                        "Array index out of bounds: " + a.arrayName() + "[" + idx + "] length " + arr.length);
             return new IntVal(arr[idx]);
         }
         if (expr instanceof Expr.UnaryOp u) {
@@ -214,19 +251,23 @@ public final class Evaluator {
             Value right = eval(b.right(), state, tid);
             return switch (b.op()) {
                 case "+" -> {
-                    if (left.type() != FieldType.INT || right.type() != FieldType.INT) throw new RegistryException("+ requires int");
+                    if (left.type() != FieldType.INT || right.type() != FieldType.INT)
+                        throw new RegistryException("+ requires int");
                     yield new IntVal(left.asInt() + right.asInt());
                 }
                 case "-" -> {
-                    if (left.type() != FieldType.INT || right.type() != FieldType.INT) throw new RegistryException("- requires int");
+                    if (left.type() != FieldType.INT || right.type() != FieldType.INT)
+                        throw new RegistryException("- requires int");
                     yield new IntVal(left.asInt() - right.asInt());
                 }
                 case "*" -> {
-                    if (left.type() != FieldType.INT || right.type() != FieldType.INT) throw new RegistryException("* requires int");
+                    if (left.type() != FieldType.INT || right.type() != FieldType.INT)
+                        throw new RegistryException("* requires int");
                     yield new IntVal(left.asInt() * right.asInt());
                 }
                 case "%" -> {
-                    if (left.type() != FieldType.INT || right.type() != FieldType.INT) throw new RegistryException("% requires int");
+                    if (left.type() != FieldType.INT || right.type() != FieldType.INT)
+                        throw new RegistryException("% requires int");
                     int rv = right.asInt();
                     if (rv == 0) throw new EvalException("% by zero");
                     yield new IntVal(left.asInt() % rv);
@@ -242,19 +283,23 @@ public final class Evaluator {
                     yield new BoolVal(left.asBool() != right.asBool());
                 }
                 case "<" -> {
-                    if (left.type() != FieldType.INT || right.type() != FieldType.INT) throw new RegistryException("< requires int");
+                    if (left.type() != FieldType.INT || right.type() != FieldType.INT)
+                        throw new RegistryException("< requires int");
                     yield new BoolVal(left.asInt() < right.asInt());
                 }
                 case "<=" -> {
-                    if (left.type() != FieldType.INT || right.type() != FieldType.INT) throw new RegistryException("<= requires int");
+                    if (left.type() != FieldType.INT || right.type() != FieldType.INT)
+                        throw new RegistryException("<= requires int");
                     yield new BoolVal(left.asInt() <= right.asInt());
                 }
                 case ">" -> {
-                    if (left.type() != FieldType.INT || right.type() != FieldType.INT) throw new RegistryException("> requires int");
+                    if (left.type() != FieldType.INT || right.type() != FieldType.INT)
+                        throw new RegistryException("> requires int");
                     yield new BoolVal(left.asInt() > right.asInt());
                 }
                 case ">=" -> {
-                    if (left.type() != FieldType.INT || right.type() != FieldType.INT) throw new RegistryException(">= requires int");
+                    if (left.type() != FieldType.INT || right.type() != FieldType.INT)
+                        throw new RegistryException(">= requires int");
                     yield new BoolVal(left.asInt() >= right.asInt());
                 }
                 default -> throw new RegistryException("Unknown binary op " + b.op());

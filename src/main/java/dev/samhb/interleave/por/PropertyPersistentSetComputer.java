@@ -22,8 +22,8 @@ final class PropertyPersistentSetComputer {
      * @param observations complete state-only property observations
      * @param relation alias-aware footprint comparison
      */
-    PropertyPersistentSetComputer(List<ModelThread> threads, Set<MemoryLocation> observations,
-                                  IndependenceRelation relation) {
+    PropertyPersistentSetComputer(
+            List<ModelThread> threads, Set<MemoryLocation> observations, IndependenceRelation relation) {
         this.relation = relation;
         this.observations = Set.copyOf(observations);
         List<ThreadAccesses> snapshots = new ArrayList<>();
@@ -32,8 +32,8 @@ final class PropertyPersistentSetComputer {
             for (Step step : thread.steps()) {
                 steps.add(new Footprint(Set.copyOf(step.reads()), Set.copyOf(step.writes())));
             }
-            List<Footprint> suffixes = new ArrayList<>(Collections.nCopies(steps.size() + 1,
-                new Footprint(Set.of(), Set.of())));
+            List<Footprint> suffixes =
+                    new ArrayList<>(Collections.nCopies(steps.size() + 1, new Footprint(Set.of(), Set.of())));
             for (int pc = steps.size() - 1; pc >= 0; pc--) {
                 Set<MemoryLocation> reads = new HashSet<>(suffixes.get(pc + 1).reads());
                 Set<MemoryLocation> writes = new HashSet<>(suffixes.get(pc + 1).writes());
@@ -69,7 +69,8 @@ final class PropertyPersistentSetComputer {
             if (component.size() >= best.size() || !enabledIds.containsAll(component)) continue;
             boolean invisible = true;
             for (int id : component) {
-                Footprint next = accesses.get(id).steps().get(config.programCounters().get(id));
+                Footprint next =
+                        accesses.get(id).steps().get(config.programCounters().get(id));
                 if (relation.writesOverlap(next.writes(), observations)) {
                     invisible = false;
                     break;
@@ -95,10 +96,13 @@ final class PropertyPersistentSetComputer {
         while (!pending.isEmpty()) {
             int id = pending.removeFirst();
             component.add(id);
-            Footprint a = accesses.get(id).suffixes().get(config.programCounters().get(id));
+            Footprint a =
+                    accesses.get(id).suffixes().get(config.programCounters().get(id));
             for (int other = 0; other < accesses.size(); other++) {
                 if (seen[other] || !live(config, other)) continue;
-                Footprint b = accesses.get(other).suffixes().get(config.programCounters().get(other));
+                Footprint b = accesses.get(other)
+                        .suffixes()
+                        .get(config.programCounters().get(other));
                 if (!relation.areIndependent(a.reads(), a.writes(), b.reads(), b.writes())) {
                     seen[other] = true;
                     pending.add(other);

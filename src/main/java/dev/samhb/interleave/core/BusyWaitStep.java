@@ -25,10 +25,7 @@ public final class BusyWaitStep implements Step {
     /** {@inheritDoc} */
     @Override
     public Set<MemoryLocation> reads() {
-        return java.util.Set.of(
-            MemoryLocation.of("flag[" + otherId + "]"),
-            MemoryLocation.of("turn")
-        );
+        return java.util.Set.of(MemoryLocation.of("flag[" + otherId + "]"), MemoryLocation.of("turn"));
     }
 
     /** {@inheritDoc} */

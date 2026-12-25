@@ -86,7 +86,8 @@ class ConfigurationFactoryTest {
 
     @Test
     void mismatchedStepCountCountIsRejected() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        IllegalArgumentException e = assertThrows(
+                IllegalArgumentException.class,
                 () -> Configuration.forTest(state(), List.of(0, 1), List.of(4), List.of(0)));
 
         assertTrue(e.getMessage().contains("2 counters"), e.getMessage());
@@ -117,6 +118,7 @@ class ConfigurationFactoryTest {
      */
     @Test
     void factoryLeavesLastOutcomeUnset() {
-        assertEquals(null, Configuration.forTest(state(), List.of(0), List.of(0)).lastOutcome());
+        assertEquals(
+                null, Configuration.forTest(state(), List.of(0), List.of(0)).lastOutcome());
     }
 }

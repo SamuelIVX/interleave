@@ -22,8 +22,10 @@ final class SourceText {
      */
     SourceText(String source, String name) {
         this.source = source;
-        this.basename = name.equals("<source>") ? name : Path.of(name).getFileName().toString();
-        List<Integer> starts = new ArrayList<>(); starts.add(0);
+        this.basename =
+                name.equals("<source>") ? name : Path.of(name).getFileName().toString();
+        List<Integer> starts = new ArrayList<>();
+        starts.add(0);
         for (int i = 0; i < source.length(); i++) {
             if (source.charAt(i) == '\r') {
                 if (i + 1 < source.length() && source.charAt(i + 1) == '\n') i++;
@@ -36,7 +38,9 @@ final class SourceText {
     /** Returns original text without newline normalization.
      * @return exact UTF-16 source characters
      */
-    String source() { return source; }
+    String source() {
+        return source;
+    }
 
     /** Maps a half-open original UTF-16 range into one-based lines/columns.
      * @param start inclusive original offset
@@ -45,10 +49,10 @@ final class SourceText {
      * @throws IllegalArgumentException if offsets are reversed, negative or beyond the text
      */
     SourceLocation location(int start, int end) {
-        if (start < 0 || end < start || end > source.length()) throw new IllegalArgumentException("Invalid source offset");
+        if (start < 0 || end < start || end > source.length())
+            throw new IllegalArgumentException("Invalid source offset");
         int a = lineAt(start), b = lineAt(end);
-        return new SourceLocation(basename, a + 1, start - lineStarts[a] + 1,
-            b + 1, end - lineStarts[b] + 1);
+        return new SourceLocation(basename, a + 1, start - lineStarts[a] + 1, b + 1, end - lineStarts[b] + 1);
     }
 
     /** Locates the containing line without scanning the original source on every trace event.

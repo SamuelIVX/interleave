@@ -16,5 +16,7 @@ public final class SourceExecutionException extends RuntimeException {
     /** Returns detailed terminal execution.
      * @return detailed terminal execution
      */
-    public ScheduleExecution result() { return result; }
+    public ScheduleExecution result() {
+        return result;
+    }
 }

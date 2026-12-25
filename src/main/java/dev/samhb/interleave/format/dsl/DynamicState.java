@@ -2,7 +2,6 @@
 package dev.samhb.interleave.format.dsl;
 
 import dev.samhb.interleave.core.SharedState;
-
 import java.io.DataOutput;
 import java.io.IOException;
 import java.util.Arrays;
@@ -105,14 +104,18 @@ public final class DynamicState implements SharedState {
      *
      * @return decl
      */
-    public StateDecl decl() { return decl; }
+    public StateDecl decl() {
+        return decl;
+    }
 
     /**
      * Returns thread count.
      *
      * @return requested number of modeled threads
      */
-    public int threadCount() { return threadCount; }
+    public int threadCount() {
+        return threadCount;
+    }
 
     /**
      * Reads a declared {@code INT} field.
@@ -287,7 +290,8 @@ public final class DynamicState implements SharedState {
      * @throws IllegalArgumentException if no field is declared under that name
      */
     private int indexOfField(String name) {
-        for (int i = 0; i < decl.fields().size(); i++) if (decl.fields().get(i).name().equals(name)) return i;
+        for (int i = 0; i < decl.fields().size(); i++)
+            if (decl.fields().get(i).name().equals(name)) return i;
         throw new IllegalArgumentException("Unknown field: " + name);
     }
 
@@ -301,7 +305,8 @@ public final class DynamicState implements SharedState {
      * @throws IllegalArgumentException if no local is declared under that name
      */
     private int indexOfLocal(String name) {
-        for (int i = 0; i < decl.locals().size(); i++) if (decl.locals().get(i).name().equals(name)) return i;
+        for (int i = 0; i < decl.locals().size(); i++)
+            if (decl.locals().get(i).name().equals(name)) return i;
         throw new IllegalArgumentException("Unknown local: " + name);
     }
 

@@ -32,7 +32,9 @@ public final class TracePrefix {
     /** Returns an empty evidence path for a new search.
      * @return immutable root, safely shared across runs
      */
-    public static TracePrefix empty() { return EMPTY; }
+    public static TracePrefix empty() {
+        return EMPTY;
+    }
 
     /** Captures one real traversal choice (never an independence probe) without executing it again.
      * @param program immutable model
@@ -46,7 +48,8 @@ public final class TracePrefix {
         if (execution.cutoff() != null) throw new IllegalArgumentException("A cutoff is not an executed action");
         if (!program.isSource()) return this;
         int pc = parent.programCounters().get(threadId);
-        ExecutedStep identity = ((SourceStep) program.threads().get(threadId).steps().get(pc)).metadata(pc);
+        ExecutedStep identity =
+                ((SourceStep) program.threads().get(threadId).steps().get(pc)).metadata(pc);
         return new TracePrefix(this, identity, execution.failure());
     }
 
@@ -67,18 +70,25 @@ public final class TracePrefix {
      * @return immutable trace with unchanged evidence representation
      * @throws IllegalArgumentException if the supplied schedule/evidence is inconsistent
      */
-    public Trace trace(Program program, List<Integer> threadIds, List<StepOutcome> outcomes,
-                       TraceOutcome outcome, Invariant invariant, Configuration terminal, CutoffEvidence cutoff) {
+    public Trace trace(
+            Program program,
+            List<Integer> threadIds,
+            List<StepOutcome> outcomes,
+            TraceOutcome outcome,
+            Invariant invariant,
+            Configuration terminal,
+            CutoffEvidence cutoff) {
         if (!program.isSource()) return Trace.create(program, threadIds, outcomes, outcome, invariant, cutoff);
         var steps = new ArrayList<ExecutedStep>(threadIds.size());
         for (TracePrefix node = this; node.step != null; node = node.previous) steps.add(node.step);
         Collections.reverse(steps);
         FailureEvidence diagnostic = failure;
         if (outcome == TraceOutcome.VIOLATION && diagnostic == null) {
-            diagnostic = invariant instanceof DiagnosticInvariant detailed ? detailed.failure(terminal.state(), terminal)
-                : new FailureEvidence(FailureEvidence.Kind.INVARIANT, FailureEvidence.Phase.PROPERTY, null, null);
+            diagnostic = invariant instanceof DiagnosticInvariant detailed
+                    ? detailed.failure(terminal.state(), terminal)
+                    : new FailureEvidence(FailureEvidence.Kind.INVARIANT, FailureEvidence.Phase.PROPERTY, null, null);
         }
-        return new Trace(threadIds, outcomes, outcome,
-            new TraceEvidence(program.sourceDigest(), steps, diagnostic, cutoff));
+        return new Trace(
+                threadIds, outcomes, outcome, new TraceEvidence(program.sourceDigest(), steps, diagnostic, cutoff));
     }
 }

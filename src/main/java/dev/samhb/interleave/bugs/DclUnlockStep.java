@@ -34,9 +34,10 @@ public final class DclUnlockStep implements Step {
     @Override
     public Set<MemoryLocation> writes() {
         return Set.of(
-            MemoryLocation.of("lock"), MemoryLocation.of("locked"), MemoryLocation.of("lockOwner"),
-            MemoryLocation.of("control")
-        );
+                MemoryLocation.of("lock"),
+                MemoryLocation.of("locked"),
+                MemoryLocation.of("lockOwner"),
+                MemoryLocation.of("control"));
     }
 
     /** {@inheritDoc} */

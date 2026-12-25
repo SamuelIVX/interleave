@@ -1,13 +1,13 @@
 /** Exhaustive coverage, replay values, and real invariant failures on hand-enumerated models. */
 package dev.samhb.interleave.search;
 
-import dev.samhb.interleave.testsupport.TestPrograms;
-import java.util.stream.Collectors;
+import static org.junit.jupiter.api.Assertions.*;
 
 import dev.samhb.interleave.core.*;
-import org.junit.jupiter.api.Test;
+import dev.samhb.interleave.testsupport.TestPrograms;
 import java.util.*;
-import static org.junit.jupiter.api.Assertions.*;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
 
 class DfsExplorerTest {
 
@@ -16,11 +16,15 @@ class DfsExplorerTest {
     void dfsExploresAllReachableConfigurations_simpleTwoStepProgram() {
         DfsResult result = new DfsExplorer().explore(TestPrograms.independentFlags());
         assertEquals(4, result.statesExplored());
-        Set<Position> reached = result.states().values().stream()
-            .map(DfsExplorerTest::position).collect(Collectors.toSet());
-        assertEquals(Set.of(new Position(false, false, List.of(0, 0)),
-            new Position(true, false, List.of(1, 0)), new Position(false, true, List.of(0, 1)),
-            new Position(true, true, List.of(1, 1))), reached);
+        Set<Position> reached =
+                result.states().values().stream().map(DfsExplorerTest::position).collect(Collectors.toSet());
+        assertEquals(
+                Set.of(
+                        new Position(false, false, List.of(0, 0)),
+                        new Position(true, false, List.of(1, 0)),
+                        new Position(false, true, List.of(0, 1)),
+                        new Position(true, true, List.of(1, 1))),
+                reached);
     }
 
     /** Recorded completions must execute both writes and reach the expected counters. */
@@ -46,10 +50,12 @@ class DfsExplorerTest {
         Invariant invariant = (state, config) -> !((PetersonState) state).flag(0);
         DfsResult result = new DfsExplorer().explore(program, invariant);
         List<Trace> failures = result.traces().stream()
-            .filter(trace -> trace.outcome() == TraceOutcome.VIOLATION).toList();
+                .filter(trace -> trace.outcome() == TraceOutcome.VIOLATION)
+                .toList();
         assertEquals(2, failures.size(), "T0 can violate before or after T1's write");
-        assertEquals(Set.of(List.of(0), List.of(1, 0)), failures.stream()
-            .map(Trace::threadIds).collect(Collectors.toSet()));
+        assertEquals(
+                Set.of(List.of(0), List.of(1, 0)),
+                failures.stream().map(Trace::threadIds).collect(Collectors.toSet()));
         for (Trace failure : failures) {
             Configuration replayed = new TraceReplayer().replay(program, failure);
             assertTrue(((PetersonState) replayed.state()).flag(0));

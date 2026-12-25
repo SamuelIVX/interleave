@@ -32,8 +32,8 @@ public final class TransitionExecutor {
         SharedState scratch = parent.state().deepCopy();
         if (step instanceof SourceStep source) return source.transition(threads, parent, threadId, scratch);
         StepOutcome outcome = step.execute(scratch);
-        Configuration next = outcome == StepOutcome.ASSERTION_FAILED ? null
-            : parent.successor(threadId, outcome, threads, scratch);
+        Configuration next =
+                outcome == StepOutcome.ASSERTION_FAILED ? null : parent.successor(threadId, outcome, threads, scratch);
         return new StepTransition(outcome, next, null, null);
     }
 }

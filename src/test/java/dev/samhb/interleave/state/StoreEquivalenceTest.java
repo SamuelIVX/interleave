@@ -1,7 +1,12 @@
 package dev.samhb.interleave.state;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.bugs.BugCorpus;
+import dev.samhb.interleave.cb.ContextBoundedExplorer;
 import dev.samhb.interleave.core.Configuration;
 import dev.samhb.interleave.core.Program;
 import dev.samhb.interleave.core.StepOutcome;
@@ -11,14 +16,8 @@ import dev.samhb.interleave.search.StateStore;
 import dev.samhb.interleave.search.Trace;
 import dev.samhb.interleave.search.TraceOutcome;
 import dev.samhb.interleave.search.TraceReplayer;
-import dev.samhb.interleave.cb.ContextBoundedExplorer;
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 
 /**
  * Store equivalence, asserted <em>asymmetrically</em>.
@@ -64,6 +63,7 @@ class StoreEquivalenceTest {
      * people learn to ignore.
      */
     private static final int BITSTATE_SIZE = 1_000_003;
+
     private static final int BITSTATE_K = 4;
 
     private static int nonBindingBound(Program program) {
@@ -79,7 +79,7 @@ class StoreEquivalenceTest {
     }
 
     /**
- * Peterson's correctness condition: mutual exclusion.
+     * Peterson's correctness condition: mutual exclusion.
      *
      * <p>The corpus ships peterson with {@code expected_verdict: PASS} and <em>no</em> invariant,
      * because a program declared correct has no failing property to declare. Passing {@code null}
@@ -110,8 +110,9 @@ class StoreEquivalenceTest {
         //
         // (4, 4) is simultaneous entry and must be rejected. Anything else -- including one thread
         // inside while the other is before it, after it, or nowhere near it -- must be accepted.
-        assertFalse(mutualExclusionHolds(List.of(4, 4)),
-            "both threads inside the critical section at once must be rejected");
+        assertFalse(
+                mutualExclusionHolds(List.of(4, 4)),
+                "both threads inside the critical section at once must be rejected");
         assertTrue(mutualExclusionHolds(List.of(4, 5)), "one inside, the other past it: accepted");
         assertTrue(mutualExclusionHolds(List.of(5, 4)), "one past it, the other inside: accepted");
         assertTrue(mutualExclusionHolds(List.of(0, 0)), "neither inside: accepted");
@@ -126,18 +127,20 @@ class StoreEquivalenceTest {
         // states. Without the second half the invariant could be `state -> true` and pass.
         Invariant invariant = petersonInvariant();
         BenchmarkProgram peterson = byName("peterson");
-        DfsResult dfs = new dev.samhb.interleave.search.DfsExplorer()
-            .explore(peterson.program(), invariant);
+        DfsResult dfs = new dev.samhb.interleave.search.DfsExplorer().explore(peterson.program(), invariant);
 
-        assertTrue(tracesWithOutcome(dfs, TraceOutcome.VIOLATION).isEmpty(),
-            "peterson's declared correctness condition must hold on the exhaustive search");
+        assertTrue(
+                tracesWithOutcome(dfs, TraceOutcome.VIOLATION).isEmpty(),
+                "peterson's declared correctness condition must hold on the exhaustive search");
         assertFalse(dfs.traces().isEmpty(), "precondition: the search must have produced traces");
 
         boolean reachedInsideCriticalSection = dfs.states().values().stream()
-            .anyMatch(c -> c.programCounters().get(0) == 4 || c.programCounters().get(1) == 4);
-        assertTrue(reachedInsideCriticalSection,
-            "precondition: peterson must actually enter the critical section, otherwise the "
-                + "mutual-exclusion invariant never had an opportunity to fail");
+                .anyMatch(c ->
+                        c.programCounters().get(0) == 4 || c.programCounters().get(1) == 4);
+        assertTrue(
+                reachedInsideCriticalSection,
+                "precondition: peterson must actually enter the critical section, otherwise the "
+                        + "mutual-exclusion invariant never had an opportunity to fail");
     }
 
     // --- The safety-critical direction -------------------------------------------------
@@ -150,16 +153,19 @@ class StoreEquivalenceTest {
             Invariant invariant = p.invariant().orElse(null);
             int k = nonBindingBound(p.program());
 
-            DfsResult bitstate = runWith(p.program(), invariant,
-                new BitstateStore(BITSTATE_SIZE, BITSTATE_K, k), k);
+            DfsResult bitstate = runWith(p.program(), invariant, new BitstateStore(BITSTATE_SIZE, BITSTATE_K, k), k);
             DfsResult exact = runWith(p.program(), invariant, new HashingStateStore(), k);
 
-            assertTrue(tracesWithOutcome(exact, TraceOutcome.VIOLATION).size()
-                    >= tracesWithOutcome(bitstate, TraceOutcome.VIOLATION).size(),
-                p.name() + ": bitstate reported " + tracesWithOutcome(bitstate, TraceOutcome.VIOLATION).size()
-                    + " violation(s) but the exact store reported only "
-                    + tracesWithOutcome(exact, TraceOutcome.VIOLATION).size()
-                    + ". Bitstate can miss violations; it must never invent them.");
+            assertTrue(
+                    tracesWithOutcome(exact, TraceOutcome.VIOLATION).size()
+                            >= tracesWithOutcome(bitstate, TraceOutcome.VIOLATION)
+                                    .size(),
+                    p.name() + ": bitstate reported "
+                            + tracesWithOutcome(bitstate, TraceOutcome.VIOLATION)
+                                    .size()
+                            + " violation(s) but the exact store reported only "
+                            + tracesWithOutcome(exact, TraceOutcome.VIOLATION).size()
+                            + ". Bitstate can miss violations; it must never invent them.");
         }
     }
 
@@ -171,13 +177,14 @@ class StoreEquivalenceTest {
             Invariant invariant = p.invariant().orElse(null);
             int k = nonBindingBound(p.program());
 
-            DfsResult bitstate = runWith(p.program(), invariant,
-                new BitstateStore(BITSTATE_SIZE, BITSTATE_K, k), k);
+            DfsResult bitstate = runWith(p.program(), invariant, new BitstateStore(BITSTATE_SIZE, BITSTATE_K, k), k);
             DfsResult exact = runWith(p.program(), invariant, new HashingStateStore(), k);
 
-            assertTrue(tracesWithOutcome(exact, TraceOutcome.DEADLOCK).size()
-                    >= tracesWithOutcome(bitstate, TraceOutcome.DEADLOCK).size(),
-                p.name() + ": bitstate reported a deadlock the exact store did not");
+            assertTrue(
+                    tracesWithOutcome(exact, TraceOutcome.DEADLOCK).size()
+                            >= tracesWithOutcome(bitstate, TraceOutcome.DEADLOCK)
+                                    .size(),
+                    p.name() + ": bitstate reported a deadlock the exact store did not");
         }
     }
 
@@ -197,20 +204,21 @@ class StoreEquivalenceTest {
                 continue;
             }
             int k = nonBindingBound(p.program());
-            DfsResult bitstate = runWith(p.program(), invariant,
-                new BitstateStore(BITSTATE_SIZE, BITSTATE_K, k), k);
+            DfsResult bitstate = runWith(p.program(), invariant, new BitstateStore(BITSTATE_SIZE, BITSTATE_K, k), k);
 
             for (Trace trace : tracesWithOutcome(bitstate, TraceOutcome.VIOLATION)) {
                 Configuration end = replayer.replay(p.program(), trace);
-                assertFalse(invariant.holds(end.state(), end),
-                    p.name() + ": bitstate reported a violation whose schedule replays to a state "
-                        + "where the invariant HOLDS. The store fabricated this bug.");
+                assertFalse(
+                        invariant.holds(end.state(), end),
+                        p.name() + ": bitstate reported a violation whose schedule replays to a state "
+                                + "where the invariant HOLDS. The store fabricated this bug.");
                 checked++;
             }
         }
-        assertTrue(checked > 0,
-            "no bitstate violation traces were replayed -- the assertion above proved nothing. "
-                + "Either the corpus stopped being buggy or the store changed.");
+        assertTrue(
+                checked > 0,
+                "no bitstate violation traces were replayed -- the assertion above proved nothing. "
+                        + "Either the corpus stopped being buggy or the store changed.");
     }
 
     @Test
@@ -231,9 +239,10 @@ class StoreEquivalenceTest {
 
             for (Trace trace : tracesWithOutcome(exact, TraceOutcome.VIOLATION)) {
                 Configuration end = replayer.replay(p.program(), trace);
-                assertFalse(invariant.holds(end.state(), end),
-                    p.name() + ": the exact store reported a violation whose schedule replays to a "
-                        + "state where the invariant holds");
+                assertFalse(
+                        invariant.holds(end.state(), end),
+                        p.name() + ": the exact store reported a violation whose schedule replays to a "
+                                + "state where the invariant holds");
                 checked++;
             }
         }
@@ -251,11 +260,13 @@ class StoreEquivalenceTest {
         int k = nonBindingBound(peterson.program());
 
         for (int run = 0; run < 5; run++) {
-            DfsResult bitstate = runWith(peterson.program(), invariant,
-                new BitstateStore(BITSTATE_SIZE, BITSTATE_K, k), k);
-            assertTrue(tracesWithOutcome(bitstate, TraceOutcome.VIOLATION).isEmpty(),
-                "peterson is correct; bitstate reported " + tracesWithOutcome(bitstate, TraceOutcome.VIOLATION).size()
-                    + " violation(s), which cannot be a false negative");
+            DfsResult bitstate =
+                    runWith(peterson.program(), invariant, new BitstateStore(BITSTATE_SIZE, BITSTATE_K, k), k);
+            assertTrue(
+                    tracesWithOutcome(bitstate, TraceOutcome.VIOLATION).isEmpty(),
+                    "peterson is correct; bitstate reported "
+                            + tracesWithOutcome(bitstate, TraceOutcome.VIOLATION)
+                                    .size() + " violation(s), which cannot be a false negative");
         }
     }
 
@@ -273,16 +284,18 @@ class StoreEquivalenceTest {
         BenchmarkProgram lostUpdate = byName("lost-update");
         int k = nonBindingBound(lostUpdate.program());
 
-        DfsResult exact = runWith(lostUpdate.program(), lostUpdate.invariant().orElse(null),
-            new HashingStateStore(), k);
-        DfsResult cramped = runWith(lostUpdate.program(), lostUpdate.invariant().orElse(null),
-            new BitstateStore(64, 1, k), k);
+        DfsResult exact =
+                runWith(lostUpdate.program(), lostUpdate.invariant().orElse(null), new HashingStateStore(), k);
+        DfsResult cramped =
+                runWith(lostUpdate.program(), lostUpdate.invariant().orElse(null), new BitstateStore(64, 1, k), k);
 
-        assertFalse(tracesWithOutcome(exact, TraceOutcome.VIOLATION).isEmpty(),
-            "lost-update must violate under the exact store");
-        assertTrue(tracesWithOutcome(cramped, TraceOutcome.VIOLATION).size()
-                <= tracesWithOutcome(exact, TraceOutcome.VIOLATION).size(),
-            "even a cramped bitstate must not exceed the exact store's violations");
+        assertFalse(
+                tracesWithOutcome(exact, TraceOutcome.VIOLATION).isEmpty(),
+                "lost-update must violate under the exact store");
+        assertTrue(
+                tracesWithOutcome(cramped, TraceOutcome.VIOLATION).size()
+                        <= tracesWithOutcome(exact, TraceOutcome.VIOLATION).size(),
+                "even a cramped bitstate must not exceed the exact store's violations");
     }
 
     @Test
@@ -298,14 +311,14 @@ class StoreEquivalenceTest {
             Invariant invariant = petersonInvariant();
             int k = nonBindingBound(p.program());
 
-            DfsResult bitstate = runWith(p.program(), invariant,
-                new BitstateStore(BITSTATE_SIZE, BITSTATE_K, k), k);
+            DfsResult bitstate = runWith(p.program(), invariant, new BitstateStore(BITSTATE_SIZE, BITSTATE_K, k), k);
             DfsResult exact = runWith(p.program(), invariant, new HashingStateStore(), k);
 
-            assertEquals(verdict(bitstate), verdict(exact),
-                name + ": a correct program with headroom should not expose store asymmetry");
-            assertEquals("PASS", verdict(exact),
-                name + ": both stores must reach a genuine pass, not an empty result");
+            assertEquals(
+                    verdict(bitstate),
+                    verdict(exact),
+                    name + ": a correct program with headroom should not expose store asymmetry");
+            assertEquals("PASS", verdict(exact), name + ": both stores must reach a genuine pass, not an empty result");
         }
     }
 
@@ -323,8 +336,8 @@ class StoreEquivalenceTest {
         // the exact store's half of the comparison is never exercised.
         BenchmarkProgram p = byName("lost-update");
         Configuration start = p.program().initialConfiguration();
-        Configuration stepped = start.successor(0, StepOutcome.ADVANCED, p.program().threads(),
-            start.state().deepCopy());
+        Configuration stepped = start.successor(
+                0, StepOutcome.ADVANCED, p.program().threads(), start.state().deepCopy());
 
         HashingStateStore exactStore = new HashingStateStore();
         BitstateStore bitstateStore = new BitstateStore(BITSTATE_SIZE, BITSTATE_K, 0);
@@ -341,8 +354,9 @@ class StoreEquivalenceTest {
         // (2) The exact store must reject an unmarked, demonstrably distinct state. This is the
         // assertion that grounds the whole file: every verdict-level claim elsewhere depends on
         // the exact store's answers being ground truth rather than merely authoritative.
-        assertFalse(exactStore.isVisited(stepped),
-            "precondition: the exact store must not claim to have seen an unmarked state");
+        assertFalse(
+                exactStore.isVisited(stepped),
+                "precondition: the exact store must not claim to have seen an unmarked state");
 
         // The bitstate store's answer on that same state is deliberately not asserted in either
         // direction. A false positive there is its documented lossy behaviour; a false negative
@@ -365,8 +379,8 @@ class StoreEquivalenceTest {
         Configuration start = p.program().initialConfiguration();
 
         // Step thread 0 once to get a genuinely different configuration.
-        Configuration other = start.successor(0, StepOutcome.ADVANCED, p.program().threads(),
-            start.state().deepCopy());
+        Configuration other = start.successor(
+                0, StepOutcome.ADVANCED, p.program().threads(), start.state().deepCopy());
 
         HashingStateStore exact = new HashingStateStore();
         BitstateStore cramped = new BitstateStore(1, 1, 0);
@@ -376,9 +390,10 @@ class StoreEquivalenceTest {
         cramped.markVisited(start);
 
         assertFalse(exact.isVisited(other), "precondition: the exact store has not seen this state");
-        assertTrue(cramped.isVisited(other),
-            "a 1-bit store should report a false positive for any unseen state; if this no longer "
-                + "holds, the asymmetric contract above needs re-deriving");
+        assertTrue(
+                cramped.isVisited(other),
+                "a 1-bit store should report a false positive for any unseen state; if this no longer "
+                        + "holds, the asymmetric contract above needs re-deriving");
     }
 
     // --- Shared-state invariants across store choice -----------------------------------
@@ -395,17 +410,16 @@ class StoreEquivalenceTest {
             }
             int k = nonBindingBound(p.program());
 
-            DfsResult bitstate = runWith(p.program(), invariant,
-                new BitstateStore(BITSTATE_SIZE, BITSTATE_K, k), k);
+            DfsResult bitstate = runWith(p.program(), invariant, new BitstateStore(BITSTATE_SIZE, BITSTATE_K, k), k);
             DfsResult exact = runWith(p.program(), invariant, new HashingStateStore(), k);
 
             if (!tracesWithOutcome(bitstate, TraceOutcome.VIOLATION).isEmpty()) {
-                assertFalse(tracesWithOutcome(exact, TraceOutcome.VIOLATION).isEmpty(),
-                    p.name() + ": bitstate found a bug and the exact store did not. That direction "
-                        + "is never permitted.");
+                assertFalse(
+                        tracesWithOutcome(exact, TraceOutcome.VIOLATION).isEmpty(),
+                        p.name() + ": bitstate found a bug and the exact store did not. That direction "
+                                + "is never permitted.");
             }
-            assertTrue(hasViolation(exact),
-                p.name() + ": precondition -- the exact store must find the known bug");
+            assertTrue(hasViolation(exact), p.name() + ": precondition -- the exact store must find the known bug");
         }
     }
 
@@ -428,14 +442,13 @@ class StoreEquivalenceTest {
         // Non-vacuity first: the exact store must find the known bug, otherwise "the collapsed
         // store found nothing" is trivially true.
         DfsResult exact = runWith(lostUpdate.program(), invariant, new HashingStateStore(), k);
-        assertTrue(hasViolation(exact),
-            "precondition: the exact store must find lost-update's violation");
+        assertTrue(hasViolation(exact), "precondition: the exact store must find lost-update's violation");
 
-        DfsResult collapsed = runWith(lostUpdate.program(), invariant,
-            new BitstateStore(1, 1, k), k);
-        assertTrue(tracesWithOutcome(collapsed, TraceOutcome.VIOLATION).isEmpty(),
-            "a 1-bit store collapses every state onto one bit, prunes everything immediately, and "
-                + "must report no violations at all. Reporting any would mean it fabricated one.");
+        DfsResult collapsed = runWith(lostUpdate.program(), invariant, new BitstateStore(1, 1, k), k);
+        assertTrue(
+                tracesWithOutcome(collapsed, TraceOutcome.VIOLATION).isEmpty(),
+                "a 1-bit store collapses every state onto one bit, prunes everything immediately, and "
+                        + "must report no violations at all. Reporting any would mean it fabricated one.");
     }
 
     private static boolean hasViolation(DfsResult result) {

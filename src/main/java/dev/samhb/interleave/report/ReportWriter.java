@@ -3,8 +3,8 @@ package dev.samhb.interleave.report;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import dev.samhb.interleave.bugs.BugCorpus;
 import dev.samhb.interleave.bugs.BenchmarkProgram;
+import dev.samhb.interleave.bugs.BugCorpus;
 import dev.samhb.interleave.core.StateSnapshot;
 import dev.samhb.interleave.search.Trace;
 import java.util.*;
@@ -54,7 +54,8 @@ public final class ReportWriter {
         StringBuilder sb = new StringBuilder();
         sb.append("# interleave Benchmark Report\n\n");
         if (results.stream().anyMatch(BenchmarkResult::symmetryReduction)) {
-            sb.append("**Thread symmetry:** marked rows count representative visits with strategy context (including revisits), not every concrete state or schedule.\n\n");
+            sb.append(
+                    "**Thread symmetry:** marked rows count representative visits with strategy context (including revisits), not every concrete state or schedule.\n\n");
         }
 
         StatesExploredTable table = new StatesExploredTable(results);
@@ -74,13 +75,29 @@ public final class ReportWriter {
         for (var row : results) {
             if (row.bytecodeResult() != null) {
                 var run = row.bytecodeResult();
-                sb.append("## BYTECODE evidence\n\nArtifact: `").append(run.bytecodeIdentity().artifactDigest())
-                    .append("` · profile `").append(run.bytecodeIdentity().profileVersion())
-                    .append("` · requested/effective ").append(run.bytecodeIdentity().requestedStrategy()).append(" → ").append(run.bytecodeIdentity().effectiveStrategy())
-                    .append(run.bytecodeIdentity().fallbackReason()==null ? "" : " · fallback "+run.bytecodeIdentity().fallbackReason())
-                    .append(row.preemptionsUsed()==null ? "" : " · bound "+row.preemptionsUsed()).append(" · ").append(row.storeType()).append(" · ").append(row.verdict()).append("\n\n");
-                sb.append("Witness details (real method/BCI locations, monitor waits, checks and cutoffs):\n\n```json\n")
-                    .append(run.toJson()).append("\n```\n\n");
+                sb.append("## BYTECODE evidence\n\nArtifact: `")
+                        .append(run.bytecodeIdentity().artifactDigest())
+                        .append("` · profile `")
+                        .append(run.bytecodeIdentity().profileVersion())
+                        .append("` · requested/effective ")
+                        .append(run.bytecodeIdentity().requestedStrategy())
+                        .append(" → ")
+                        .append(run.bytecodeIdentity().effectiveStrategy())
+                        .append(
+                                run.bytecodeIdentity().fallbackReason() == null
+                                        ? ""
+                                        : " · fallback "
+                                                + run.bytecodeIdentity().fallbackReason())
+                        .append(row.preemptionsUsed() == null ? "" : " · bound " + row.preemptionsUsed())
+                        .append(" · ")
+                        .append(row.storeType())
+                        .append(" · ")
+                        .append(row.verdict())
+                        .append("\n\n");
+                sb.append(
+                                "Witness details (real method/BCI locations, monitor waits, checks and cutoffs):\n\n```json\n")
+                        .append(run.toJson())
+                        .append("\n```\n\n");
             }
         }
 
@@ -117,7 +134,9 @@ public final class ReportWriter {
             sb.append("    {\n");
             if (symmetryReduction) sb.append("      \"symmetryReduction\": true,\n");
             sb.append("      \"bug\": ").append(GSON.toJson(result.bugName())).append(",\n");
-            sb.append("      \"strategy\": ").append(GSON.toJson(String.valueOf(result.strategy()))).append(",\n");
+            sb.append("      \"strategy\": ")
+                    .append(GSON.toJson(String.valueOf(result.strategy())))
+                    .append(",\n");
             sb.append(String.format("      \"storeType\": \"%s\",\n", result.storeType()));
             sb.append(String.format(java.util.Locale.ROOT, "      \"statesExplored\": %d,\n", result.statesExplored()));
             sb.append(String.format(java.util.Locale.ROOT, "      \"wallTimeMs\": %d,\n", result.wallTimeMs()));
@@ -126,11 +145,18 @@ public final class ReportWriter {
             sb.append(String.format("      \"preemptionsUsed\": %s,\n", formatPreemptions(result)));
             if (result.sourceModel()) sb.append("      \"programKind\": \"SOURCE\",\n");
             if (!result.incompletenessReasons().isEmpty()) {
-                sb.append("      \"incompletenessReasons\": ").append(GSON.toJson(result.incompletenessReasons())).append(",\n");
+                sb.append("      \"incompletenessReasons\": ")
+                        .append(GSON.toJson(result.incompletenessReasons()))
+                        .append(",\n");
             }
             if (!result.incompleteTraces().isEmpty() && result.sourceModel()) {
                 sb.append("      \"incompleteTrace\": ")
-                    .append(result.incompleteTraces().getFirst().toRecord().withStates(result.incompleteStates()).toJson()).append(",\n");
+                        .append(result.incompleteTraces()
+                                .getFirst()
+                                .toRecord()
+                                .withStates(result.incompleteStates())
+                                .toJson())
+                        .append(",\n");
             }
 
             // Failing trace
@@ -147,7 +173,9 @@ public final class ReportWriter {
                 sb.append(",\n");
             }
 
-            sb.append("      \"verdict\": ").append(GSON.toJson(String.valueOf(result.verdict()))).append("\n");
+            sb.append("      \"verdict\": ")
+                    .append(GSON.toJson(String.valueOf(result.verdict())))
+                    .append("\n");
             sb.append("    }");
             if (i < results.size() - 1) sb.append(",");
             sb.append("\n");
@@ -176,8 +204,11 @@ public final class ReportWriter {
         json.append(",\n  \"bug\": ").append(GSON.toJson(row.bugName()));
         json.append(",\n  \"preemptionsUsed\": ").append(row.preemptionsUsed());
         var failures = !run.failingTraces().isEmpty() ? run.failingTraces() : run.deadlockedTraces();
-        if (!failures.isEmpty()) json.append(",\n  \"failingTrace\": ").append(failures.getFirst().toJson());
-        if (!run.incompleteTraces().isEmpty()) json.append(",\n  \"incompleteTrace\": ").append(run.incompleteTraces().getFirst().toJson());
+        if (!failures.isEmpty())
+            json.append(",\n  \"failingTrace\": ").append(failures.getFirst().toJson());
+        if (!run.incompleteTraces().isEmpty())
+            json.append(",\n  \"incompleteTrace\": ")
+                    .append(run.incompleteTraces().getFirst().toJson());
         return json.append("\n}").toString();
     }
 
@@ -189,7 +220,9 @@ public final class ReportWriter {
     private static String formatPreemptions(BenchmarkResult result) {
         // null renders as JSON null rather than being omitted, so a consumer can distinguish
         // "this strategy has no bound" from a missing field.
-        return result.preemptionsUsed() == null ? "null" : result.preemptionsUsed().toString();
+        return result.preemptionsUsed() == null
+                ? "null"
+                : result.preemptionsUsed().toString();
     }
 
     /**
@@ -200,7 +233,9 @@ public final class ReportWriter {
      */
     private static String formatFailingTrace(Trace trace, List<StateSnapshot> states) {
         if (trace.evidence() != null) {
-            var json = com.google.gson.JsonParser.parseString(trace.toRecord().withStates(states).toJson()).getAsJsonObject();
+            var json = com.google.gson.JsonParser.parseString(
+                            trace.toRecord().withStates(states).toJson())
+                    .getAsJsonObject();
             json.add("threadIds", GSON.toJsonTree(trace.threadIds()));
             return GSON.toJson(json);
         }
@@ -231,15 +266,17 @@ public final class ReportWriter {
      * @return formatted approximation diagnostics, or an empty string for exact storage
      */
     private static String formatBitstateMetrics(BenchmarkResult result) {
-        return String.format(java.util.Locale.ROOT, """
+        return String.format(
+                java.util.Locale.ROOT,
+                """
             {
               "falsePositiveRate": %s,
               "bitCount": %d,
               "bitDensity": %s
             }""",
-            formatSmallDouble(result.estimatedFalsePositiveRate()),
-            result.bitstateBitCount(),
-            formatSmallDouble(result.bitstateBitDensity()));
+                formatSmallDouble(result.estimatedFalsePositiveRate()),
+                result.bitstateBitCount(),
+                formatSmallDouble(result.bitstateBitDensity()));
     }
 
     /**

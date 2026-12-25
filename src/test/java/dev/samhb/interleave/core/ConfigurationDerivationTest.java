@@ -198,10 +198,9 @@ class ConfigurationDerivationTest {
     void theTwoFactoriesAgreeAboutTheSamePosition() {
         List<ModelThread> threads = List.of(thread(0, false, true), thread(1, true));
 
-        Configuration advanced = Configuration.initial(state(), threads)
-                .successor(0, StepOutcome.ADVANCED, threads, state());
-        Configuration direct = Configuration.initial(state(),
-                List.of(thread(0, true), thread(1, true)));
+        Configuration advanced =
+                Configuration.initial(state(), threads).successor(0, StepOutcome.ADVANCED, threads, state());
+        Configuration direct = Configuration.initial(state(), List.of(thread(0, true), thread(1, true)));
 
         assertEquals(direct.enabledThreadIds(), advanced.enabledThreadIds());
         assertEquals(direct.allTerminated(), advanced.allTerminated());

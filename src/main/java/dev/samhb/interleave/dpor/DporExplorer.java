@@ -4,8 +4,8 @@ package dev.samhb.interleave.dpor;
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.por.IndependenceRelation;
 import dev.samhb.interleave.search.*;
-import dev.samhb.interleave.state.HashingStateStore;
 import dev.samhb.interleave.state.CanonicalEncoder;
+import dev.samhb.interleave.state.HashingStateStore;
 import java.util.*;
 
 /**
@@ -101,16 +101,55 @@ public final class DporExplorer {
             maybeObs = invariant.finalObservedLocations();
         }
         if (invariant == null) {
-            dporDfs(program, initial, new ArrayList<>(), new ArrayList<>(), TracePrefix.empty(),
-                    visitedStates, traces, emittedCutoffs, invariant, statesExplored,
-                    new SleepSet(), new HappensBefore(), effectiveStateStore, stateVisitor, null, sleepCoverage);
+            dporDfs(
+                    program,
+                    initial,
+                    new ArrayList<>(),
+                    new ArrayList<>(),
+                    TracePrefix.empty(),
+                    visitedStates,
+                    traces,
+                    emittedCutoffs,
+                    invariant,
+                    statesExplored,
+                    new SleepSet(),
+                    new HappensBefore(),
+                    effectiveStateStore,
+                    stateVisitor,
+                    null,
+                    sleepCoverage);
         } else if (maybeObs.isPresent()) {
-            dporDfs(program, initial, new ArrayList<>(), new ArrayList<>(), TracePrefix.empty(),
-                    visitedStates, traces, emittedCutoffs, invariant, statesExplored,
-                    new SleepSet(), new HappensBefore(), effectiveStateStore, stateVisitor, maybeObs.get(), sleepCoverage);
+            dporDfs(
+                    program,
+                    initial,
+                    new ArrayList<>(),
+                    new ArrayList<>(),
+                    TracePrefix.empty(),
+                    visitedStates,
+                    traces,
+                    emittedCutoffs,
+                    invariant,
+                    statesExplored,
+                    new SleepSet(),
+                    new HappensBefore(),
+                    effectiveStateStore,
+                    stateVisitor,
+                    maybeObs.get(),
+                    sleepCoverage);
         } else {
-            dfsDfs(program, initial, new ArrayList<>(), new ArrayList<>(), TracePrefix.empty(),
-                    visitedStates, traces, emittedCutoffs, invariant, statesExplored, effectiveStateStore, stateVisitor);
+            dfsDfs(
+                    program,
+                    initial,
+                    new ArrayList<>(),
+                    new ArrayList<>(),
+                    TracePrefix.empty(),
+                    visitedStates,
+                    traces,
+                    emittedCutoffs,
+                    invariant,
+                    statesExplored,
+                    effectiveStateStore,
+                    stateVisitor);
         }
 
         return new DfsResult(visitedStates, traces, statesExplored[0]);
@@ -135,28 +174,33 @@ public final class DporExplorer {
      * @param sleepCoverage source-only antichains of previously explored sleeping transitions
      * @param observations known state-observation locations, or null when exploring without an observed property
      */
-    private void dporDfs(Program program, Configuration config,
-                         List<Integer> currentThreadIds,
-                         List<StepOutcome> currentOutcomes,
-                         TracePrefix prefix,
-                         Map<String, Configuration> visitedStates,
-                         List<Trace> traces,
-                        Set<CutoffEvidence> emittedCutoffs,
-                         Invariant invariant,
-                         long[] statesExplored,
-                         SleepSet sleepSet,
-                         HappensBefore happensBefore,
-                         StateStore stateStore,
-                         StateVisitor stateVisitor,
-                         Set<MemoryLocation> observations,
-                         Map<String, List<SleepSet>> sleepCoverage) {
+    private void dporDfs(
+            Program program,
+            Configuration config,
+            List<Integer> currentThreadIds,
+            List<StepOutcome> currentOutcomes,
+            TracePrefix prefix,
+            Map<String, Configuration> visitedStates,
+            List<Trace> traces,
+            Set<CutoffEvidence> emittedCutoffs,
+            Invariant invariant,
+            long[] statesExplored,
+            SleepSet sleepSet,
+            HappensBefore happensBefore,
+            StateStore stateStore,
+            StateVisitor stateVisitor,
+            Set<MemoryLocation> observations,
+            Map<String, List<SleepSet>> sleepCoverage) {
         // Checked symmetry uses mapped sleep products for either trusted input family.
         boolean seen = !(stateStore instanceof CheckedSymmetryStore) && stateStore.isVisited(config);
         if (program.isSource() || stateStore instanceof CheckedSymmetryStore) {
             List<Integer> enabledHere = config.enabledThreadIds();
             boolean allSleeping = !enabledHere.isEmpty();
             for (int id : enabledHere) {
-                Step action = program.threads().get(id).steps().get(config.programCounters().get(id));
+                Step action = program.threads()
+                        .get(id)
+                        .steps()
+                        .get(config.programCounters().get(id));
                 if (!sleepSet.contains(id, action)) allSleeping = false;
             }
             // Normalize the exhaustive all-asleep fallback before comparing coverage contexts.
@@ -186,15 +230,30 @@ public final class DporExplorer {
                 stateVisitor.onStateVisited(config);
             } catch (dev.samhb.interleave.LimitExceededException interrupted) {
                 if (program.isSource()) {
-                    stateVisitor.onInterruptedPrefix(config, prefix.trace(program, currentThreadIds, currentOutcomes,
-                        TraceOutcome.INCOMPLETE, null, config, null));
+                    stateVisitor.onInterruptedPrefix(
+                            config,
+                            prefix.trace(
+                                    program,
+                                    currentThreadIds,
+                                    currentOutcomes,
+                                    TraceOutcome.INCOMPLETE,
+                                    null,
+                                    config,
+                                    null));
                 }
                 throw interrupted;
             }
         }
 
         if (invariant != null && !invariant.holds(config.state(), config)) {
-            Trace trace = prefix.trace(program, List.copyOf(currentThreadIds), List.copyOf(currentOutcomes), TraceOutcome.VIOLATION, invariant, config, null);
+            Trace trace = prefix.trace(
+                    program,
+                    List.copyOf(currentThreadIds),
+                    List.copyOf(currentOutcomes),
+                    TraceOutcome.VIOLATION,
+                    invariant,
+                    config,
+                    null);
             traces.add(trace);
             if (stateVisitor != null) {
                 stateVisitor.onTraceCreated(trace);
@@ -203,7 +262,14 @@ public final class DporExplorer {
         }
 
         if (config.allTerminated()) {
-            Trace trace = prefix.trace(program, List.copyOf(currentThreadIds), List.copyOf(currentOutcomes), TraceOutcome.COMPLETED, invariant, config, null);
+            Trace trace = prefix.trace(
+                    program,
+                    List.copyOf(currentThreadIds),
+                    List.copyOf(currentOutcomes),
+                    TraceOutcome.COMPLETED,
+                    invariant,
+                    config,
+                    null);
             traces.add(trace);
             if (stateVisitor != null) {
                 stateVisitor.onTraceCreated(trace);
@@ -215,13 +281,27 @@ public final class DporExplorer {
         if (enabled.isEmpty()) {
             // Check invariant before reporting deadlock
             if (invariant != null && !invariant.holds(config.state(), config)) {
-                Trace trace = prefix.trace(program, List.copyOf(currentThreadIds), List.copyOf(currentOutcomes), TraceOutcome.VIOLATION, invariant, config, null);
+                Trace trace = prefix.trace(
+                        program,
+                        List.copyOf(currentThreadIds),
+                        List.copyOf(currentOutcomes),
+                        TraceOutcome.VIOLATION,
+                        invariant,
+                        config,
+                        null);
                 traces.add(trace);
                 if (stateVisitor != null) {
                     stateVisitor.onTraceCreated(trace);
                 }
             } else {
-                Trace trace = prefix.trace(program, List.copyOf(currentThreadIds), List.copyOf(currentOutcomes), TraceOutcome.DEADLOCK, invariant, config, null);
+                Trace trace = prefix.trace(
+                        program,
+                        List.copyOf(currentThreadIds),
+                        List.copyOf(currentOutcomes),
+                        TraceOutcome.DEADLOCK,
+                        invariant,
+                        config,
+                        null);
                 traces.add(trace);
                 if (stateVisitor != null) {
                     stateVisitor.onTraceCreated(trace);
@@ -243,7 +323,14 @@ public final class DporExplorer {
             StepTransition execution = TransitionExecutor.execute(program, config, threadId);
             if (execution.cutoff() != null) {
                 if (emittedCutoffs.add(execution.cutoff())) {
-                    Trace cutoff = prefix.trace(program, currentThreadIds, currentOutcomes, TraceOutcome.INCOMPLETE, invariant, config, execution.cutoff());
+                    Trace cutoff = prefix.trace(
+                            program,
+                            currentThreadIds,
+                            currentOutcomes,
+                            TraceOutcome.INCOMPLETE,
+                            invariant,
+                            config,
+                            execution.cutoff());
                     traces.add(cutoff);
                     if (stateVisitor != null) stateVisitor.onTraceCreated(cutoff);
                 }
@@ -259,7 +346,14 @@ public final class DporExplorer {
             nextOutcomes.add(outcome);
 
             if (outcome == StepOutcome.ASSERTION_FAILED) {
-                Trace trace = nextPrefix.trace(program, List.copyOf(nextThreadIds), List.copyOf(nextOutcomes), TraceOutcome.VIOLATION, invariant, config, null);
+                Trace trace = nextPrefix.trace(
+                        program,
+                        List.copyOf(nextThreadIds),
+                        List.copyOf(nextOutcomes),
+                        TraceOutcome.VIOLATION,
+                        invariant,
+                        config,
+                        null);
                 traces.add(trace);
                 if (stateVisitor != null) {
                     stateVisitor.onTraceCreated(trace);
@@ -285,8 +379,10 @@ public final class DporExplorer {
                     Step otherStep = otherThread.steps().get(otherPc);
                     if (otherStep != null) {
                         boolean independent = relation.areIndependent(step, otherStep);
-                        boolean noInterference = !relation.hasEnableDisableInterference(config, threadId, otherId, program.threads());
-                        boolean otherInvisible = observations == null || !relation.writesOverlap(otherStep.writes(), observations);
+                        boolean noInterference =
+                                !relation.hasEnableDisableInterference(config, threadId, otherId, program.threads());
+                        boolean otherInvisible =
+                                observations == null || !relation.writesOverlap(otherStep.writes(), observations);
                         if (independent && noInterference && otherInvisible) {
                             boolean hasFutureDependent = false;
                             List<Step> currentThreadSteps = thread.steps();
@@ -305,9 +401,23 @@ public final class DporExplorer {
                 }
             }
 
-            dporDfs(program, nextConfig, nextThreadIds, nextOutcomes, nextPrefix,
-                    visitedStates, traces, emittedCutoffs, invariant, statesExplored,
-                    nextSleepSet, nextHappensBefore, stateStore, stateVisitor, observations, sleepCoverage);
+            dporDfs(
+                    program,
+                    nextConfig,
+                    nextThreadIds,
+                    nextOutcomes,
+                    nextPrefix,
+                    visitedStates,
+                    traces,
+                    emittedCutoffs,
+                    invariant,
+                    statesExplored,
+                    nextSleepSet,
+                    nextHappensBefore,
+                    stateStore,
+                    stateVisitor,
+                    observations,
+                    sleepCoverage);
         }
 
         if (!explored) {
@@ -320,7 +430,14 @@ public final class DporExplorer {
                 StepTransition execution = TransitionExecutor.execute(program, config, threadId);
                 if (execution.cutoff() != null) {
                     if (emittedCutoffs.add(execution.cutoff())) {
-                        Trace cutoff = prefix.trace(program, currentThreadIds, currentOutcomes, TraceOutcome.INCOMPLETE, invariant, config, execution.cutoff());
+                        Trace cutoff = prefix.trace(
+                                program,
+                                currentThreadIds,
+                                currentOutcomes,
+                                TraceOutcome.INCOMPLETE,
+                                invariant,
+                                config,
+                                execution.cutoff());
                         traces.add(cutoff);
                         if (stateVisitor != null) stateVisitor.onTraceCreated(cutoff);
                     }
@@ -336,7 +453,14 @@ public final class DporExplorer {
                 nextOutcomes.add(outcome);
 
                 if (outcome == StepOutcome.ASSERTION_FAILED) {
-                    Trace trace = nextPrefix.trace(program, List.copyOf(nextThreadIds), List.copyOf(nextOutcomes), TraceOutcome.VIOLATION, invariant, config, null);
+                    Trace trace = nextPrefix.trace(
+                            program,
+                            List.copyOf(nextThreadIds),
+                            List.copyOf(nextOutcomes),
+                            TraceOutcome.VIOLATION,
+                            invariant,
+                            config,
+                            null);
                     traces.add(trace);
                     if (stateVisitor != null) {
                         stateVisitor.onTraceCreated(trace);
@@ -346,9 +470,23 @@ public final class DporExplorer {
 
                 Configuration nextConfig = execution.successor();
 
-                dporDfs(program, nextConfig, nextThreadIds, nextOutcomes, nextPrefix,
-                        visitedStates, traces, emittedCutoffs, invariant, statesExplored,
-                        new SleepSet(), new HappensBefore(), stateStore, stateVisitor, observations, sleepCoverage);
+                dporDfs(
+                        program,
+                        nextConfig,
+                        nextThreadIds,
+                        nextOutcomes,
+                        nextPrefix,
+                        visitedStates,
+                        traces,
+                        emittedCutoffs,
+                        invariant,
+                        statesExplored,
+                        new SleepSet(),
+                        new HappensBefore(),
+                        stateStore,
+                        stateVisitor,
+                        observations,
+                        sleepCoverage);
             }
         }
     }
@@ -368,17 +506,19 @@ public final class DporExplorer {
      * @param stateStore visited-position store used for pruning
      * @param stateVisitor optional observer of visited states and emitted traces
      */
-    private void dfsDfs(Program program, Configuration config,
-                        List<Integer> currentThreadIds,
-                        List<StepOutcome> currentOutcomes,
-                        TracePrefix prefix,
-                        Map<String, Configuration> visitedStates,
-                        List<Trace> traces,
-                        Set<CutoffEvidence> emittedCutoffs,
-                        Invariant invariant,
-                        long[] statesExplored,
-                        StateStore stateStore,
-                        StateVisitor stateVisitor) {
+    private void dfsDfs(
+            Program program,
+            Configuration config,
+            List<Integer> currentThreadIds,
+            List<StepOutcome> currentOutcomes,
+            TracePrefix prefix,
+            Map<String, Configuration> visitedStates,
+            List<Trace> traces,
+            Set<CutoffEvidence> emittedCutoffs,
+            Invariant invariant,
+            long[] statesExplored,
+            StateStore stateStore,
+            StateVisitor stateVisitor) {
         if (stateStore.isVisited(config)) {
             return;
         }
@@ -392,15 +532,30 @@ public final class DporExplorer {
                 stateVisitor.onStateVisited(config);
             } catch (dev.samhb.interleave.LimitExceededException interrupted) {
                 if (program.isSource()) {
-                    stateVisitor.onInterruptedPrefix(config, prefix.trace(program, currentThreadIds, currentOutcomes,
-                        TraceOutcome.INCOMPLETE, null, config, null));
+                    stateVisitor.onInterruptedPrefix(
+                            config,
+                            prefix.trace(
+                                    program,
+                                    currentThreadIds,
+                                    currentOutcomes,
+                                    TraceOutcome.INCOMPLETE,
+                                    null,
+                                    config,
+                                    null));
                 }
                 throw interrupted;
             }
         }
 
         if (invariant != null && !invariant.holds(config.state(), config)) {
-            Trace trace = prefix.trace(program, List.copyOf(currentThreadIds), List.copyOf(currentOutcomes), TraceOutcome.VIOLATION, invariant, config, null);
+            Trace trace = prefix.trace(
+                    program,
+                    List.copyOf(currentThreadIds),
+                    List.copyOf(currentOutcomes),
+                    TraceOutcome.VIOLATION,
+                    invariant,
+                    config,
+                    null);
             traces.add(trace);
             if (stateVisitor != null) {
                 stateVisitor.onTraceCreated(trace);
@@ -409,7 +564,14 @@ public final class DporExplorer {
         }
 
         if (config.allTerminated()) {
-            Trace trace = prefix.trace(program, List.copyOf(currentThreadIds), List.copyOf(currentOutcomes), TraceOutcome.COMPLETED, invariant, config, null);
+            Trace trace = prefix.trace(
+                    program,
+                    List.copyOf(currentThreadIds),
+                    List.copyOf(currentOutcomes),
+                    TraceOutcome.COMPLETED,
+                    invariant,
+                    config,
+                    null);
             traces.add(trace);
             if (stateVisitor != null) {
                 stateVisitor.onTraceCreated(trace);
@@ -421,13 +583,27 @@ public final class DporExplorer {
         if (enabled.isEmpty()) {
             // Check invariant before reporting deadlock
             if (invariant != null && !invariant.holds(config.state(), config)) {
-                Trace trace = prefix.trace(program, List.copyOf(currentThreadIds), List.copyOf(currentOutcomes), TraceOutcome.VIOLATION, invariant, config, null);
+                Trace trace = prefix.trace(
+                        program,
+                        List.copyOf(currentThreadIds),
+                        List.copyOf(currentOutcomes),
+                        TraceOutcome.VIOLATION,
+                        invariant,
+                        config,
+                        null);
                 traces.add(trace);
                 if (stateVisitor != null) {
                     stateVisitor.onTraceCreated(trace);
                 }
             } else {
-                Trace trace = prefix.trace(program, List.copyOf(currentThreadIds), List.copyOf(currentOutcomes), TraceOutcome.DEADLOCK, invariant, config, null);
+                Trace trace = prefix.trace(
+                        program,
+                        List.copyOf(currentThreadIds),
+                        List.copyOf(currentOutcomes),
+                        TraceOutcome.DEADLOCK,
+                        invariant,
+                        config,
+                        null);
                 traces.add(trace);
                 if (stateVisitor != null) {
                     stateVisitor.onTraceCreated(trace);
@@ -445,7 +621,14 @@ public final class DporExplorer {
             StepTransition execution = TransitionExecutor.execute(program, config, threadId);
             if (execution.cutoff() != null) {
                 if (emittedCutoffs.add(execution.cutoff())) {
-                    Trace cutoff = prefix.trace(program, currentThreadIds, currentOutcomes, TraceOutcome.INCOMPLETE, invariant, config, execution.cutoff());
+                    Trace cutoff = prefix.trace(
+                            program,
+                            currentThreadIds,
+                            currentOutcomes,
+                            TraceOutcome.INCOMPLETE,
+                            invariant,
+                            config,
+                            execution.cutoff());
                     traces.add(cutoff);
                     if (stateVisitor != null) stateVisitor.onTraceCreated(cutoff);
                 }
@@ -461,7 +644,14 @@ public final class DporExplorer {
             nextOutcomes.add(outcome);
 
             if (outcome == StepOutcome.ASSERTION_FAILED) {
-                Trace trace = nextPrefix.trace(program, List.copyOf(nextThreadIds), List.copyOf(nextOutcomes), TraceOutcome.VIOLATION, invariant, config, null);
+                Trace trace = nextPrefix.trace(
+                        program,
+                        List.copyOf(nextThreadIds),
+                        List.copyOf(nextOutcomes),
+                        TraceOutcome.VIOLATION,
+                        invariant,
+                        config,
+                        null);
                 traces.add(trace);
                 if (stateVisitor != null) {
                     stateVisitor.onTraceCreated(trace);
@@ -471,8 +661,19 @@ public final class DporExplorer {
 
             Configuration nextConfig = execution.successor();
 
-            dfsDfs(program, nextConfig, nextThreadIds, nextOutcomes, nextPrefix,
-                   visitedStates, traces, emittedCutoffs, invariant, statesExplored, stateStore, stateVisitor);
+            dfsDfs(
+                    program,
+                    nextConfig,
+                    nextThreadIds,
+                    nextOutcomes,
+                    nextPrefix,
+                    visitedStates,
+                    traces,
+                    emittedCutoffs,
+                    invariant,
+                    statesExplored,
+                    stateStore,
+                    stateVisitor);
         }
     }
 }

@@ -7,8 +7,8 @@ import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.search.DfsExplorer;
 import dev.samhb.interleave.search.DfsResult;
 import dev.samhb.interleave.search.TraceOutcome;
-import java.util.List;
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Persisted corpus entry combining generation metadata, a losslessly
@@ -109,7 +109,8 @@ public final class CorpusEntry {
         DfsResult res = explorer.explore(program, maxStates);
         boolean truncated = res.statesExplored() >= maxStates;
         if (truncated) return "TRUNCATED";
-        boolean violation = res.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION || t.outcome() == TraceOutcome.DEADLOCK);
+        boolean violation = res.traces().stream()
+                .anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION || t.outcome() == TraceOutcome.DEADLOCK);
         return violation ? "VIOLATION" : "SAFE";
     }
 }

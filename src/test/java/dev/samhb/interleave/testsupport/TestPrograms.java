@@ -15,8 +15,10 @@ public final class TestPrograms {
      * @return fresh two-thread model with four distinct reachable positions
      */
     public static Program independentFlags() {
-        return new Program(PetersonState.of(false, false, 0), List.of(
-            new ModelThread(0, List.of(new WriteFlagStep(0, true))),
-            new ModelThread(1, List.of(new WriteFlagStep(1, true)))));
+        return new Program(
+                PetersonState.of(false, false, 0),
+                List.of(
+                        new ModelThread(0, List.of(new WriteFlagStep(0, true))),
+                        new ModelThread(1, List.of(new WriteFlagStep(1, true)))));
     }
 }

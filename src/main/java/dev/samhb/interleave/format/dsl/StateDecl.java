@@ -9,8 +9,10 @@ import java.util.List;
  * @param fields shared fields in declaration order
  * @param locals per-thread locals in declaration order
  */
-public record StateDecl(List<FieldDecl> fields, /** Locals. */
-List<LocalDecl> locals) {
+public record StateDecl(
+        List<FieldDecl> fields,
+        /** Locals. */
+        List<LocalDecl> locals) {
     /**
      * Creates declaration.
      *

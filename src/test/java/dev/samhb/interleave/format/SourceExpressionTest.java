@@ -1,6 +1,8 @@
 /** Literal value and failure oracles for source scalar expressions at the execution boundary. */
 package dev.samhb.interleave.format;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.core.Configuration;
 import dev.samhb.interleave.core.ExecutionDriver;
 import dev.samhb.interleave.core.FailureEvidence;
@@ -12,7 +14,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class SourceExpressionTest {
     private final SourceProgramLoader loader = new SourceProgramLoader();
@@ -42,8 +43,9 @@ class SourceExpressionTest {
         left % right; -2147483648;      -1;   0
         """)
     void arithmeticProducesLiteralResults(String expression, int left, int right, int expected) {
-        Configuration end = execute("shared int left = " + left + "; shared int right = " + right
-            + "; shared int answer = 99;", "answer = " + expression + ";");
+        Configuration end = execute(
+                "shared int left = " + left + "; shared int right = " + right + "; shared int answer = 99;",
+                "answer = " + expression + ";");
         assertEquals(expected, ((DynamicState) end.state()).getInt("answer"));
     }
 
@@ -75,8 +77,10 @@ class SourceExpressionTest {
         left >= right; 4; 3; true
         """)
     void comparisonsProduceLiteralResults(String expression, int left, int right, boolean expected) {
-        Configuration end = execute("shared int left = " + left + "; shared int right = " + right
-            + "; shared bool answer = " + !expected + ";", "answer = " + expression + ";");
+        Configuration end = execute(
+                "shared int left = " + left + "; shared int right = " + right + "; shared bool answer = " + !expected
+                        + ";",
+                "answer = " + expression + ";");
         assertEquals(expected, ((DynamicState) end.state()).getBool("answer"));
     }
 
@@ -108,8 +112,10 @@ class SourceExpressionTest {
         !left;         true;  false; false
         """)
     void booleansProduceLiteralResults(String expression, boolean left, boolean right, boolean expected) {
-        Configuration end = execute("shared bool left = " + left + "; shared bool right = " + right
-            + "; shared bool answer = " + !expected + ";", "answer = " + expression + ";");
+        Configuration end = execute(
+                "shared bool left = " + left + "; shared bool right = " + right + "; shared bool answer = " + !expected
+                        + ";",
+                "answer = " + expression + ";");
         assertEquals(expected, ((DynamicState) end.state()).getBool("answer"));
     }
 
@@ -127,7 +133,7 @@ class SourceExpressionTest {
         """)
     void shortCircuitControlsRuntimeErrors(String expression, boolean fails, boolean expected) {
         var model = loader.load("program expression { shared int counter = 0; shared bool answer = false;"
-            + " thread 0 { atomic { counter = 9; answer = " + expression + "; } } }");
+                + " thread 0 { atomic { counter = 9; answer = " + expression + "; } } }");
         ScheduleExecution result = new ExecutionDriver().runDetailed(model.program(), new Schedule(List.of(0)), null);
         assertEquals(fails ? ScheduleExecution.Kind.VIOLATION : ScheduleExecution.Kind.COMPLETED, result.kind());
         assertEquals(List.of(fails ? StepOutcome.ASSERTION_FAILED : StepOutcome.ADVANCED), result.outcomes());
@@ -135,8 +141,11 @@ class SourceExpressionTest {
         assertEquals(fails ? 0 : 9, end.getInt("counter"));
         assertEquals(expected, end.getBool("answer"));
         if (fails) {
-            assertEquals(FailureEvidence.Kind.RUNTIME_ERROR, result.trace().failure().kind());
-            assertEquals(FailureEvidence.Category.MODULO_BY_ZERO, result.trace().failure().category());
+            assertEquals(
+                    FailureEvidence.Kind.RUNTIME_ERROR, result.trace().failure().kind());
+            assertEquals(
+                    FailureEvidence.Category.MODULO_BY_ZERO,
+                    result.trace().failure().category());
             assertEquals(FailureEvidence.Phase.STEP, result.trace().failure().phase());
         }
     }

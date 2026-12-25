@@ -1,15 +1,17 @@
 /** Inclusive expression-depth/node limits before semantic visitors and aggregate work checks. */
 package dev.samhb.interleave.format;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.format.registry.RegistryException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class SourceExpressionBudgetContractTest {
     /** Shared integer/array declarations place the first owner on line four. */
     private static final String PREFIX = "program budgets {\nshared int counter = 0;\nshared int[] values = [0];\n";
+
     private final SourceProgramLoader loader = new SourceProgramLoader();
 
     /**
@@ -20,24 +22,28 @@ class SourceExpressionBudgetContractTest {
     @ValueSource(strings = {"left", "right", "unary", "array"})
     void rhsDepthLimitTraversesEveryEdgeKind(String shape) {
         assertDoesNotThrow(() -> loader.load(assignment("counter", integerExpression(shape, 15))));
-        assertRejected(assignment("counter", integerExpression(shape, 16)),
-            "<source>:6:1: limit: Expression depth exceeds 16");
+        assertRejected(
+                assignment("counter", integerExpression(shape, 16)),
+                "<source>:6:1: limit: Expression depth exceeds 16");
     }
 
     /** Assignment targets need their own depth check independently of a shallow RHS. */
-    @Test void arrayTargetDepthLimitIncludesTheOuterAccess() {
+    @Test
+    void arrayTargetDepthLimitIncludesTheOuterAccess() {
         assertDoesNotThrow(() -> loader.load(assignment(arrayAccess(15), "0")));
         assertRejected(assignment(arrayAccess(16), "0"), "<source>:6:1: limit: Expression depth exceeds 16");
     }
 
     /** Conditions validate their own expression before recursive boolean type checking. */
-    @Test void conditionDepthLimitIsInclusiveAndKeepsItsOriginalDiagnostic() {
+    @Test
+    void conditionDepthLimitIsInclusiveAndKeepsItsOriginalDiagnostic() {
         assertDoesNotThrow(() -> loader.load(condition("!".repeat(15) + "true")));
         assertRejected(condition("!".repeat(16) + "true"), "<source>:5:5: limit: Expression depth exceeds 16");
     }
 
     /** Balanced trees isolate the inclusive node limit from both depth and aggregate rejection. */
-    @Test void perExpressionNodeLimitAccepts5000AndRejects5001AtTheExpression() {
+    @Test
+    void perExpressionNodeLimitAccepts5000AndRejects5001AtTheExpression() {
         var accepted = assertDoesNotThrow(() -> loader.load(property("!" + balancedBoolean(2500))));
         assertTrue(accepted.invariant().isPresent());
         assertRejected(property(balancedBoolean(2501)), "<source>:5:19: limit: Expression nodes exceed 5000");

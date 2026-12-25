@@ -62,7 +62,8 @@ public final class SymmetryStateStore implements CheckedSymmetryStore {
      * @throws IllegalArgumentException for unsupported model/property semantics or DPOR alias layout
      * @throws NullPointerException for a null program, strategy or backend
      */
-    public static SymmetryStateStore forRun(Program program, Invariant invariant, Strategy strategy, SymmetryBackend backend) {
+    public static SymmetryStateStore forRun(
+            Program program, Invariant invariant, Strategy strategy, SymmetryBackend backend) {
         Objects.requireNonNull(strategy, "strategy");
         Objects.requireNonNull(backend, "backend");
         return new SymmetryStateStore(new SymmetryRunContext(program, invariant, strategy), backend);
@@ -71,7 +72,9 @@ public final class SymmetryStateStore implements CheckedSymmetryStore {
     /** Reports the immutable storage choice without exposing live membership containers.
      * @return certified backend used by this store and its fresh copies
      */
-    public SymmetryBackend backend() { return backend; }
+    public SymmetryBackend backend() {
+        return backend;
+    }
 
     /** Rejects reuse with a different program, property or algorithm before any execution.
      * @param program requested program object
@@ -79,7 +82,8 @@ public final class SymmetryStateStore implements CheckedSymmetryStore {
      * @param strategy requested built-in algorithm
      * @throws IllegalArgumentException if any bound identity differs
      */
-    @Override public void requireRun(Program program, Invariant invariant, Strategy strategy) {
+    @Override
+    public void requireRun(Program program, Invariant invariant, Strategy strategy) {
         context.requireRun(program, invariant, strategy);
     }
 
@@ -89,14 +93,20 @@ public final class SymmetryStateStore implements CheckedSymmetryStore {
      * @return whether its value orbit was recorded
      * @throws ClassCastException if the configuration does not contain DynamicState
      */
-    @Override public boolean isVisited(Configuration config) { return visited.contains(context.position(config).key()); }
+    @Override
+    public boolean isVisited(Configuration config) {
+        return visited.contains(context.position(config).key());
+    }
 
     /** Records a copied unbounded value-orbit key without relabeling execution.
      * Available for every bound strategy; this does not mark any CBS cost/last-owner context.
      * @param config original configuration whose immutable orbit key is retained
      * @throws ClassCastException if the configuration does not contain DynamicState
      */
-    @Override public void markVisited(Configuration config) { visited.add(context.position(config).key()); }
+    @Override
+    public void markVisited(Configuration config) {
+        visited.add(context.position(config).key());
+    }
 
     /** Checks whether an equal CBS orbit/last owner was visited with no greater cost.
      * @param config original configuration
@@ -105,7 +115,8 @@ public final class SymmetryStateStore implements CheckedSymmetryStore {
      * @return whether an equal orbit/last owner has no greater cost
      * @throws IllegalArgumentException for a negative cost or invalid last owner
      */
-    @Override public boolean isVisited(Configuration config, int lastThreadId, int preemptions) {
+    @Override
+    public boolean isVisited(Configuration config, int lastThreadId, int preemptions) {
         requireCost(preemptions);
         Integer previous = minimumCosts.get(context.costKey(config, lastThreadId));
         return previous != null && previous <= preemptions;
@@ -117,7 +128,8 @@ public final class SymmetryStateStore implements CheckedSymmetryStore {
      * @param preemptions nonnegative cost to retain if better than the prior cost
      * @throws IllegalArgumentException for a negative cost or invalid last owner
      */
-    @Override public void markVisited(Configuration config, int lastThreadId, int preemptions) {
+    @Override
+    public void markVisited(Configuration config, int lastThreadId, int preemptions) {
         requireCost(preemptions);
         String key = context.costKey(config, lastThreadId);
         minimumCosts.merge(key, preemptions, Math::min);
@@ -133,18 +145,29 @@ public final class SymmetryStateStore implements CheckedSymmetryStore {
      * @return true if this orbit and mapped sleep context were already recorded
      * @throws IllegalArgumentException if called outside DPOR or with foreign actions
      */
-    @Override public boolean sleepCovered(Configuration config, Set<Map.Entry<Integer, Step>> sleeping) {
+    @Override
+    public boolean sleepCovered(Configuration config, Set<Map.Entry<Integer, Step>> sleeping) {
         var incoming = context.sleepContext(config, sleeping);
-        return !sleepCoverage.computeIfAbsent(incoming.key(), ignored -> new HashSet<>()).add(incoming.tokens());
+        return !sleepCoverage
+                .computeIfAbsent(incoming.key(), ignored -> new HashSet<>())
+                .add(incoming.tokens());
     }
 
     /** Clears all value, budget and sleep coverage while retaining the validated run binding. */
-    @Override public void clear() { visited.clear(); minimumCosts.clear(); sleepCoverage.clear(); }
+    @Override
+    public void clear() {
+        visited.clear();
+        minimumCosts.clear();
+        sleepCoverage.clear();
+    }
 
     /** Creates empty membership for the same run contract and selected backend.
      * @return independent empty membership with the same validated binding
      */
-    @Override public StateStore freshCopy() { return new SymmetryStateStore(context, backend); }
+    @Override
+    public StateStore freshCopy() {
+        return new SymmetryStateStore(context, backend);
+    }
 
     /** Rejects negative public costs before membership lookup or mutation.
      * @param cost preemption count

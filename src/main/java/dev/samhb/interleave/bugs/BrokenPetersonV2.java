@@ -18,21 +18,19 @@ public final class BrokenPetersonV2 {
         PetersonState initial = PetersonState.of(false, false, 0);
 
         List<Step> thread0Steps = List.of(
-            new WriteFlagStep(0, true),
-            new WriteTurnStep(1),
-            new CSEnterStep(0),
-            new CSExitStep(),
-            new WriteFlagStep(0, false)
-        );
+                new WriteFlagStep(0, true),
+                new WriteTurnStep(1),
+                new CSEnterStep(0),
+                new CSExitStep(),
+                new WriteFlagStep(0, false));
 
         List<Step> thread1Steps = List.of(
-            new WriteFlagStep(1, true),
-            new WriteTurnStep(0),
-            new BusyWaitStep(1, 0),
-            new CSEnterStep(1),
-            new CSExitStep(),
-            new WriteFlagStep(1, false)
-        );
+                new WriteFlagStep(1, true),
+                new WriteTurnStep(0),
+                new BusyWaitStep(1, 0),
+                new CSEnterStep(1),
+                new CSExitStep(),
+                new WriteFlagStep(1, false));
 
         ModelThread t0 = new ModelThread(0, thread0Steps);
         ModelThread t1 = new ModelThread(1, thread1Steps);

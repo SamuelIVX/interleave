@@ -32,8 +32,11 @@ public final class IndependenceRelation {
      * @param bWrites second footprint's complete writes
      * @return whether no write overlaps the other footprint's reads or writes
      */
-    boolean areIndependent(Set<MemoryLocation> aReads, Set<MemoryLocation> aWrites,
-                           Set<MemoryLocation> bReads, Set<MemoryLocation> bWrites) {
+    boolean areIndependent(
+            Set<MemoryLocation> aReads,
+            Set<MemoryLocation> aWrites,
+            Set<MemoryLocation> bReads,
+            Set<MemoryLocation> bWrites) {
 
         // Two steps are independent if neither writes to a location the other reads or writes.
         // Array handling: a dynamic-index access is reported as bare "arr" and conflicts with
@@ -72,7 +75,8 @@ public final class IndependenceRelation {
      * @param set conservative access locations to compare against
      * @return true if the location aliases any member of the access set
      */
-    private static boolean conflictsWithAny(dev.samhb.interleave.core.MemoryLocation loc, Set<dev.samhb.interleave.core.MemoryLocation> set) {
+    private static boolean conflictsWithAny(
+            dev.samhb.interleave.core.MemoryLocation loc, Set<dev.samhb.interleave.core.MemoryLocation> set) {
         for (dev.samhb.interleave.core.MemoryLocation other : set) {
             if (conflicts(loc, other)) return true;
         }
@@ -85,7 +89,8 @@ public final class IndependenceRelation {
      * @param b second modeled location
      * @return true for equal names or an array-base/element alias
      */
-    private static boolean conflicts(dev.samhb.interleave.core.MemoryLocation a, dev.samhb.interleave.core.MemoryLocation b) {
+    private static boolean conflicts(
+            dev.samhb.interleave.core.MemoryLocation a, dev.samhb.interleave.core.MemoryLocation b) {
         String an = a.toString();
         String bn = b.toString();
         if (an.equals(bn)) return true;
@@ -101,7 +106,8 @@ public final class IndependenceRelation {
      * @param threads program threads indexed by ID
      * @return true for changed enabledness or a source attempt without a committed successor
      */
-    public boolean hasEnableDisableInterference(Configuration config, int threadA, int threadB, List<ModelThread> threads) {
+    public boolean hasEnableDisableInterference(
+            Configuration config, int threadA, int threadB, List<ModelThread> threads) {
         if (threadA == threadB) return false;
 
         ModelThread threadAType = threads.get(threadA);

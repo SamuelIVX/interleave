@@ -1,16 +1,15 @@
 package dev.samhb.interleave.format.registry;
 
-import dev.samhb.interleave.core.SharedState;
-import dev.samhb.interleave.core.PetersonState;
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.core.CounterState;
 import dev.samhb.interleave.core.DclState;
 import dev.samhb.interleave.core.DeadlockState;
 import dev.samhb.interleave.core.PairState;
-import org.junit.jupiter.api.Test;
-
+import dev.samhb.interleave.core.PetersonState;
+import dev.samhb.interleave.core.SharedState;
 import java.util.Arrays;
-
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 class StateRegistryTest {
 
@@ -30,9 +29,8 @@ class StateRegistryTest {
     void createState_unknownType_throws() {
         com.google.gson.JsonObject json = new com.google.gson.JsonObject();
         json.addProperty("type", "unknown_state");
-        
-        RegistryException ex = assertThrows(RegistryException.class,
-            () -> registry.create(json, 2));
+
+        RegistryException ex = assertThrows(RegistryException.class, () -> registry.create(json, 2));
         assertTrue(ex.getMessage().contains("Unknown state type"));
     }
 
@@ -45,7 +43,7 @@ class StateRegistryTest {
         flags.add(false);
         json.add("flags", flags);
         json.addProperty("turn", 0);
-        
+
         SharedState state = registry.create(json, 2);
         assertTrue(state instanceof PetersonState);
         PetersonState ps = (PetersonState) state;
@@ -59,9 +57,8 @@ class StateRegistryTest {
         com.google.gson.JsonObject json = new com.google.gson.JsonObject();
         json.addProperty("type", "peterson");
         json.addProperty("turn", 0);
-        
-        RegistryException ex = assertThrows(RegistryException.class,
-            () -> registry.create(json, 2));
+
+        RegistryException ex = assertThrows(RegistryException.class, () -> registry.create(json, 2));
         assertTrue(ex.getMessage().contains("flags"));
     }
 
@@ -73,9 +70,8 @@ class StateRegistryTest {
         flags.add(false);
         json.add("flags", flags);
         json.addProperty("turn", 0);
-        
-        RegistryException ex = assertThrows(RegistryException.class,
-            () -> registry.create(json, 2));
+
+        RegistryException ex = assertThrows(RegistryException.class, () -> registry.create(json, 2));
         assertTrue(ex.getMessage().contains("one element per thread"), ex.getMessage());
     }
 
@@ -84,7 +80,7 @@ class StateRegistryTest {
         com.google.gson.JsonObject json = new com.google.gson.JsonObject();
         json.addProperty("type", "counter");
         json.addProperty("counter", 5);
-        
+
         SharedState state = registry.create(json, 2);
         assertTrue(state instanceof CounterState);
         CounterState cs = (CounterState) state;
@@ -96,7 +92,7 @@ class StateRegistryTest {
         com.google.gson.JsonObject json = new com.google.gson.JsonObject();
         json.addProperty("type", "dcl");
         json.addProperty("initialized", true);
-        
+
         SharedState state = registry.create(json, 2);
         assertTrue(state instanceof DclState);
         DclState ds = (DclState) state;
@@ -111,7 +107,7 @@ class StateRegistryTest {
         flags.add(true);
         flags.add(false);
         json.add("flags", flags);
-        
+
         SharedState state = registry.create(json, 2);
         assertTrue(state instanceof DeadlockState);
         DeadlockState ds = (DeadlockState) state;
@@ -185,23 +181,20 @@ class StateRegistryTest {
      */
     @Test
     void createPetersonState_flagCountBelowThreadCount_throws() {
-        RegistryException ex = assertThrows(RegistryException.class,
-                () -> registry.create(petersonJson(2), 3));
+        RegistryException ex = assertThrows(RegistryException.class, () -> registry.create(petersonJson(2), 3));
         assertTrue(ex.getMessage().contains("one element per thread"), ex.getMessage());
     }
 
     @Test
     void createPetersonState_flagCountAboveThreadCount_throws() {
-        RegistryException ex = assertThrows(RegistryException.class,
-                () -> registry.create(petersonJson(4), 3));
+        RegistryException ex = assertThrows(RegistryException.class, () -> registry.create(petersonJson(4), 3));
         assertTrue(ex.getMessage().contains("one element per thread"), ex.getMessage());
     }
 
     /** Peterson and the deadlock demo are defined for two or more threads; one is not padded up to two. */
     @Test
     void createPetersonState_singleThread_throws() {
-        RegistryException ex = assertThrows(RegistryException.class,
-                () -> registry.create(petersonJson(1), 1));
+        RegistryException ex = assertThrows(RegistryException.class, () -> registry.create(petersonJson(1), 1));
         assertTrue(ex.getMessage().contains("at least 2 threads"), ex.getMessage());
     }
 
@@ -211,16 +204,15 @@ class StateRegistryTest {
         json.addProperty("type", "deadlock");
         json.add("flags", flags(false));
 
-        RegistryException ex = assertThrows(RegistryException.class,
-                () -> registry.create(json, 1));
+        RegistryException ex = assertThrows(RegistryException.class, () -> registry.create(json, 1));
         assertTrue(ex.getMessage().contains("at least 2 threads"), ex.getMessage());
     }
 
     /** The constructors refuse a degenerate flag array on their own, not only via the registry. */
     @Test
     void stateConstructors_rejectFewerThanTwoFlags() {
-        assertThrows(IllegalArgumentException.class, () -> PetersonState.of(new boolean[]{true}, 0));
-        assertThrows(IllegalArgumentException.class, () -> DeadlockState.of(new boolean[]{true}));
+        assertThrows(IllegalArgumentException.class, () -> PetersonState.of(new boolean[] {true}, 0));
+        assertThrows(IllegalArgumentException.class, () -> DeadlockState.of(new boolean[] {true}));
     }
 
     /**
@@ -233,18 +225,18 @@ class StateRegistryTest {
      */
     @Test
     void flagBeyondTheSecond_reachesTheEncoding() {
-        byte[] off = encode(DeadlockState.of(new boolean[]{true, false, false}));
-        byte[] on = encode(DeadlockState.of(new boolean[]{true, false, true}));
+        byte[] off = encode(DeadlockState.of(new boolean[] {true, false, false}));
+        byte[] on = encode(DeadlockState.of(new boolean[] {true, false, true}));
 
-        assertFalse(Arrays.equals(off, on),
+        assertFalse(
+                Arrays.equals(off, on),
                 "flag[2] must reach the encoding; a three-thread state's third flag cannot be dropped");
 
-        PetersonState pOff = PetersonState.of(new boolean[]{false, false, false}, 0);
-        PetersonState pOn = PetersonState.of(new boolean[]{false, false, false}, 0);
+        PetersonState pOff = PetersonState.of(new boolean[] {false, false, false}, 0);
+        PetersonState pOn = PetersonState.of(new boolean[] {false, false, false}, 0);
         pOn.setFlag(2, true);
         assertNotEquals(pOff, pOn, "precondition: the two states differ only at flag[2]");
-        assertFalse(Arrays.equals(encode(pOff), encode(pOn)),
-                "PetersonState.flag[2] must reach the encoding too");
+        assertFalse(Arrays.equals(encode(pOff), encode(pOn)), "PetersonState.flag[2] must reach the encoding too");
     }
 
     /**
@@ -253,18 +245,20 @@ class StateRegistryTest {
      */
     @Test
     void flagArrayLengthReachesTheEncoding() {
-        byte[] two = encode(DeadlockState.of(new boolean[]{true, false}));
-        byte[] three = encode(DeadlockState.of(new boolean[]{true, false, true}));
+        byte[] two = encode(DeadlockState.of(new boolean[] {true, false}));
+        byte[] three = encode(DeadlockState.of(new boolean[] {true, false, true}));
 
-        assertFalse(java.util.Arrays.equals(two, three),
+        assertFalse(
+                java.util.Arrays.equals(two, three),
                 "a three-thread state must not share an encoding with a two-thread one");
     }
 
     /** And equal states must still encode identically at three threads. */
     @Test
     void equalThreeThreadStates_encodeIdentically() {
-        assertArrayEquals(encode(PetersonState.of(new boolean[]{false, true, false}, 1)),
-                encode(PetersonState.of(new boolean[]{false, true, false}, 1)));
+        assertArrayEquals(
+                encode(PetersonState.of(new boolean[] {false, true, false}, 1)),
+                encode(PetersonState.of(new boolean[] {false, true, false}, 1)));
     }
 
     /**
@@ -276,7 +270,7 @@ class StateRegistryTest {
      */
     @Test
     void deepCopy_doesNotShareTheFlagArray() {
-        PetersonState original = PetersonState.of(new boolean[]{false, false, false}, 0);
+        PetersonState original = PetersonState.of(new boolean[] {false, false, false}, 0);
         PetersonState copy = (PetersonState) original.deepCopy();
 
         copy.setFlag(1, true);

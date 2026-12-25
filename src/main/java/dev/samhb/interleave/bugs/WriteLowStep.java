@@ -31,10 +31,7 @@ public final class WriteLowStep implements Step {
     /** {@inheritDoc} */
     @Override
     public Set<MemoryLocation> writes() {
-        return Set.of(
-            MemoryLocation.of("low"),
-            MemoryLocation.of("control")
-        );
+        return Set.of(MemoryLocation.of("low"), MemoryLocation.of("control"));
     }
 
     /** {@inheritDoc} */

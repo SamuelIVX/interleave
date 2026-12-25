@@ -33,7 +33,11 @@ public final class SearchProfile {
     private SearchProfile() {}
 
     /** Fixed exploration paths, each using a fresh exact store per invocation. */
-    enum Strategy { DFS, POR, DPOR }
+    enum Strategy {
+        DFS,
+        POR,
+        DPOR
+    }
 
     /** Source fixture and its independently specified terminal oracle.
      * @param kind dependent, independent or contexts
@@ -64,8 +68,13 @@ public final class SearchProfile {
      * @param trials five plain batches
      * @param samples JFR event counts and weighted allocation estimates
      */
-    record Measurement(String fixture, Strategy strategy, Counts counts, long replaySteps,
-                       List<Trial> trials, Map<String, Long> samples) {}
+    record Measurement(
+            String fixture,
+            Strategy strategy,
+            Counts counts,
+            long replaySteps,
+            List<Trial> trials,
+            Map<String, Long> samples) {}
 
     /** Delimits the measured main-thread region in each recording. */
     @Name("interleave.SearchBatch")
@@ -91,7 +100,8 @@ public final class SearchProfile {
         ThreadMXBean bean = (ThreadMXBean) ManagementFactory.getThreadMXBean();
         if (!bean.isThreadAllocatedMemorySupported()) throw new IllegalStateException("Allocation counter unsupported");
         bean.setThreadAllocatedMemoryEnabled(true);
-        var fixtures = new ArrayList<>(List.of(fixture("dependent", 4), fixture("independent", 6), fixture("contexts", 6)));
+        var fixtures =
+                new ArrayList<>(List.of(fixture("dependent", 4), fixture("independent", 6), fixture("contexts", 6)));
         Collections.rotate(fixtures, fork - 1);
         var strategies = new ArrayList<>(List.of(Strategy.values()));
         Collections.rotate(strategies, fork - 1);
@@ -105,21 +115,33 @@ public final class SearchProfile {
                 DfsResult checked = search(fixture, strategy);
                 validate(fixture, checked);
                 Counts expected = counts(checked);
-                if (fixture.kind().equals("contexts") && strategy == Strategy.DPOR && expected.visits() <= expected.unique()) {
+                if (fixture.kind().equals("contexts")
+                        && strategy == Strategy.DPOR
+                        && expected.visits() <= expected.unique()) {
                     throw new IllegalStateException("Context fixture does not exercise accepted revisits");
                 }
                 long warmUntil = System.nanoTime() + 2_000_000_000L;
-                do { run(fixture, strategy, expected); } while (System.nanoTime() < warmUntil);
+                do {
+                    run(fixture, strategy, expected);
+                } while (System.nanoTime() < warmUntil);
                 int operations = 1;
-                while (operations < 256 && trial(fixture, strategy, expected, operations, bean).nanos() < 100_000_000L) operations *= 2;
+                while (operations < 256
+                        && trial(fixture, strategy, expected, operations, bean).nanos() < 100_000_000L) operations *= 2;
                 var trials = new ArrayList<Trial>();
                 for (int i = 0; i < 5; i++) trials.add(trial(fixture, strategy, expected, operations, bean));
                 validate(fixture, retained);
                 Path recording = output.resolve(fixture.kind() + "-" + strategy + ".jfr");
                 record(fixture, strategy, expected, recording);
                 validate(fixture, retained);
-                measurements.add(new Measurement(fixture.kind(), strategy, expected,
-                    checked.traces().stream().mapToLong(t -> t.threadIds().size()).sum(), trials, summarize(recording)));
+                measurements.add(new Measurement(
+                        fixture.kind(),
+                        strategy,
+                        expected,
+                        checked.traces().stream()
+                                .mapToLong(t -> t.threadIds().size())
+                                .sum(),
+                        trials,
+                        summarize(recording)));
                 System.out.println(fixture.kind() + " " + strategy + " " + expected);
             }
         }
@@ -132,7 +154,9 @@ public final class SearchProfile {
         report.put("heapBytes", Runtime.getRuntime().maxMemory());
         report.put("classSha256", fingerprints());
         report.put("measurements", measurements);
-        Files.writeString(output.resolve("results.json"), new GsonBuilder().setPrettyPrinting().create().toJson(report));
+        Files.writeString(
+                output.resolve("results.json"),
+                new GsonBuilder().setPrettyPrinting().create().toJson(report));
     }
 
     /** Constructs two-action source owners, with a known empty observation set.
@@ -149,10 +173,19 @@ public final class SearchProfile {
         for (int i = 0; i < owners; i++) {
             source.append("thread ").append(i).append(" { ");
             if (kind.equals("dependent")) {
-                source.append("atomic { x = x * 5 + ").append(i + 1).append("; } ").append("atomic { x = x * 5 + ").append(i + 1).append("; }");
+                source.append("atomic { x = x * 5 + ")
+                        .append(i + 1)
+                        .append("; } ")
+                        .append("atomic { x = x * 5 + ")
+                        .append(i + 1)
+                        .append("; }");
             } else {
                 source.append(kind.equals("contexts") ? "atomic { flag = 1; } " : "atomic { x" + i + " = 1; } ");
-                source.append("atomic { x").append(i).append(" = ").append(kind.equals("contexts") ? 1 : 2).append("; }");
+                source.append("atomic { x")
+                        .append(i)
+                        .append(" = ")
+                        .append(kind.equals("contexts") ? 1 : 2)
+                        .append("; }");
             }
             source.append(" } ");
         }
@@ -180,7 +213,8 @@ public final class SearchProfile {
      * @return visit, key and witness counts
      */
     static Counts counts(DfsResult result) {
-        return new Counts(result.statesExplored(), result.states().size(), result.traces().size());
+        return new Counts(
+                result.statesExplored(), result.states().size(), result.traces().size());
     }
 
     /** Consumes one search and rejects counter drift without replaying inside timing.
@@ -218,8 +252,13 @@ public final class SearchProfile {
     static String validate(Fixture fixture, DfsResult result) {
         var values = new TreeSet<Integer>();
         for (Trace trace : result.traces()) {
-            var end = new TraceReplayer().replay(fixture.model().program(), trace, fixture.model().invariant().orElseThrow());
-            if (trace.outcome() != TraceOutcome.COMPLETED || !end.allTerminated()
+            var end = new TraceReplayer()
+                    .replay(
+                            fixture.model().program(),
+                            trace,
+                            fixture.model().invariant().orElseThrow());
+            if (trace.outcome() != TraceOutcome.COMPLETED
+                    || !end.allTerminated()
                     || trace.threadIds().size() != fixture.owners() * 2
                     || end.programCounters().stream().anyMatch(pc -> pc != 2)) {
                 throw new IllegalStateException("Incomplete or invalid witness");
@@ -231,17 +270,22 @@ public final class SearchProfile {
                 for (int i = 0; i < fixture.owners(); i++) {
                     if (state.getInt("x" + i) != expected) throw new IllegalStateException("Incorrect terminal field");
                 }
-                if (fixture.kind().equals("contexts") && state.getInt("flag") != 1) throw new IllegalStateException("Incorrect flag");
+                if (fixture.kind().equals("contexts") && state.getInt("flag") != 1)
+                    throw new IllegalStateException("Incorrect flag");
                 values.add(0);
             }
         }
-        String digest = digest(values.stream().map(v -> v + "\n").collect(java.util.stream.Collectors.joining()).getBytes(StandardCharsets.UTF_8));
+        String digest = digest(values.stream()
+                .map(v -> v + "\n")
+                .collect(java.util.stream.Collectors.joining())
+                .getBytes(StandardCharsets.UTF_8));
         String expected = fixture.kind().equals("dependent")
-            ? switch (fixture.owners()) {
-                case 2 -> "8ac14501cf689e81f25e74b21d06b47e20eb9368e10d58869e73f857a5e42f90";
-                case 4 -> DEPENDENT_DIGEST;
-                default -> throw new IllegalArgumentException("No independent dependent oracle for owner count");
-            } : SINGLE_DIGEST;
+                ? switch (fixture.owners()) {
+                    case 2 -> "8ac14501cf689e81f25e74b21d06b47e20eb9368e10d58869e73f857a5e42f90";
+                    case 4 -> DEPENDENT_DIGEST;
+                    default -> throw new IllegalArgumentException("No independent dependent oracle for owner count");
+                }
+                : SINGLE_DIGEST;
         if (!digest.equals(expected)) throw new IllegalStateException("Terminal oracle differs: " + digest);
         return digest;
     }
@@ -255,14 +299,20 @@ public final class SearchProfile {
      */
     private static void record(Fixture fixture, Strategy strategy, Counts expected, Path path) throws IOException {
         try (var recording = new Recording()) {
-            recording.enable("jdk.ExecutionSample").withPeriod(Duration.ofMillis(1)).withStackTrace();
+            recording
+                    .enable("jdk.ExecutionSample")
+                    .withPeriod(Duration.ofMillis(1))
+                    .withStackTrace();
             recording.enable("jdk.ObjectAllocationSample").withStackTrace();
             recording.enable(Batch.class).withThreshold(Duration.ZERO).withoutStackTrace();
             recording.start();
             var batch = new Batch();
             batch.begin();
             long until = System.nanoTime() + 3_000_000_000L;
-            do { run(fixture, strategy, expected); batch.operations++; } while (System.nanoTime() < until);
+            do {
+                run(fixture, strategy, expected);
+                batch.operations++;
+            } while (System.nanoTime() < until);
             batch.end();
             batch.commit();
             recording.stop();
@@ -277,9 +327,13 @@ public final class SearchProfile {
     static String category(List<String> frames) {
         if (frames.isEmpty()) return "unknown";
         if (frames.stream().anyMatch(f -> f.equals("dev.samhb.interleave.search.Trace#create"))) return "traceReplay";
-        if (frames.stream().anyMatch(f -> f.startsWith("dev.samhb.interleave.dpor.DporExplorer#lambda$dporDfs$"))) return "coverageLambda";
-        if (frames.stream().anyMatch(f -> f.equals("dev.samhb.interleave.dpor.SleepSet#entries") || f.equals("dev.samhb.interleave.dpor.SleepSet#copy"))) return "coverageAccess";
-        if (frames.stream().anyMatch(f -> f.startsWith("dev.samhb.interleave.dpor.SleepSet#"))) return "sleepOperations";
+        if (frames.stream().anyMatch(f -> f.startsWith("dev.samhb.interleave.dpor.DporExplorer#lambda$dporDfs$")))
+            return "coverageLambda";
+        if (frames.stream()
+                .anyMatch(f -> f.equals("dev.samhb.interleave.dpor.SleepSet#entries")
+                        || f.equals("dev.samhb.interleave.dpor.SleepSet#copy"))) return "coverageAccess";
+        if (frames.stream().anyMatch(f -> f.startsWith("dev.samhb.interleave.dpor.SleepSet#")))
+            return "sleepOperations";
         return "other";
     }
 
@@ -291,7 +345,9 @@ public final class SearchProfile {
      */
     static Map<String, Long> summarize(Path path) throws IOException {
         var events = RecordingFile.readAllEvents(path);
-        var phases = events.stream().filter(e -> e.getEventType().getName().equals("interleave.SearchBatch")).toList();
+        var phases = events.stream()
+                .filter(e -> e.getEventType().getName().equals("interleave.SearchBatch"))
+                .toList();
         if (phases.size() != 1) throw new IllegalStateException("Expected exactly one batch marker");
         var phase = phases.getFirst();
         var totals = new TreeMap<String, Long>();
@@ -301,10 +357,16 @@ public final class SearchProfile {
             boolean execution = name.equals("jdk.ExecutionSample");
             if (!execution && !name.equals("jdk.ObjectAllocationSample")) continue;
             RecordedThread thread = execution ? event.getThread("sampledThread") : event.getThread();
-            if (thread == null || thread.getJavaThreadId() != phase.getThread().getJavaThreadId()
-                    || event.getStartTime().isBefore(phase.getStartTime()) || event.getStartTime().isAfter(phase.getEndTime())) continue;
-            var frames = event.getStackTrace() == null ? List.<String>of() : event.getStackTrace().getFrames().stream()
-                .map(f -> f.getMethod().getType().getName() + "#" + f.getMethod().getName()).toList();
+            if (thread == null
+                    || thread.getJavaThreadId() != phase.getThread().getJavaThreadId()
+                    || event.getStartTime().isBefore(phase.getStartTime())
+                    || event.getStartTime().isAfter(phase.getEndTime())) continue;
+            var frames = event.getStackTrace() == null
+                    ? List.<String>of()
+                    : event.getStackTrace().getFrames().stream()
+                            .map(f -> f.getMethod().getType().getName() + "#"
+                                    + f.getMethod().getName())
+                            .toList();
             String family = category(frames);
             totals.merge((execution ? "executionSamples." : "allocationSamples.") + family, 1L, Long::sum);
             if (!execution) totals.merge("allocationWeight." + family, event.getLong("weight"), Long::sum);
@@ -318,8 +380,13 @@ public final class SearchProfile {
      */
     private static Map<String, String> fingerprints() throws IOException {
         var hashes = new TreeMap<String, String>();
-        for (Class<?> type : List.of(SearchProfile.class, DfsExplorer.class, StaticPorExplorer.class, DporExplorer.class,
-                Trace.class, SleepSet.class)) {
+        for (Class<?> type : List.of(
+                SearchProfile.class,
+                DfsExplorer.class,
+                StaticPorExplorer.class,
+                DporExplorer.class,
+                Trace.class,
+                SleepSet.class)) {
             try (var bytes = type.getResourceAsStream("/" + type.getName().replace('.', '/') + ".class")) {
                 if (bytes == null) throw new IOException("Missing class bytes: " + type.getName());
                 hashes.put(type.getName(), digest(bytes.readAllBytes()));
@@ -333,7 +400,10 @@ public final class SearchProfile {
      * @return lowercase hexadecimal digest
      */
     private static String digest(byte[] bytes) {
-        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)); }
-        catch (NoSuchAlgorithmException e) { throw new IllegalStateException("JDK lacks SHA-256", e); }
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("JDK lacks SHA-256", e);
+        }
     }
 }

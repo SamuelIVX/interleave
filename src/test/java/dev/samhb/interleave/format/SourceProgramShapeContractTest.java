@@ -1,35 +1,40 @@
 /** Required source sections, inclusive shape limits and expected-verdict metadata contracts. */
 package dev.samhb.interleave.format;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.format.registry.RegistryException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class SourceProgramShapeContractTest {
     private final SourceProgramLoader loader = new SourceProgramLoader();
 
     /** A thread cannot substitute for the required first shared declaration. */
-    @Test void requiresASharedDeclarationBeforeThreads() {
+    @Test
+    void requiresASharedDeclarationBeforeThreads() {
         assertRejected(source("thread 0 {}"), "<source>:2:1: syntax: Expected a shared declaration");
     }
 
     /** Empty modeled ownership is rejected before Program construction with a source diagnostic. */
-    @Test void requiresAtLeastOneThread() {
+    @Test
+    void requiresAtLeastOneThread() {
         assertRejected(source("shared int counter = 0;"), "<source>:3:1: syntax: At least one thread is required");
     }
 
     /** The 33rd shared declaration must hit the frontend limit rather than a downstream type error. */
-    @Test void sharedDeclarationOverflowRetainsItsLimitCategoryAndLocation() {
+    @Test
+    void sharedDeclarationOverflowRetainsItsLimitCategoryAndLocation() {
         StringBuilder body = new StringBuilder();
         for (int i = 0; i < 33; i++) body.append("shared int f").append(i).append(" = 0;\n");
         assertRejected(source(body + "thread 0 {}"), "<source>:34:1: limit: At most 32 shared declarations");
     }
 
     /** The ninth local declaration must hit the frontend limit at its own keyword. */
-    @Test void localDeclarationOverflowRetainsItsLimitCategoryAndLocation() {
+    @Test
+    void localDeclarationOverflowRetainsItsLimitCategoryAndLocation() {
         StringBuilder body = new StringBuilder("shared int counter = 0;\n");
         for (int i = 0; i < 9; i++) body.append("local int l").append(i).append(" = 0;\n");
         assertRejected(source(body + "thread 0 {}"), "<source>:11:1: limit: At most 8 local declarations");
@@ -51,7 +56,8 @@ class SourceProgramShapeContractTest {
     }
 
     /** A ninth sequential owner is a limit error rather than an invalid-ID error. */
-    @Test void rejectsTheNinthThreadAtItsId() {
+    @Test
+    void rejectsTheNinthThreadAtItsId() {
         StringBuilder body = new StringBuilder("shared int counter = 0;\n");
         for (int i = 0; i < 9; i++) body.append("thread ").append(i).append(" {}\n");
         assertRejected(source(body.toString()), "<source>:11:8: limit: At most 8 threads");
@@ -69,7 +75,8 @@ class SourceProgramShapeContractTest {
     }
 
     /** Omitting the optional expectation leaves its metadata absent. */
-    @Test void expectedVerdictIsOptional() {
+    @Test
+    void expectedVerdictIsOptional() {
         assertNull(loader.load(source("shared int counter = 0;\nthread 0 {}")).expectedVerdict());
     }
 
@@ -80,8 +87,9 @@ class SourceProgramShapeContractTest {
     @ParameterizedTest
     @ValueSource(strings = {"UNKNOWN", "pass"})
     void rejectsUnsupportedExpectedVerdictsAtTheirToken(String verdict) {
-        assertRejected(source("shared int counter = 0;\nthread 0 {}\nexpected " + verdict + ";"),
-            "<source>:4:10: syntax: Expected a verdict");
+        assertRejected(
+                source("shared int counter = 0;\nthread 0 {}\nexpected " + verdict + ";"),
+                "<source>:4:10: syntax: Expected a verdict");
     }
 
     /**

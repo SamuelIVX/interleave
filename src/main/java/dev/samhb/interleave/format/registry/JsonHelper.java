@@ -31,13 +31,15 @@ public final class JsonHelper {
             throw new RegistryException("Missing required parameter '" + key + "' for " + typeContext);
         }
         if (!elem.isJsonPrimitive() || !elem.getAsJsonPrimitive().isNumber()) {
-            throw new RegistryException("Parameter '" + key + "' for " + typeContext + " must be a number, got: " + elem);
+            throw new RegistryException(
+                    "Parameter '" + key + "' for " + typeContext + " must be a number, got: " + elem);
         }
         // Reject fractional values and out-of-range integers
         Number number = elem.getAsNumber();
         double doubleValue = number.doubleValue();
         if (doubleValue != Math.floor(doubleValue)) {
-            throw new RegistryException("Parameter '" + key + "' for " + typeContext + " must be an integer, got fractional value: " + elem);
+            throw new RegistryException("Parameter '" + key + "' for " + typeContext
+                    + " must be an integer, got fractional value: " + elem);
         }
         long longValue = number.longValue();
         if (longValue < Integer.MIN_VALUE || longValue > Integer.MAX_VALUE) {
@@ -61,7 +63,8 @@ public final class JsonHelper {
             throw new RegistryException("Missing required parameter '" + key + "' for " + typeContext);
         }
         if (!elem.isJsonPrimitive() || !elem.getAsJsonPrimitive().isBoolean()) {
-            throw new RegistryException("Parameter '" + key + "' for " + typeContext + " must be a boolean, got: " + elem);
+            throw new RegistryException(
+                    "Parameter '" + key + "' for " + typeContext + " must be a boolean, got: " + elem);
         }
         return elem.getAsBoolean();
     }
@@ -82,13 +85,15 @@ public final class JsonHelper {
             return defaultValue;
         }
         if (!elem.isJsonPrimitive() || !elem.getAsJsonPrimitive().isNumber()) {
-            throw new RegistryException("Parameter '" + key + "' for " + typeContext + " must be a number, got: " + elem);
+            throw new RegistryException(
+                    "Parameter '" + key + "' for " + typeContext + " must be a number, got: " + elem);
         }
         // Reject fractional values and out-of-range integers
         Number number = elem.getAsNumber();
         double doubleValue = number.doubleValue();
         if (doubleValue != Math.floor(doubleValue)) {
-            throw new RegistryException("Parameter '" + key + "' for " + typeContext + " must be an integer, got fractional value: " + elem);
+            throw new RegistryException("Parameter '" + key + "' for " + typeContext
+                    + " must be an integer, got fractional value: " + elem);
         }
         long longValue = number.longValue();
         if (longValue < Integer.MIN_VALUE || longValue > Integer.MAX_VALUE) {
@@ -118,10 +123,8 @@ public final class JsonHelper {
         // Use getInt to validate the thread parameter properly
         int threadId = getInt(obj, "thread", typeContext);
         if (threadId != owningThreadId) {
-            throw new RegistryException(
-                "Parameter 'thread' for step type '" + typeContext + "' is " + threadId +
-                " but must match owning thread ID " + owningThreadId
-            );
+            throw new RegistryException("Parameter 'thread' for step type '" + typeContext + "' is " + threadId
+                    + " but must match owning thread ID " + owningThreadId);
         }
         return threadId;
     }
@@ -141,7 +144,8 @@ public final class JsonHelper {
             throw new RegistryException("Missing required parameter '" + key + "' for " + typeContext);
         }
         if (!elem.isJsonPrimitive() || !elem.getAsJsonPrimitive().isString()) {
-            throw new RegistryException("Parameter '" + key + "' for " + typeContext + " must be a string, got: " + elem);
+            throw new RegistryException(
+                    "Parameter '" + key + "' for " + typeContext + " must be a string, got: " + elem);
         }
         return elem.getAsString();
     }
@@ -161,7 +165,8 @@ public final class JsonHelper {
             throw new RegistryException("Missing required parameter '" + key + "' for " + typeContext);
         }
         if (!elem.isJsonArray()) {
-            throw new RegistryException("Parameter '" + key + "' for " + typeContext + " must be an array, got: " + elem);
+            throw new RegistryException(
+                    "Parameter '" + key + "' for " + typeContext + " must be an array, got: " + elem);
         }
         return elem.getAsJsonArray();
     }
@@ -181,7 +186,8 @@ public final class JsonHelper {
         }
         JsonElement elem = array.get(index);
         if (!elem.isJsonPrimitive() || !elem.getAsJsonPrimitive().isBoolean()) {
-            throw new RegistryException("Element at index " + index + " for " + typeContext + " must be a boolean, got: " + elem);
+            throw new RegistryException(
+                    "Element at index " + index + " for " + typeContext + " must be a boolean, got: " + elem);
         }
         return elem.getAsBoolean();
     }

@@ -3,9 +3,8 @@ package dev.samhb.interleave.cb;
 
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.search.*;
-import dev.samhb.interleave.state.HashingStateStore;
 import dev.samhb.interleave.state.CanonicalEncoder;
-
+import dev.samhb.interleave.state.HashingStateStore;
 import java.util.*;
 
 /**
@@ -24,7 +23,6 @@ import java.util.*;
 public final class ContextBoundedExplorer {
     /** Creates context bounded explorer with its default configuration. */
     public ContextBoundedExplorer() {}
-
 
     /** The preemption bound used when a caller does not choose one. */
     public static final int DEFAULT_MAX_PREEMPTIONS = 2;
@@ -94,8 +92,12 @@ public final class ContextBoundedExplorer {
      * @throws IllegalArgumentException if {@code maxPreemptions} is negative, or the supplied
      *         store cannot represent it, or a symmetry store is bound to another program, property or strategy
      */
-    public DfsResult explore(Program program, Invariant invariant, StateStore stateStore,
-                             StateVisitor stateVisitor, int maxPreemptions) {
+    public DfsResult explore(
+            Program program,
+            Invariant invariant,
+            StateStore stateStore,
+            StateVisitor stateVisitor,
+            int maxPreemptions) {
         if (maxPreemptions < 0) {
             throw new IllegalArgumentException("maxPreemptions must not be negative");
         }
@@ -105,10 +107,9 @@ public final class ContextBoundedExplorer {
         // return a verdict that looks exhaustive at K but is exhaustive only at the store's
         // capacity, which is exactly the silent unsoundness this class exists to avoid.
         if (store instanceof ApproximateStateStore bitstate && bitstate.maxPreemptions() < maxPreemptions) {
-            throw new IllegalArgumentException(
-                "State store capacity " + bitstate.maxPreemptions()
-                + " is below requested maxPreemptions " + maxPreemptions
-                + "; construct the store as new BitstateStore(size, k, maxPreemptions)");
+            throw new IllegalArgumentException("State store capacity " + bitstate.maxPreemptions()
+                    + " is below requested maxPreemptions " + maxPreemptions
+                    + "; construct the store as new BitstateStore(size, k, maxPreemptions)");
         }
 
         if (store instanceof dev.samhb.interleave.search.CheckedSymmetryStore symmetry) {
@@ -124,8 +125,18 @@ public final class ContextBoundedExplorer {
         incompleteOutcomes = null;
         incompleteEvidence = null;
 
-        dfs(program, program.initialConfiguration(), new ArrayList<>(), new ArrayList<>(), TracePrefix.empty(),
-            -1, 0, maxPreemptions, invariant, store, stateVisitor);
+        dfs(
+                program,
+                program.initialConfiguration(),
+                new ArrayList<>(),
+                new ArrayList<>(),
+                TracePrefix.empty(),
+                -1,
+                0,
+                maxPreemptions,
+                invariant,
+                store,
+                stateVisitor);
 
         emitIncompleteTraceIfNeeded(program, stateVisitor);
 
@@ -146,12 +157,18 @@ public final class ContextBoundedExplorer {
      * @param stateStore visited-position store used for pruning
      * @param stateVisitor optional observer of visited states and emitted traces
      */
-    private void dfs(Program program, Configuration config,
-                     List<Integer> currentThreadIds,
-                     List<StepOutcome> currentOutcomes,
-                     TracePrefix prefix,
-                     int lastThreadId, int currentPreemptions, int maxPreemptions,
-                     Invariant invariant, StateStore stateStore, StateVisitor stateVisitor) {
+    private void dfs(
+            Program program,
+            Configuration config,
+            List<Integer> currentThreadIds,
+            List<StepOutcome> currentOutcomes,
+            TracePrefix prefix,
+            int lastThreadId,
+            int currentPreemptions,
+            int maxPreemptions,
+            Invariant invariant,
+            StateStore stateStore,
+            StateVisitor stateVisitor) {
 
         if (stateStore.isVisited(config, lastThreadId, currentPreemptions)) {
             return;
@@ -165,20 +182,46 @@ public final class ContextBoundedExplorer {
                 stateVisitor.onStateVisited(config, lastThreadId, currentPreemptions);
             } catch (dev.samhb.interleave.LimitExceededException interrupted) {
                 if (program.isSource()) {
-                    stateVisitor.onInterruptedPrefix(config, prefix.trace(program, currentThreadIds, currentOutcomes,
-                        TraceOutcome.INCOMPLETE, null, config, null));
+                    stateVisitor.onInterruptedPrefix(
+                            config,
+                            prefix.trace(
+                                    program,
+                                    currentThreadIds,
+                                    currentOutcomes,
+                                    TraceOutcome.INCOMPLETE,
+                                    null,
+                                    config,
+                                    null));
                 }
                 throw interrupted;
             }
         }
 
         if (invariant != null && !invariant.holds(config.state(), config)) {
-            addTrace(prefix.trace(program, List.copyOf(currentThreadIds), List.copyOf(currentOutcomes), TraceOutcome.VIOLATION, invariant, config, null), stateVisitor);
+            addTrace(
+                    prefix.trace(
+                            program,
+                            List.copyOf(currentThreadIds),
+                            List.copyOf(currentOutcomes),
+                            TraceOutcome.VIOLATION,
+                            invariant,
+                            config,
+                            null),
+                    stateVisitor);
             return;
         }
 
         if (config.allTerminated()) {
-            addTrace(prefix.trace(program, List.copyOf(currentThreadIds), List.copyOf(currentOutcomes), TraceOutcome.COMPLETED, invariant, config, null), stateVisitor);
+            addTrace(
+                    prefix.trace(
+                            program,
+                            List.copyOf(currentThreadIds),
+                            List.copyOf(currentOutcomes),
+                            TraceOutcome.COMPLETED,
+                            invariant,
+                            config,
+                            null),
+                    stateVisitor);
             return;
         }
 
@@ -190,13 +233,13 @@ public final class ContextBoundedExplorer {
         for (int threadId : enabled) {
             int nextPreemptions;
             if (lastThreadId == -1) {
-                nextPreemptions = 0;          // initial thread selection
+                nextPreemptions = 0; // initial thread selection
             } else if (threadId == lastThreadId) {
-                nextPreemptions = currentPreemptions;  // continuation
+                nextPreemptions = currentPreemptions; // continuation
             } else if (lastStillEnabled) {
-                nextPreemptions = currentPreemptions + 1;  // paid preemption
+                nextPreemptions = currentPreemptions + 1; // paid preemption
             } else {
-                nextPreemptions = currentPreemptions;      // forced switch
+                nextPreemptions = currentPreemptions; // forced switch
             }
 
             if (nextPreemptions > maxPreemptions) {
@@ -211,12 +254,32 @@ public final class ContextBoundedExplorer {
                     incompleteOutcomes = List.copyOf(currentOutcomes);
                     int pc = config.programCounters().get(threadId);
                     ExecutedStep source = program.isSource()
-                        ? ((SourceStep) program.threads().get(threadId).steps().get(pc)).metadata(pc) : null;
-                    incompleteEvidence = new CutoffEvidence(CutoffEvidence.Reason.PREEMPTION_BOUND,
-                        threadId, pc, maxPreemptions, null, source == null ? null : source.source(),
-                        source == null ? List.of() : source.expansionPath());
+                            ? ((SourceStep) program.threads()
+                                            .get(threadId)
+                                            .steps()
+                                            .get(pc))
+                                    .metadata(pc)
+                            : null;
+                    incompleteEvidence = new CutoffEvidence(
+                            CutoffEvidence.Reason.PREEMPTION_BOUND,
+                            threadId,
+                            pc,
+                            maxPreemptions,
+                            null,
+                            source == null ? null : source.source(),
+                            source == null ? List.of() : source.expansionPath());
                     // Source partial results must retain this witness even if a later visit interrupts DFS.
-                    if (program.isSource()) addTrace(prefix.trace(program, incompleteThreadIds, incompleteOutcomes, TraceOutcome.INCOMPLETE, null, config, incompleteEvidence), stateVisitor);
+                    if (program.isSource())
+                        addTrace(
+                                prefix.trace(
+                                        program,
+                                        incompleteThreadIds,
+                                        incompleteOutcomes,
+                                        TraceOutcome.INCOMPLETE,
+                                        null,
+                                        config,
+                                        incompleteEvidence),
+                                stateVisitor);
                 }
                 continue;
             }
@@ -224,7 +287,14 @@ public final class ContextBoundedExplorer {
             StepTransition execution = TransitionExecutor.execute(program, config, threadId);
             if (execution.cutoff() != null) {
                 if (emittedCutoffs.add(execution.cutoff())) {
-                    Trace cutoff = prefix.trace(program, currentThreadIds, currentOutcomes, TraceOutcome.INCOMPLETE, invariant, config, execution.cutoff());
+                    Trace cutoff = prefix.trace(
+                            program,
+                            currentThreadIds,
+                            currentOutcomes,
+                            TraceOutcome.INCOMPLETE,
+                            invariant,
+                            config,
+                            execution.cutoff());
                     traces.add(cutoff);
                     if (stateVisitor != null) stateVisitor.onTraceCreated(cutoff);
                 }
@@ -239,18 +309,46 @@ public final class ContextBoundedExplorer {
             nextOutcomes.add(outcome);
 
             if (outcome == StepOutcome.ASSERTION_FAILED) {
-                addTrace(nextPrefix.trace(program, List.copyOf(nextThreadIds), List.copyOf(nextOutcomes), TraceOutcome.VIOLATION, invariant, config, null), stateVisitor);
+                addTrace(
+                        nextPrefix.trace(
+                                program,
+                                List.copyOf(nextThreadIds),
+                                List.copyOf(nextOutcomes),
+                                TraceOutcome.VIOLATION,
+                                invariant,
+                                config,
+                                null),
+                        stateVisitor);
                 continue;
             }
 
             Configuration nextConfig = execution.successor();
 
-            dfs(program, nextConfig, nextThreadIds, nextOutcomes, nextPrefix,
-                threadId, nextPreemptions, maxPreemptions, invariant, stateStore, stateVisitor);
+            dfs(
+                    program,
+                    nextConfig,
+                    nextThreadIds,
+                    nextOutcomes,
+                    nextPrefix,
+                    threadId,
+                    nextPreemptions,
+                    maxPreemptions,
+                    invariant,
+                    stateStore,
+                    stateVisitor);
         }
 
         if (config.isDeadlockCandidate()) {
-            addTrace(prefix.trace(program, List.copyOf(currentThreadIds), List.copyOf(currentOutcomes), TraceOutcome.DEADLOCK, invariant, config, null), stateVisitor);
+            addTrace(
+                    prefix.trace(
+                            program,
+                            List.copyOf(currentThreadIds),
+                            List.copyOf(currentOutcomes),
+                            TraceOutcome.DEADLOCK,
+                            invariant,
+                            config,
+                            null),
+                    stateVisitor);
         }
     }
 
@@ -265,13 +363,19 @@ public final class ContextBoundedExplorer {
             return;
         }
         boolean foundFailure = traces.stream()
-            .anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION
-                || t.outcome() == TraceOutcome.DEADLOCK);
+                .anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION || t.outcome() == TraceOutcome.DEADLOCK);
         if (foundFailure) {
             return;
         }
-        addTrace(Trace.create(program, incompleteThreadIds, incompleteOutcomes, TraceOutcome.INCOMPLETE,
-            null, incompleteEvidence), stateVisitor);
+        addTrace(
+                Trace.create(
+                        program,
+                        incompleteThreadIds,
+                        incompleteOutcomes,
+                        TraceOutcome.INCOMPLETE,
+                        null,
+                        incompleteEvidence),
+                stateVisitor);
     }
 
     /**

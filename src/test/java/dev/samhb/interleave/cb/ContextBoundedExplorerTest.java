@@ -1,25 +1,20 @@
 package dev.samhb.interleave.cb;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.bugs.BugCorpus;
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.search.*;
 import dev.samhb.interleave.state.BitstateStore;
-import org.junit.jupiter.api.Test;
-
 import java.util.*;
-
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 class ContextBoundedExplorerTest {
 
     private static Program twoStepEachThread() {
-        ModelThread t0 = new ModelThread(0, List.of(
-            new WriteFlagStep(0, true),
-            new WriteTurnStep(1)));
-        ModelThread t1 = new ModelThread(1, List.of(
-            new WriteFlagStep(1, true),
-            new WriteTurnStep(0)));
+        ModelThread t0 = new ModelThread(0, List.of(new WriteFlagStep(0, true), new WriteTurnStep(1)));
+        ModelThread t1 = new ModelThread(1, List.of(new WriteFlagStep(1, true), new WriteTurnStep(0)));
         return new Program(PetersonState.of(false, false, 0), List.of(t0, t1));
     }
 
@@ -43,10 +38,12 @@ class ContextBoundedExplorerTest {
         DfsResult k2 = new ContextBoundedExplorer().explore(twoStepEachThread(), null, null, null, 2);
 
         assertTrue(k0.statesExplored() > 0);
-        assertTrue(k0.statesExplored() < k1.statesExplored(),
-            "K=0 (" + k0.statesExplored() + ") should explore less than K=1 (" + k1.statesExplored() + ")");
-        assertTrue(k1.statesExplored() < k2.statesExplored(),
-            "K=1 (" + k1.statesExplored() + ") should explore less than K=2 (" + k2.statesExplored() + ")");
+        assertTrue(
+                k0.statesExplored() < k1.statesExplored(),
+                "K=0 (" + k0.statesExplored() + ") should explore less than K=1 (" + k1.statesExplored() + ")");
+        assertTrue(
+                k1.statesExplored() < k2.statesExplored(),
+                "K=1 (" + k1.statesExplored() + ") should explore less than K=2 (" + k2.statesExplored() + ")");
     }
 
     @Test
@@ -57,9 +54,12 @@ class ContextBoundedExplorerTest {
             Program program = named(name).program();
             long previous = 0;
             for (int k = 0; k <= 4; k++) {
-                long states = new ContextBoundedExplorer().explore(program, null, null, null, k).statesExplored();
-                assertTrue(states >= previous,
-                    name + ": states explored decreased at K=" + k + " (" + previous + " -> " + states + ")");
+                long states = new ContextBoundedExplorer()
+                        .explore(program, null, null, null, k)
+                        .statesExplored();
+                assertTrue(
+                        states >= previous,
+                        name + ": states explored decreased at K=" + k + " (" + previous + " -> " + states + ")");
                 previous = states;
             }
         }
@@ -70,8 +70,7 @@ class ContextBoundedExplorerTest {
         // The very first thread selection has no predecessor, so it must not consume budget:
         // K=0 must still be able to start a program at all.
         DfsResult k0 = new ContextBoundedExplorer().explore(twoStepEachThread(), null, null, null, 0);
-        assertTrue(k0.statesExplored() > 1,
-            "K=0 should still reach more than the initial configuration");
+        assertTrue(k0.statesExplored() > 1, "K=0 should still reach more than the initial configuration");
     }
 
     @Test
@@ -80,18 +79,24 @@ class ContextBoundedExplorerTest {
         // away from a thread that cannot continue. That switch must be free: if it were charged
         // as a preemption, a K=0 search could not drain the remaining thread to completion and
         // would report INCOMPLETE instead.
-        Program program = new Program(DeadlockState.of(false, false), List.of(
-            new ModelThread(0, List.of(
-                new dev.samhb.interleave.bugs.DeadlockWriteFlagStep(0, true),
-                new dev.samhb.interleave.bugs.DeadlockWriteFlagStep(0, false))),
-            new ModelThread(1, List.of(new UnconditionalWaitStep(1, 0)))));
+        Program program = new Program(
+                DeadlockState.of(false, false),
+                List.of(
+                        new ModelThread(
+                                0,
+                                List.of(
+                                        new dev.samhb.interleave.bugs.DeadlockWriteFlagStep(0, true),
+                                        new dev.samhb.interleave.bugs.DeadlockWriteFlagStep(0, false))),
+                        new ModelThread(1, List.of(new UnconditionalWaitStep(1, 0)))));
 
         DfsResult result = new ContextBoundedExplorer().explore(program, null, null, null, 0);
 
-        assertTrue(result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.COMPLETED),
-            "the unblocked thread should still run to completion at K=0");
-        assertFalse(result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.INCOMPLETE),
-            "a forced switch must not consume budget, so K=0 should suffice");
+        assertTrue(
+                result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.COMPLETED),
+                "the unblocked thread should still run to completion at K=0");
+        assertFalse(
+                result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.INCOMPLETE),
+                "a forced switch must not consume budget, so K=0 should suffice");
     }
 
     @Test
@@ -100,12 +105,16 @@ class ContextBoundedExplorerTest {
         // genuinely does require a preemptive switch, so it must NOT be reachable at K=0. If this
         // ever started passing, forced switches would have started being charged as preemption.
         Program program = named("deadlock").program();
-        assertFalse(new ContextBoundedExplorer().explore(program, null, null, null, 0).traces().stream()
-                .anyMatch(t -> t.outcome() == TraceOutcome.DEADLOCK),
-            "this deadlock needs at least one paid preemption");
-        assertTrue(new ContextBoundedExplorer().explore(program, null, null, null, 1).traces().stream()
-                .anyMatch(t -> t.outcome() == TraceOutcome.DEADLOCK),
-            "and should be found once one is available");
+        assertFalse(
+                new ContextBoundedExplorer()
+                        .explore(program, null, null, null, 0).traces().stream()
+                                .anyMatch(t -> t.outcome() == TraceOutcome.DEADLOCK),
+                "this deadlock needs at least one paid preemption");
+        assertTrue(
+                new ContextBoundedExplorer()
+                        .explore(program, null, null, null, 1).traces().stream()
+                                .anyMatch(t -> t.outcome() == TraceOutcome.DEADLOCK),
+                "and should be found once one is available");
     }
 
     // --- Violation detection -------------------------------------------------------
@@ -115,9 +124,10 @@ class ContextBoundedExplorerTest {
         for (String name : List.of("lost-update", "double-checked-locking", "torn-counter")) {
             BenchmarkProgram program = named(name);
             DfsResult result = new ContextBoundedExplorer()
-                .explore(program.program(), program.invariant().orElse(null), null, null, 3);
-            assertTrue(result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION),
-                name + " should yield a violation at K=3");
+                    .explore(program.program(), program.invariant().orElse(null), null, null, 3);
+            assertTrue(
+                    result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION),
+                    name + " should yield a violation at K=3");
         }
     }
 
@@ -128,10 +138,12 @@ class ContextBoundedExplorerTest {
         Program program = named("peterson").program();
         DfsResult result = new ContextBoundedExplorer().explore(program, null, null, null, 1);
 
-        assertTrue(result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.INCOMPLETE),
-            "a bounded search that ran out of budget must report INCOMPLETE, not a pass");
-        assertFalse(result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION),
-            "peterson is correct, so no violation may be reported");
+        assertTrue(
+                result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.INCOMPLETE),
+                "a bounded search that ran out of budget must report INCOMPLETE, not a pass");
+        assertFalse(
+                result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION),
+                "peterson is correct, so no violation may be reported");
     }
 
     @Test
@@ -141,8 +153,9 @@ class ContextBoundedExplorerTest {
         Program program = named("peterson").program();
         DfsResult result = new ContextBoundedExplorer().explore(program, null, null, null, 12);
 
-        assertFalse(result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.INCOMPLETE),
-            "with a bound above the program's needs, nothing should be pruned");
+        assertFalse(
+                result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.INCOMPLETE),
+                "with a bound above the program's needs, nothing should be pruned");
         assertTrue(result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.COMPLETED));
     }
 
@@ -156,13 +169,12 @@ class ContextBoundedExplorerTest {
         DfsResult result = new ContextBoundedExplorer().explore(program, null, null, null, 0);
 
         Trace incomplete = result.traces().stream()
-            .filter(t -> t.outcome() == TraceOutcome.INCOMPLETE)
-            .findFirst()
-            .orElse(null);
+                .filter(t -> t.outcome() == TraceOutcome.INCOMPLETE)
+                .findFirst()
+                .orElse(null);
         assertNotNull(incomplete, "expected an INCOMPLETE trace at K=0");
         assertFalse(incomplete.threadIds().isEmpty(), "INCOMPLETE trace must carry a real schedule");
-        assertEquals(incomplete.threadIds().size(), incomplete.outcomes().size(),
-            "Trace requires equal-length lists");
+        assertEquals(incomplete.threadIds().size(), incomplete.outcomes().size(), "Trace requires equal-length lists");
     }
 
     @Test
@@ -170,17 +182,19 @@ class ContextBoundedExplorerTest {
         Program program = named("lost-update").program();
         Trace first = incompleteTraceFor(program, 0);
         for (int i = 0; i < 5; i++) {
-            assertEquals(first.threadIds(), incompleteTraceFor(program, 0).threadIds(),
-                "INCOMPLETE trace must not depend on hash iteration order");
+            assertEquals(
+                    first.threadIds(),
+                    incompleteTraceFor(program, 0).threadIds(),
+                    "INCOMPLETE trace must not depend on hash iteration order");
         }
     }
 
     private static Trace incompleteTraceFor(Program program, int k) {
         DfsResult result = new ContextBoundedExplorer().explore(program, null, null, null, k);
         return result.traces().stream()
-            .filter(t -> t.outcome() == TraceOutcome.INCOMPLETE)
-            .findFirst()
-            .orElse(null);
+                .filter(t -> t.outcome() == TraceOutcome.INCOMPLETE)
+                .findFirst()
+                .orElse(null);
     }
 
     @Test
@@ -188,11 +202,12 @@ class ContextBoundedExplorerTest {
         // Once there is a violation to reproduce, the pruned region is irrelevant.
         BenchmarkProgram program = named("lost-update");
         DfsResult result = new ContextBoundedExplorer()
-            .explore(program.program(), program.invariant().orElse(null), null, null, 3);
+                .explore(program.program(), program.invariant().orElse(null), null, null, 3);
 
         assertTrue(result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION));
-        assertFalse(result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.INCOMPLETE),
-            "a run that found a violation must not also report INCOMPLETE");
+        assertFalse(
+                result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.INCOMPLETE),
+                "a run that found a violation must not also report INCOMPLETE");
     }
 
     @Test
@@ -200,8 +215,8 @@ class ContextBoundedExplorerTest {
         Program program = named("lost-update").program();
         DfsResult result = new ContextBoundedExplorer().explore(program, null, null, null, 0);
         long incompleteCount = result.traces().stream()
-            .filter(t -> t.outcome() == TraceOutcome.INCOMPLETE)
-            .count();
+                .filter(t -> t.outcome() == TraceOutcome.INCOMPLETE)
+                .count();
         assertTrue(incompleteCount <= 1, "expected at most one INCOMPLETE trace, got " + incompleteCount);
     }
 
@@ -214,8 +229,10 @@ class ContextBoundedExplorerTest {
         DfsResult first = explorer.explore(program, null, null, null, 0);
         DfsResult second = explorer.explore(program, null, null, null, 0);
 
-        assertEquals(first.statesExplored(), second.statesExplored(),
-            "a repeated search on the same explorer must be identical");
+        assertEquals(
+                first.statesExplored(),
+                second.statesExplored(),
+                "a repeated search on the same explorer must be identical");
         assertEquals(first.traces().size(), second.traces().size());
     }
 
@@ -227,11 +244,15 @@ class ContextBoundedExplorerTest {
         // explored with more budget remaining, so a deeper search must skip it. Asserting the
         // actual bound ordering rather than merely "some states were explored".
         Program program = named("peterson").program();
-        long atK0 = new ContextBoundedExplorer().explore(program, null, null, null, 0).statesExplored();
-        long atK3 = new ContextBoundedExplorer().explore(program, null, null, null, 3).statesExplored();
+        long atK0 = new ContextBoundedExplorer()
+                .explore(program, null, null, null, 0)
+                .statesExplored();
+        long atK3 = new ContextBoundedExplorer()
+                .explore(program, null, null, null, 3)
+                .statesExplored();
 
-        assertTrue(atK3 > atK0 * 2,
-            "a deeper bound must reach substantially further; got K=0:" + atK0 + " K=3:" + atK3);
+        assertTrue(
+                atK3 > atK0 * 2, "a deeper bound must reach substantially further; got K=0:" + atK0 + " K=3:" + atK3);
     }
 
     @Test
@@ -242,13 +263,15 @@ class ContextBoundedExplorerTest {
         Program program = named("peterson").program();
         for (int k : new int[] {0, 1, 2}) {
             DfsResult exact = new ContextBoundedExplorer()
-                .explore(program, null, new dev.samhb.interleave.state.HashingStateStore(), null, k);
-            DfsResult bitstate = new ContextBoundedExplorer()
-                .explore(program, null, new BitstateStore(1_000_003, 4, k), null, k);
+                    .explore(program, null, new dev.samhb.interleave.state.HashingStateStore(), null, k);
+            DfsResult bitstate =
+                    new ContextBoundedExplorer().explore(program, null, new BitstateStore(1_000_003, 4, k), null, k);
 
-            assertEquals(exact.statesExplored(), bitstate.statesExplored(),
-                "stores disagree at K=" + k + " (exact=" + exact.statesExplored()
-                + " bitstate=" + bitstate.statesExplored() + ")");
+            assertEquals(
+                    exact.statesExplored(),
+                    bitstate.statesExplored(),
+                    "stores disagree at K=" + k + " (exact=" + exact.statesExplored() + " bitstate="
+                            + bitstate.statesExplored() + ")");
         }
     }
 
@@ -312,11 +335,14 @@ class ContextBoundedExplorerTest {
         BitstateStore store = new BitstateStore(64, numHashFunctions, 2);
         DfsResult result = new ContextBoundedExplorer().explore(program, null, store, null, 2);
 
-        assertTrue(result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.DEADLOCK),
-            "at 64 bits with " + label + " the filter must still surface the deadlock; if it does "
-                + "not, the hash is colliding badly enough that the search prunes states it must "
-                + "examine, and the tool would silently miss real bugs (traces="
-                + result.traces().stream().map(t -> String.valueOf(t.outcome())).toList() + ")");
+        assertTrue(
+                result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.DEADLOCK),
+                "at 64 bits with " + label + " the filter must still surface the deadlock; if it does "
+                        + "not, the hash is colliding badly enough that the search prunes states it must "
+                        + "examine, and the tool would silently miss real bugs (traces="
+                        + result.traces().stream()
+                                .map(t -> String.valueOf(t.outcome()))
+                                .toList() + ")");
     }
 
     @Test
@@ -331,8 +357,9 @@ class ContextBoundedExplorerTest {
         BitstateStore store = new BitstateStore(1_000_003, 4, 2);
         Program program = twoStepEachThread();
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-            () -> new ContextBoundedExplorer().explore(program, null, store, null, 3));
+        IllegalArgumentException e = assertThrows(
+                IllegalArgumentException.class,
+                () -> new ContextBoundedExplorer().explore(program, null, store, null, 3));
         assertTrue(e.getMessage().contains("BitstateStore"), e.getMessage());
     }
 
@@ -346,8 +373,9 @@ class ContextBoundedExplorerTest {
     @Test
     void negativeBound_throws() {
         Program program = twoStepEachThread();
-        assertThrows(IllegalArgumentException.class,
-            () -> new ContextBoundedExplorer().explore(program, null, null, null, -1));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new ContextBoundedExplorer().explore(program, null, null, null, -1));
     }
 
     @Test
@@ -364,9 +392,9 @@ class ContextBoundedExplorerTest {
         };
         DfsResult result = new ContextBoundedExplorer().explore(program, null, null, counting, 4);
         assertTrue(count[0] > 0, "visitor should be notified during a bounded search");
-        assertEquals(result.statesExplored(), count[0],
-            "the 3-arg callback must fire once per state, matching statesExplored");
+        assertEquals(
+                result.statesExplored(),
+                count[0],
+                "the 3-arg callback must fire once per state, matching statesExplored");
     }
-
-
 }

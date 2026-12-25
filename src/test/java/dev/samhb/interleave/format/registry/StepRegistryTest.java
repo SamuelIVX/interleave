@@ -1,12 +1,11 @@
 /** Typed step construction, compatibility and preserved thread references. */
 package dev.samhb.interleave.format.registry;
 
-import dev.samhb.interleave.core.Step;
-import org.junit.jupiter.api.Test;
-
-import java.util.Set;
-
 import static org.junit.jupiter.api.Assertions.*;
+
+import dev.samhb.interleave.core.Step;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
 
 class StepRegistryTest {
 
@@ -51,8 +50,7 @@ class StepRegistryTest {
         com.google.gson.JsonObject json = new com.google.gson.JsonObject();
         json.addProperty("type", "unknown_step");
 
-        RegistryException ex = assertThrows(RegistryException.class,
-            () -> registry.create(json, 0));
+        RegistryException ex = assertThrows(RegistryException.class, () -> registry.create(json, 0));
         assertTrue(ex.getMessage().contains("Unknown step type"));
     }
 
@@ -62,8 +60,7 @@ class StepRegistryTest {
         json.addProperty("type", "write_turn");
         // missing required "value" param
 
-        RegistryException ex = assertThrows(RegistryException.class,
-            () -> registry.create(json, 0));
+        RegistryException ex = assertThrows(RegistryException.class, () -> registry.create(json, 0));
         assertTrue(ex.getMessage().contains("value"));
     }
 
@@ -108,8 +105,8 @@ class StepRegistryTest {
 
     @Test
     void validateCompatibility_crossCompatibility_throws() {
-        RegistryException ex = assertThrows(RegistryException.class,
-            () -> registry.validateCompatibility("write_counter", "peterson"));
+        RegistryException ex = assertThrows(
+                RegistryException.class, () -> registry.validateCompatibility("write_counter", "peterson"));
         assertTrue(ex.getMessage().contains("not compatible"));
     }
 
@@ -163,8 +160,7 @@ class StepRegistryTest {
         json.addProperty("type", "read_counter");
         json.addProperty("thread", 5); // Doesn't match owning thread ID 0
 
-        RegistryException ex = assertThrows(RegistryException.class,
-            () -> registry.create(json, 0));
+        RegistryException ex = assertThrows(RegistryException.class, () -> registry.create(json, 0));
         assertTrue(ex.getMessage().contains("thread"));
     }
 
@@ -177,7 +173,10 @@ class StepRegistryTest {
         // Note: other validation happens at load time, not in StepRegistry directly
         // The registry doesn't know thread count, so it doesn't validate 'other' here
         Step step = registry.create(json, 0);
-        assertEquals(Set.of(dev.samhb.interleave.core.MemoryLocation.of("flag[5]"),
-            dev.samhb.interleave.core.MemoryLocation.of("turn")), step.reads());
+        assertEquals(
+                Set.of(
+                        dev.samhb.interleave.core.MemoryLocation.of("flag[5]"),
+                        dev.samhb.interleave.core.MemoryLocation.of("turn")),
+                step.reads());
     }
 }

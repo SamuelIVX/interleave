@@ -7,8 +7,7 @@ import java.util.Map;
 import java.util.Set;
 
 /** Only built-in stores can provide source certification and canonical owner mapping. */
-public sealed interface CheckedSymmetryStore extends StateStore
-        permits SymmetryStateStore, BitstateSymmetryStateStore {
+public sealed interface CheckedSymmetryStore extends StateStore permits SymmetryStateStore, BitstateSymmetryStateStore {
     /** Rejects a different run before traversal invokes callbacks.
      * @param program exact bound source program
      * @param invariant exact bound compiler property, or null

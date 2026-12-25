@@ -18,7 +18,10 @@ final class SourceProperty implements DiagnosticInvariant {
      * @param reads complete conservative observed locations, copied immutably
      */
     SourceProperty(Expr expression, boolean always, SourceLocation span, Set<MemoryLocation> reads) {
-        this.expression = expression; this.always = always; this.span = span; this.reads = Set.copyOf(reads);
+        this.expression = expression;
+        this.always = always;
+        this.span = span;
+        this.reads = Set.copyOf(reads);
     }
     /** Returns detailed false-predicate or runtime error evidence only at observation points.
      * @param state dynamic shared state at the observation boundary
@@ -29,21 +32,27 @@ final class SourceProperty implements DiagnosticInvariant {
     public FailureEvidence failure(SharedState state, Configuration config) {
         if (!always && !config.allTerminated()) return null;
         try {
-            return Evaluator.eval(expression, (DynamicState) state, 0).asBool() ? null
-                : new FailureEvidence(FailureEvidence.Kind.INVARIANT, FailureEvidence.Phase.PROPERTY, span, null);
+            return Evaluator.eval(expression, (DynamicState) state, 0).asBool()
+                    ? null
+                    : new FailureEvidence(FailureEvidence.Kind.INVARIANT, FailureEvidence.Phase.PROPERTY, span, null);
         } catch (Evaluator.EvalException | IndexOutOfBoundsException e) {
             FailureEvidence.Category category = Evaluator.failureCategory(e);
-            return new FailureEvidence(FailureEvidence.Kind.RUNTIME_ERROR, FailureEvidence.Phase.PROPERTY, span, category);
+            return new FailureEvidence(
+                    FailureEvidence.Kind.RUNTIME_ERROR, FailureEvidence.Phase.PROPERTY, span, category);
         }
     }
     /** Returns state-only observations for always properties; final timing uses its separate contract.
      * @return state-only observations for always properties, or unknown for final timing
      */
     @Override
-    public Optional<Set<MemoryLocation>> observedLocations() { return always ? Optional.of(reads) : Optional.empty(); }
+    public Optional<Set<MemoryLocation>> observedLocations() {
+        return always ? Optional.of(reads) : Optional.empty();
+    }
     /** Returns complete final-expression reads with all-termination as the only observation gate.
      * @return immutable final reads, or unknown when this property is always-timed
      */
     @Override
-    public Optional<Set<MemoryLocation>> finalObservedLocations() { return always ? Optional.empty() : Optional.of(reads); }
+    public Optional<Set<MemoryLocation>> finalObservedLocations() {
+        return always ? Optional.empty() : Optional.of(reads);
+    }
 }

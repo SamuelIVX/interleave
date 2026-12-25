@@ -1,27 +1,24 @@
 /** Constructor validation distinguishes a missing thread list from an already completed thread. */
 package dev.samhb.interleave.core;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramConstructorContractTest {
     /** Both public overloads reject an empty owner list rather than constructing a zero-thread model. */
     @Test
     void constructorsRejectEmptyThreadLists() {
-        assertThrows(IllegalArgumentException.class,
-            () -> new Program(new CounterState(0), List.of()));
-        assertThrows(IllegalArgumentException.class,
-            () -> new Program(new CounterState(0), List.of(), "a".repeat(64)));
+        assertThrows(IllegalArgumentException.class, () -> new Program(new CounterState(0), List.of()));
+        assertThrows(IllegalArgumentException.class, () -> new Program(new CounterState(0), List.of(), "a".repeat(64)));
     }
 
     /** A null owner list retains the documented validation exception for both overloads. */
     @Test
     void constructorsRejectNullThreadLists() {
-        assertThrows(IllegalArgumentException.class,
-            () -> new Program(new CounterState(0), null));
-        assertThrows(IllegalArgumentException.class,
-            () -> new Program(new CounterState(0), null, "a".repeat(64)));
+        assertThrows(IllegalArgumentException.class, () -> new Program(new CounterState(0), null));
+        assertThrows(IllegalArgumentException.class, () -> new Program(new CounterState(0), null, "a".repeat(64)));
     }
 
     /** Initial state validation applies even when the owner list itself is valid. */
@@ -29,8 +26,7 @@ class ProgramConstructorContractTest {
     void constructorsRejectNullInitialStates() {
         var threads = List.of(new ModelThread(0, List.of()));
         assertThrows(IllegalArgumentException.class, () -> new Program(null, threads));
-        assertThrows(IllegalArgumentException.class,
-            () -> new Program(null, threads, "a".repeat(64)));
+        assertThrows(IllegalArgumentException.class, () -> new Program(null, threads, "a".repeat(64)));
     }
 
     /** An existing owner with no actions is valid and initially completed, rather than deadlocked. */

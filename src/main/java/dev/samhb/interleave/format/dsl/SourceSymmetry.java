@@ -27,8 +27,10 @@ public final class SourceSymmetry {
             throw new IllegalArgumentException("Symmetry requires a trusted DynamicState input and initial snapshot");
         }
         boolean source = program.isSource();
-        if (invariant != null && (source ? !(invariant instanceof SourceProperty) : !(invariant instanceof DslInvariant))) {
-            throw new IllegalArgumentException("Symmetry requires a trusted shared-state property; custom callbacks are unsupported");
+        if (invariant != null
+                && (source ? !(invariant instanceof SourceProperty) : !(invariant instanceof DslInvariant))) {
+            throw new IllegalArgumentException(
+                    "Symmetry requires a trusted shared-state property; custom callbacks are unsupported");
         }
         if (program.threadCount() > 8) {
             throw new IllegalArgumentException("Symmetry requires matching owner counts from 1 through 8");
@@ -56,14 +58,17 @@ public final class SourceSymmetry {
                     nodes += instruction.symmetryNodes();
                     if (nodes > 5000) throw new IllegalArgumentException("Declarative symmetry exceeds 5000 AST nodes");
                 } else {
-                    throw new IllegalArgumentException("Symmetry requires a single trusted instruction family in every owner");
+                    throw new IllegalArgumentException(
+                            "Symmetry requires a single trusted instruction family in every owner");
                 }
                 eligible &= shape != null;
                 instructions.add(shape);
             }
             shapes.add(eligible ? List.copyOf(instructions) : null);
         }
-        if (!source && invariant instanceof DslInvariant property && nodes + property.symmetryNodes(declaration) > 5000) {
+        if (!source
+                && invariant instanceof DslInvariant property
+                && nodes + property.symmetryNodes(declaration) > 5000) {
             throw new IllegalArgumentException("Declarative symmetry exceeds 5000 AST nodes including its property");
         }
         DynamicState state = (DynamicState) program.initialConfiguration().state();
@@ -77,7 +82,10 @@ public final class SourceSymmetry {
                 candidates.computeIfAbsent(shape, ignored -> new ArrayList<>()).add(owner);
             }
         }
-        List<List<Integer>> groups = candidates.values().stream().filter(group -> group.size() > 1).map(List::copyOf).toList();
+        List<List<Integer>> groups = candidates.values().stream()
+                .filter(group -> group.size() > 1)
+                .map(List::copyOf)
+                .toList();
         if (groups.isEmpty()) throw new IllegalArgumentException("Symmetry found no interchangeable thread group");
         return groups;
     }
@@ -90,11 +98,15 @@ public final class SourceSymmetry {
     private static List<Object> initialLocals(DynamicState state, int owner) {
         List<Object> values = new ArrayList<>();
         for (LocalDecl local : state.decl().locals()) {
-            values.add(switch (local.type()) {
-                case INT -> state.getLocalInt(owner, local.name());
-                case BOOL -> state.getLocalBool(owner, local.name());
-                case INT_ARRAY -> Arrays.stream(state.getLocalArray(owner, local.name())).boxed().toList();
-            });
+            values.add(
+                    switch (local.type()) {
+                        case INT -> state.getLocalInt(owner, local.name());
+                        case BOOL -> state.getLocalBool(owner, local.name());
+                        case INT_ARRAY ->
+                            Arrays.stream(state.getLocalArray(owner, local.name()))
+                                    .boxed()
+                                    .toList();
+                    });
         }
         return List.copyOf(values);
     }

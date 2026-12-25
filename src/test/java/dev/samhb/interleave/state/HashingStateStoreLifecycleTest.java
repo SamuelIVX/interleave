@@ -1,6 +1,8 @@
 /** Exact-store lifecycle, collision and canonical byte-domain visitation contracts. */
 package dev.samhb.interleave.state;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.bugs.BugCorpus;
 import dev.samhb.interleave.core.Configuration;
 import dev.samhb.interleave.core.CounterState;
@@ -9,8 +11,6 @@ import dev.samhb.interleave.core.SharedState;
 import dev.samhb.interleave.core.Step;
 import dev.samhb.interleave.core.StepOutcome;
 import dev.samhb.interleave.search.StateStore;
-import org.junit.jupiter.api.Test;
-
 import java.io.DataOutput;
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -20,8 +20,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 /**
  * Lifecycle, reporting and canonical byte-domain contracts for {@link HashingStateStore}. Specs 12.02 and 19.
@@ -54,11 +53,13 @@ class HashingStateStoreLifecycleTest {
         for (int value = Byte.MIN_VALUE; value <= Byte.MAX_VALUE; value++) {
             ByteState state = new ByteState((byte) value);
             Configuration config = Configuration.initial(state, threads);
-            assertDoesNotThrow(() -> {
-                assertFalse(store.isVisited(config));
-                store.markVisited(config);
-                assertTrue(store.isVisited(Configuration.initial(state.deepCopy(), threads)));
-            }, "ordinary canonical byte " + value);
+            assertDoesNotThrow(
+                    () -> {
+                        assertFalse(store.isVisited(config));
+                        store.markVisited(config);
+                        assertTrue(store.isVisited(Configuration.initial(state.deepCopy(), threads)));
+                    },
+                    "ordinary canonical byte " + value);
         }
         assertEquals(256, store.size());
     }
@@ -70,16 +71,19 @@ class HashingStateStoreLifecycleTest {
         List<ModelThread> threads = List.of(new ModelThread(0, List.of()));
         for (int value = Byte.MIN_VALUE; value <= Byte.MAX_VALUE; value++) {
             Configuration config = Configuration.initial(new ByteState((byte) value), threads);
-            assertDoesNotThrow(() -> {
-                assertFalse(store.isVisited(config, 0, 2));
-                store.markVisited(config, 0, 2);
-                assertTrue(store.isVisited(Configuration.initial(config.state().deepCopy(), threads), 0, 2));
-                assertTrue(store.isVisited(config, 0, 3));
-                assertFalse(store.isVisited(config, 0, 1));
-                assertFalse(store.isVisited(config, -1, 2));
-                store.markVisited(config, 0, 1);
-                assertTrue(store.isVisited(config, 0, 1));
-            }, "bounded canonical byte " + value);
+            assertDoesNotThrow(
+                    () -> {
+                        assertFalse(store.isVisited(config, 0, 2));
+                        store.markVisited(config, 0, 2);
+                        assertTrue(store.isVisited(
+                                Configuration.initial(config.state().deepCopy(), threads), 0, 2));
+                        assertTrue(store.isVisited(config, 0, 3));
+                        assertFalse(store.isVisited(config, 0, 1));
+                        assertFalse(store.isVisited(config, -1, 2));
+                        store.markVisited(config, 0, 1);
+                        assertTrue(store.isVisited(config, 0, 1));
+                    },
+                    "bounded canonical byte " + value);
         }
         assertEquals(256, store.preemptionEntryCount());
     }
@@ -134,10 +138,10 @@ class HashingStateStoreLifecycleTest {
 
         assertEquals(0, store.size(), "size() must be 0 after clear()");
         assertEquals(0, store.preemptionEntryCount(), "preemptionEntryCount() must be 0 after clear()");
-        assertFalse(store.isVisited(plain),
-            "a state marked before clear() must not be reported visited afterwards");
-        assertFalse(store.isVisited(costed, 0, 3),
-            "a (config, thread) pair marked before clear() must not be reported visited afterwards");
+        assertFalse(store.isVisited(plain), "a state marked before clear() must not be reported visited afterwards");
+        assertFalse(
+                store.isVisited(costed, 0, 3),
+                "a (config, thread) pair marked before clear() must not be reported visited afterwards");
 
         // And the store must behave as new, not merely report zero: re-marking and re-querying has to
         // work, which fails if clear() left the prefilter and the exact set out of step with each other.
@@ -201,12 +205,15 @@ class HashingStateStoreLifecycleTest {
         StateStore copy = original.freshCopy();
 
         // The copy starts empty on both paths, despite a source that holds one of each.
-        assertFalse(copy.isVisited(onlyInOriginal),
-            "the copy inherited a plain mark from the original it was copied from");
-        assertFalse(copy.isVisited(costedInOriginal, 1, 4),
-            "the copy inherited a preemption-aware mark from the original it was copied from");
-        assertEquals(0, ((HashingStateStore) copy).preemptionEntryCount(),
-            "the copy inherited preemption entries from the original");
+        assertFalse(
+                copy.isVisited(onlyInOriginal), "the copy inherited a plain mark from the original it was copied from");
+        assertFalse(
+                copy.isVisited(costedInOriginal, 1, 4),
+                "the copy inherited a preemption-aware mark from the original it was copied from");
+        assertEquals(
+                0,
+                ((HashingStateStore) copy).preemptionEntryCount(),
+                "the copy inherited preemption entries from the original");
         assertEquals(0, ((HashingStateStore) copy).size(), "the copy inherited plain states");
 
         // Now mark the copy on both paths and confirm nothing flows back.
@@ -219,22 +226,23 @@ class HashingStateStoreLifecycleTest {
         assertTrue(original.isVisited(costedInOriginal, 1, 4), "original lost its own costed mark");
 
         assertFalse(original.isVisited(onlyInCopy), "a plain mark in the copy leaked into the original");
-        assertFalse(original.isVisited(costedInCopy, 0, 2),
-            "a preemption-aware mark in the copy leaked into the original");
+        assertFalse(
+                original.isVisited(costedInCopy, 0, 2), "a preemption-aware mark in the copy leaked into the original");
         assertFalse(copy.isVisited(onlyInOriginal), "a plain mark in the original leaked into the copy");
-        assertFalse(copy.isVisited(costedInOriginal, 1, 4),
-            "a preemption-aware mark in the original leaked into the copy");
+        assertFalse(
+                copy.isVisited(costedInOriginal, 1, 4), "a preemption-aware mark in the original leaked into the copy");
 
         assertEquals(1, original.size(), "the original must hold exactly its own plain mark");
-        assertEquals(1, original.preemptionEntryCount(),
-            "the original must hold exactly its own preemption entry");
+        assertEquals(1, original.preemptionEntryCount(), "the original must hold exactly its own preemption entry");
         // freshCopy() is typed as the StateStore interface, which exposes no size(); the returned
         // instance is a HashingStateStore, and asserting instanceof makes the casts above safe and
         // turns this into a check on the concrete bookkeeping rather than the interface alone.
         assertInstanceOf(HashingStateStore.class, copy, "freshCopy() must return a HashingStateStore");
         assertEquals(1, ((HashingStateStore) copy).size(), "the copy must hold exactly its own plain mark");
-        assertEquals(1, ((HashingStateStore) copy).preemptionEntryCount(),
-            "the copy must hold exactly its own preemption entry");
+        assertEquals(
+                1,
+                ((HashingStateStore) copy).preemptionEntryCount(),
+                "the copy must hold exactly its own preemption entry");
     }
 
     // ---------------------------------------------------------------- R4 — isVisited exactness
@@ -273,19 +281,24 @@ class HashingStateStoreLifecycleTest {
         // The pair must genuinely collide, or the test silently stops reaching L39 and passes for the
         // wrong reason — exactly the failure that makes prefilter-guarded mutants so persistent.
         // List hashing is 961 + 31*t0 + t1, so [0,31] and [1,0] both hash to 992.
-        assertEquals(List.of(0, 31).hashCode(), List.of(1, 0).hashCode(),
-            "precondition: the two counter lists must collide on hash");
-        assertNotEquals(List.of(0, 31).toString(), List.of(1, 0).toString(),
-            "precondition: the two counter lists must differ in the key's text");
+        assertEquals(
+                List.of(0, 31).hashCode(),
+                List.of(1, 0).hashCode(),
+                "precondition: the two counter lists must collide on hash");
+        assertNotEquals(
+                List.of(0, 31).toString(),
+                List.of(1, 0).toString(),
+                "precondition: the two counter lists must differ in the key's text");
 
         store.markVisited(marked);
         assertTrue(store.isVisited(marked), "precondition: the marked configuration must be reported visited");
 
         // The marked configuration's hash is now in the prefilter, and the unseen one shares it, so
         // isVisited reaches L39 rather than short-circuiting at the prefilter.
-        assertFalse(store.isVisited(unseen),
-            "a configuration that collides on hash but was never marked must not be reported visited; "
-                + "isVisited is exact and the hash is only an optimisation");
+        assertFalse(
+                store.isVisited(unseen),
+                "a configuration that collides on hash but was never marked must not be reported visited; "
+                        + "isVisited is exact and the hash is only an optimisation");
     }
 
     /**
@@ -300,24 +313,24 @@ class HashingStateStoreLifecycleTest {
     @Test
     void isVisited_neverReportsAnUnmarkedConfigurationAsVisited() {
         for (var program : BugCorpus.all()) {
-            List<Configuration> reachable = reachableConfigurations(program.program().threads(),
-                program.program().initialConfiguration());
+            List<Configuration> reachable = reachableConfigurations(
+                    program.program().threads(), program.program().initialConfiguration());
 
             HashingStateStore store = new HashingStateStore();
             for (Configuration config : reachable) {
-                assertFalse(store.isVisited(config),
-                    program.name() + ": " + config.programCounters()
-                        + " must not be reported visited before it is marked");
+                assertFalse(
+                        store.isVisited(config),
+                        program.name() + ": " + config.programCounters()
+                                + " must not be reported visited before it is marked");
                 store.markVisited(config);
-                assertTrue(store.isVisited(config),
-                    program.name() + ": " + config.programCounters()
-                        + " must be reported visited once marked");
+                assertTrue(
+                        store.isVisited(config),
+                        program.name() + ": " + config.programCounters() + " must be reported visited once marked");
             }
 
             // An unmarked configuration built from a state no walk visited.
             Configuration stranger = configurationAt(new CounterState(101), 1, 0);
-            assertFalse(store.isVisited(stranger),
-                "a configuration never marked must never be reported visited");
+            assertFalse(store.isVisited(stranger), "a configuration never marked must never be reported visited");
         }
     }
 
@@ -350,18 +363,22 @@ class HashingStateStoreLifecycleTest {
 
         // Same pair, higher budget: subsumed by the recorded minimum, so still one entry.
         store.markVisited(first, 0, 9);
-        assertEquals(3, store.preemptionEntryCount(),
-            "re-marking the same (config, thread) at a higher budget must not add an entry");
+        assertEquals(
+                3,
+                store.preemptionEntryCount(),
+                "re-marking the same (config, thread) at a higher budget must not add an entry");
 
         // Same pair, lower budget: replaces the minimum, still one entry.
         store.markVisited(first, 0, 1);
-        assertEquals(3, store.preemptionEntryCount(),
-            "re-marking the same (config, thread) at a lower budget must not add an entry");
+        assertEquals(
+                3,
+                store.preemptionEntryCount(),
+                "re-marking the same (config, thread) at a lower budget must not add an entry");
 
         // The single-argument API shares none of this bookkeeping.
         store.markVisited(first);
-        assertEquals(3, store.preemptionEntryCount(),
-            "markVisited(config) must not touch the preemption-aware entry count");
+        assertEquals(
+                3, store.preemptionEntryCount(), "markVisited(config) must not touch the preemption-aware entry count");
         assertEquals(1, store.size(), "markVisited(config) must count as one visited state");
     }
 
@@ -396,13 +413,19 @@ class HashingStateStoreLifecycleTest {
         /** Returns an equal independent value state.
          * @return a fresh state with the same modeled byte
          */
-        @Override public SharedState deepCopy() { return new ByteState(value); }
+        @Override
+        public SharedState deepCopy() {
+            return new ByteState(value);
+        }
 
         /** Writes the complete modeled value.
          * @param out canonical byte sink
          * @throws IOException if the sink cannot accept the byte
          */
-        @Override public void encodeTo(DataOutput out) throws IOException { out.writeByte(value); }
+        @Override
+        public void encodeTo(DataOutput out) throws IOException {
+            out.writeByte(value);
+        }
     }
 
     // ---------------------------------------------------------------- helpers
@@ -422,8 +445,7 @@ class HashingStateStoreLifecycleTest {
      * @param initial the seed configuration, normally {@code program.initialConfiguration()}
      * @return distinct reachable configurations in breadth-first discovery order
      */
-    private static List<Configuration> reachableConfigurations(List<ModelThread> threads,
-                                                               Configuration initial) {
+    private static List<Configuration> reachableConfigurations(List<ModelThread> threads, Configuration initial) {
         List<Configuration> out = new ArrayList<>();
         Deque<Configuration> queue = new ArrayDeque<>();
         HashingStateStore seen = new HashingStateStore();
@@ -467,9 +489,9 @@ class HashingStateStoreLifecycleTest {
      */
     private static boolean plainCollectionsPopulated(HashingStateStore store) {
         return !fieldSet(store, "visitedHashes").isEmpty()
-            && !fieldSet(store, "visitedStates").isEmpty()
-            && !fieldSet(store, "preemptionHashes").isEmpty()
-            && !fieldMap(store, "minPreemptions").isEmpty();
+                && !fieldSet(store, "visitedStates").isEmpty()
+                && !fieldSet(store, "preemptionHashes").isEmpty()
+                && !fieldMap(store, "minPreemptions").isEmpty();
     }
 
     /**

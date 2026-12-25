@@ -2,8 +2,8 @@
 package dev.samhb.interleave.search;
 
 import dev.samhb.interleave.core.Configuration;
-import dev.samhb.interleave.core.SharedState;
 import dev.samhb.interleave.core.MemoryLocation;
+import dev.samhb.interleave.core.SharedState;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;

@@ -17,10 +17,14 @@ public final class CliTestSupport {
         var output = new ByteArrayOutputStream();
         var errors = new ByteArrayOutputStream();
         var combined = new ByteArrayOutputStream();
-        try (var out = capture(output, combined); var err = capture(errors, combined)) {
+        try (var out = capture(output, combined);
+                var err = capture(errors, combined)) {
             int status = Main.run(arguments, out, err);
-            return new Result(status, output.toString(StandardCharsets.UTF_8),
-                errors.toString(StandardCharsets.UTF_8), combined.toString(StandardCharsets.UTF_8));
+            return new Result(
+                    status,
+                    output.toString(StandardCharsets.UTF_8),
+                    errors.toString(StandardCharsets.UTF_8),
+                    combined.toString(StandardCharsets.UTF_8));
         }
     }
 
@@ -29,22 +33,27 @@ public final class CliTestSupport {
      * @param combined ordered shared buffer
      * @return UTF-8 stream owned by the invocation */
     private static PrintStream capture(ByteArrayOutputStream destination, ByteArrayOutputStream combined) {
-        return new PrintStream(new OutputStream() {
-            /** Writes one byte to both captures.
-             * @param value byte to write */
-            @Override public void write(int value) {
-                destination.write(value);
-                combined.write(value);
-            }
-            /** Writes a byte range to both captures.
-             * @param bytes input bytes
-             * @param offset first byte
-             * @param length number of bytes */
-            @Override public void write(byte[] bytes, int offset, int length) {
-                destination.write(bytes, offset, length);
-                combined.write(bytes, offset, length);
-            }
-        }, true, StandardCharsets.UTF_8);
+        return new PrintStream(
+                new OutputStream() {
+                    /** Writes one byte to both captures.
+                     * @param value byte to write */
+                    @Override
+                    public void write(int value) {
+                        destination.write(value);
+                        combined.write(value);
+                    }
+                    /** Writes a byte range to both captures.
+                     * @param bytes input bytes
+                     * @param offset first byte
+                     * @param length number of bytes */
+                    @Override
+                    public void write(byte[] bytes, int offset, int length) {
+                        destination.write(bytes, offset, length);
+                        combined.write(bytes, offset, length);
+                    }
+                },
+                true,
+                StandardCharsets.UTF_8);
     }
 
     /** Captured invocation result.

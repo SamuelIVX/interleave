@@ -15,10 +15,8 @@ import java.util.Map;
  * @param fields map of field names to values (scalars, boolean/integer arrays)
  * @param locals map of thread id strings (e.g. "0", "1") to maps of local names and values
  */
-public record StateSnapshot(
-    Map<String, Object> fields,
-    Map<String, Map<String, Object>> locals
-) implements Serializable {
+public record StateSnapshot(Map<String, Object> fields, Map<String, Map<String, Object>> locals)
+        implements Serializable {
 
     /**
      * Compact constructor enforcing deep immutability by copying nested maps and cloning arrays.

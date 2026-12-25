@@ -12,7 +12,9 @@ public @interface Check {
     When when() default When.FINAL;
     /** Observation points from the approved contract. */
     enum When {
-        /** Initially and at property-relevant committed execution boundaries. */ ALWAYS,
-        /** Only after every actor terminates normally. */ FINAL
+        /** Initially and at property-relevant committed execution boundaries. */
+        ALWAYS,
+        /** Only after every actor terminates normally. */
+        FINAL
     }
 }

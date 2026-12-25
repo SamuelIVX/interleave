@@ -1,5 +1,7 @@
 package dev.samhb.interleave.format.dsl;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.Interleave;
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.bugs.BugCorpus;
@@ -12,12 +14,9 @@ import dev.samhb.interleave.search.DfsExplorer;
 import dev.samhb.interleave.search.DfsResult;
 import dev.samhb.interleave.search.Trace;
 import dev.samhb.interleave.search.TraceOutcome;
-import org.junit.jupiter.api.Test;
-
 import java.nio.file.Path;
 import java.nio.file.Paths;
-
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 /**
  * Differential equivalence test for declarative re-encoding of lost-update.
@@ -48,8 +47,10 @@ class DslEquivalenceTest {
         BenchmarkProgram dslProg = declarativeViaResource();
 
         // typed should be VIOLATION per corpus
-        DfsResult typedRes = new DfsExplorer().explore(typedProg.program(), typedProg.invariant().orElse(null));
-        DfsResult dslRes = new DfsExplorer().explore(dslProg.program(), dslProg.invariant().orElse(null));
+        DfsResult typedRes = new DfsExplorer()
+                .explore(typedProg.program(), typedProg.invariant().orElse(null));
+        DfsResult dslRes =
+                new DfsExplorer().explore(dslProg.program(), dslProg.invariant().orElse(null));
 
         boolean typedViolation = typedRes.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION);
         boolean dslViolation = dslRes.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION);
@@ -67,19 +68,27 @@ class DslEquivalenceTest {
         BenchmarkProgram dslProg = declarativeViaResource();
 
         // DFS
-        DfsResult typedDfs = new DfsExplorer().explore(typedProg.program(), typedProg.invariant().orElse(null));
-        DfsResult dslDfs = new DfsExplorer().explore(dslProg.program(), dslProg.invariant().orElse(null));
+        DfsResult typedDfs = new DfsExplorer()
+                .explore(typedProg.program(), typedProg.invariant().orElse(null));
+        DfsResult dslDfs =
+                new DfsExplorer().explore(dslProg.program(), dslProg.invariant().orElse(null));
         assertEquals(typedDfs.statesExplored(), dslDfs.statesExplored(), "DFS statesExplored should be exactly equal");
 
         // Static POR
-        DfsResult typedPor = new StaticPorExplorer().explore(typedProg.program(), typedProg.invariant().orElse(null));
-        DfsResult dslPor = new StaticPorExplorer().explore(dslProg.program(), dslProg.invariant().orElse(null));
-        assertEquals(typedPor.statesExplored(), dslPor.statesExplored(), "StaticPor statesExplored should be exactly equal");
+        DfsResult typedPor = new StaticPorExplorer()
+                .explore(typedProg.program(), typedProg.invariant().orElse(null));
+        DfsResult dslPor = new StaticPorExplorer()
+                .explore(dslProg.program(), dslProg.invariant().orElse(null));
+        assertEquals(
+                typedPor.statesExplored(), dslPor.statesExplored(), "StaticPor statesExplored should be exactly equal");
 
         // DPOR
-        DfsResult typedDpor = new DporExplorer().explore(typedProg.program(), typedProg.invariant().orElse(null));
-        DfsResult dslDpor = new DporExplorer().explore(dslProg.program(), dslProg.invariant().orElse(null));
-        assertEquals(typedDpor.statesExplored(), dslDpor.statesExplored(), "DPOR statesExplored should be exactly equal");
+        DfsResult typedDpor = new DporExplorer()
+                .explore(typedProg.program(), typedProg.invariant().orElse(null));
+        DfsResult dslDpor = new DporExplorer()
+                .explore(dslProg.program(), dslProg.invariant().orElse(null));
+        assertEquals(
+                typedDpor.statesExplored(), dslDpor.statesExplored(), "DPOR statesExplored should be exactly equal");
     }
 
     @Test
@@ -91,7 +100,10 @@ class DslEquivalenceTest {
         assertNotNull(invariant, "declarative program should have invariant");
 
         DfsResult res = new DfsExplorer().explore(program, invariant);
-        Trace failing = res.traces().stream().filter(t -> t.outcome() == TraceOutcome.VIOLATION).findFirst().orElse(null);
+        Trace failing = res.traces().stream()
+                .filter(t -> t.outcome() == TraceOutcome.VIOLATION)
+                .findFirst()
+                .orElse(null);
         assertNotNull(failing, "should have at least one VIOLATION trace");
 
         Configuration replayed = Interleave.replay(program, failing);
@@ -104,12 +116,15 @@ class DslEquivalenceTest {
         BenchmarkProgram typedProg = typed();
         BenchmarkProgram fileProg = declarativeViaFile();
 
-        DfsResult typedRes = new DfsExplorer().explore(typedProg.program(), typedProg.invariant().orElse(null));
-        DfsResult fileRes = new DfsExplorer().explore(fileProg.program(), fileProg.invariant().orElse(null));
+        DfsResult typedRes = new DfsExplorer()
+                .explore(typedProg.program(), typedProg.invariant().orElse(null));
+        DfsResult fileRes = new DfsExplorer()
+                .explore(fileProg.program(), fileProg.invariant().orElse(null));
 
         boolean typedViol = typedRes.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION);
         boolean fileViol = fileRes.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION);
         assertEquals(typedViol, fileViol, "loadFromFile should produce same verdict as typed");
-        assertEquals(typedRes.statesExplored(), fileRes.statesExplored(), "loadFromFile statesExplored should equal typed");
+        assertEquals(
+                typedRes.statesExplored(), fileRes.statesExplored(), "loadFromFile statesExplored should equal typed");
     }
 }

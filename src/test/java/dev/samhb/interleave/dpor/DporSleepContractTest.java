@@ -1,6 +1,8 @@
 /** Public source DPOR contracts for sleep coverage, property visibility and collision pruning. */
 package dev.samhb.interleave.dpor;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.format.SourceProgramLoader;
 import dev.samhb.interleave.format.dsl.DynamicState;
@@ -13,7 +15,6 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class DporSleepContractTest {
     /** Independent invisible actions reduce the nine-position product while retaining one full witness.
@@ -28,8 +29,9 @@ class DporSleepContractTest {
         DfsResult result = new DporExplorer().explore(model.program(), property, null, observer);
         assertEquals(8, result.statesExplored());
         assertEquals(8, result.states().size());
-        assertEquals(List.of("[0, 0]", "[1, 0]", "[2, 0]", "[2, 1]", "[2, 2]",
-            "[0, 1]", "[0, 2]", "[1, 2]"), observer.positions);
+        assertEquals(
+                List.of("[0, 0]", "[1, 0]", "[2, 0]", "[2, 1]", "[2, 2]", "[0, 1]", "[0, 2]", "[1, 2]"),
+                observer.positions);
         assertEquals(List.of(new Witness(List.of(0, 0, 1, 1), TraceOutcome.COMPLETED)), observer.witnesses);
         assertEquals(List.of(new Witness(List.of(0, 0, 1, 1), TraceOutcome.COMPLETED)), witnesses(result));
         replay(model.program(), result, property);
@@ -53,8 +55,11 @@ class DporSleepContractTest {
         // Nine distinct counter pairs; [1,1] is revisited with the other action awake.
         assertEquals(10, result.statesExplored());
         assertEquals(9, result.states().size());
-        assertEquals(List.of("[0, 0]", "[1, 0]", "[2, 0]", "[2, 1]", "[2, 2]",
-            "[1, 1]", "[1, 2]", "[0, 1]", "[1, 1]", "[0, 2]"), observer.positions);
+        assertEquals(
+                List.of(
+                        "[0, 0]", "[1, 0]", "[2, 0]", "[2, 1]", "[2, 2]", "[1, 1]", "[1, 2]", "[0, 1]", "[1, 1]",
+                        "[0, 2]"),
+                observer.positions);
         assertEquals(List.of(new Witness(List.of(0, 0, 1, 1), TraceOutcome.COMPLETED)), observer.witnesses);
         assertEquals(List.of(new Witness(List.of(0, 0, 1, 1), TraceOutcome.COMPLETED)), witnesses(result));
         replay(model.program(), result, property);
@@ -94,10 +99,15 @@ class DporSleepContractTest {
         Invariant property = property(observed);
         var observer = new RecordingVisitor();
         DfsResult result = new DporExplorer().explore(model.program(), property, null, observer);
-        assertEquals(Set.of(0, 1), result.states().values().stream().filter(Configuration::allTerminated)
-            .map(config -> ((DynamicState) config.state()).getInt("y")).collect(Collectors.toSet()));
-        List<Witness> expected = List.of(new Witness(List.of(0, 0, 1), TraceOutcome.COMPLETED),
-            new Witness(List.of(0, 1, 0), TraceOutcome.COMPLETED));
+        assertEquals(
+                Set.of(0, 1),
+                result.states().values().stream()
+                        .filter(Configuration::allTerminated)
+                        .map(config -> ((DynamicState) config.state()).getInt("y"))
+                        .collect(Collectors.toSet()));
+        List<Witness> expected = List.of(
+                new Witness(List.of(0, 0, 1), TraceOutcome.COMPLETED),
+                new Witness(List.of(0, 1, 0), TraceOutcome.COMPLETED));
         assertEquals(expected, observer.witnesses);
         assertEquals(expected, witnesses(result));
         replay(model.program(), result, property);
@@ -108,14 +118,16 @@ class DporSleepContractTest {
     void observedWritesRetainTheWholePositionGrid() {
         var model = new SourceProgramLoader().load(independentSource("x >= 0 && y >= 0"));
         Invariant property = model.invariant().orElseThrow();
-        assertEquals(Set.of(MemoryLocation.of("x"), MemoryLocation.of("y")),
-            property.observedLocations().orElseThrow());
+        assertEquals(
+                Set.of(MemoryLocation.of("x"), MemoryLocation.of("y")),
+                property.observedLocations().orElseThrow());
         var observer = new RecordingVisitor();
         DfsResult result = new DporExplorer().explore(model.program(), property, null, observer);
         assertEquals(9, result.statesExplored());
         assertEquals(9, result.states().size());
-        assertEquals(Set.of("[0, 0]", "[0, 1]", "[0, 2]", "[1, 0]", "[1, 1]", "[1, 2]",
-            "[2, 0]", "[2, 1]", "[2, 2]"), Set.copyOf(observer.positions));
+        assertEquals(
+                Set.of("[0, 0]", "[0, 1]", "[0, 2]", "[1, 0]", "[1, 1]", "[1, 2]", "[2, 0]", "[2, 1]", "[2, 2]"),
+                Set.copyOf(observer.positions));
         assertEquals(List.of(new Witness(List.of(0, 0, 1, 1), TraceOutcome.COMPLETED)), observer.witnesses);
         assertEquals(List.of(new Witness(List.of(0, 0, 1, 1), TraceOutcome.COMPLETED)), witnesses(result));
         replay(model.program(), result, property);
@@ -133,8 +145,8 @@ class DporSleepContractTest {
         Invariant property = model.invariant().orElseThrow();
         var observer = new RecordingVisitor();
         DfsResult result = new DporExplorer().explore(model.program(), property, null, observer);
-        List<Witness> expected = List.of(new Witness(List.of(0, 1), TraceOutcome.COMPLETED),
-            new Witness(List.of(1), TraceOutcome.VIOLATION));
+        List<Witness> expected = List.of(
+                new Witness(List.of(0, 1), TraceOutcome.COMPLETED), new Witness(List.of(1), TraceOutcome.VIOLATION));
         assertEquals(expected, observer.witnesses);
         assertEquals(expected, witnesses(result));
         assertEquals(List.of("[0, 0]", "[1, 0]", "[1, 1]", "[0, 1]"), observer.positions);
@@ -147,8 +159,8 @@ class DporSleepContractTest {
      */
     private static String independentSource(String expression) {
         return "program independent { shared int x = 0; shared int y = 0;"
-            + " thread 0 { atomic { x = 1; } atomic { x = 2; } }"
-            + " thread 1 { atomic { y = 1; } atomic { y = 2; } } invariant always (" + expression + "); }";
+                + " thread 0 { atomic { x = 1; } atomic { x = 2; } }"
+                + " thread 1 { atomic { y = 1; } atomic { y = 2; } } invariant always (" + expression + "); }";
     }
 
     /** Selects absent versus known-empty observations, both of which use reduced exploration.
@@ -164,7 +176,9 @@ class DporSleepContractTest {
      * @return recorded schedules and classifications
      */
     private static List<Witness> witnesses(DfsResult result) {
-        return result.traces().stream().map(trace -> new Witness(trace.threadIds(), trace.outcome())).toList();
+        return result.traces().stream()
+                .map(trace -> new Witness(trace.threadIds(), trace.outcome()))
+                .toList();
     }
 
     /** Replays every recorded step and source terminal classification.
@@ -195,14 +209,16 @@ class DporSleepContractTest {
         /** Records a newly explored position without mutating its values.
          * @param config explored source configuration
          */
-        @Override public void onStateVisited(Configuration config) {
+        @Override
+        public void onStateVisited(Configuration config) {
             positions.add(config.programCounters().toString());
         }
 
         /** Records a terminal notification independently of the result list.
          * @param trace emitted witness
          */
-        @Override public void onTraceCreated(Trace trace) {
+        @Override
+        public void onTraceCreated(Trace trace) {
             witnesses.add(new Witness(trace.threadIds(), trace.outcome()));
         }
     }

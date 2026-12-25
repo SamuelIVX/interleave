@@ -1,17 +1,16 @@
 package dev.samhb.interleave.cb;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.bugs.BugCorpus;
 import dev.samhb.interleave.core.Program;
 import dev.samhb.interleave.search.DfsResult;
 import dev.samhb.interleave.search.Trace;
 import dev.samhb.interleave.search.TraceOutcome;
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 
 /**
  * Monotonicity in K, across the whole corpus and the whole meaningful bound range.
@@ -37,8 +36,7 @@ class CbsMonotonicityTest {
     }
 
     private static DfsResult run(BenchmarkProgram p, int k) {
-        return new ContextBoundedExplorer()
-            .explore(p.program(), p.invariant().orElse(null), null, null, k);
+        return new ContextBoundedExplorer().explore(p.program(), p.invariant().orElse(null), null, null, k);
     }
 
     private static List<Trace> tracesWithOutcome(DfsResult r, TraceOutcome outcome) {
@@ -65,10 +63,11 @@ class CbsMonotonicityTest {
             long previous = 0;
             for (int k = 0; k <= nonBindingBound(p.program()); k++) {
                 long states = run(p, k).statesExplored();
-                assertTrue(states >= previous,
-                    p.name() + ": states explored decreased at K=" + k
-                        + " (" + previous + " -> " + states + "). A deeper bound pruned a state a "
-                        + "shallower one explored, which means the minimum-budget index is inverted.");
+                assertTrue(
+                        states >= previous,
+                        p.name() + ": states explored decreased at K=" + k
+                                + " (" + previous + " -> " + states + "). A deeper bound pruned a state a "
+                                + "shallower one explored, which means the minimum-budget index is inverted.");
                 previous = states;
             }
         }
@@ -80,9 +79,10 @@ class CbsMonotonicityTest {
         for (BenchmarkProgram p : BugCorpus.all()) {
             long atZero = run(p, 0).statesExplored();
             long atFull = run(p, nonBindingBound(p.program())).statesExplored();
-            assertTrue(atFull > atZero,
-                p.name() + ": a non-binding bound should reach strictly further than K=0 ("
-                    + atZero + " -> " + atFull + ")");
+            assertTrue(
+                    atFull > atZero,
+                    p.name() + ": a non-binding bound should reach strictly further than K=0 (" + atZero + " -> "
+                            + atFull + ")");
         }
     }
 
@@ -95,10 +95,11 @@ class CbsMonotonicityTest {
             for (int k = 0; k <= nonBindingBound(p.program()); k++) {
                 boolean atK = hasViolation(run(p, k));
                 if (sawViolation) {
-                    assertTrue(atK,
-                        p.name() + ": a violation found at a lower bound disappeared at K=" + k
-                            + ". Raising the bound cannot un-find a reachable violation; this is a "
-                            + "pruner discarding evidence.");
+                    assertTrue(
+                            atK,
+                            p.name() + ": a violation found at a lower bound disappeared at K=" + k
+                                    + ". Raising the bound cannot un-find a reachable violation; this is a "
+                                    + "pruner discarding evidence.");
                 }
                 sawViolation = atK;
             }
@@ -131,12 +132,15 @@ class CbsMonotonicityTest {
             boolean sawCleanPass = false;
             for (int k = 0; k <= nonBindingBound(p.program()); k++) {
                 DfsResult result = run(p, k);
-                boolean complete = !isIncomplete(result) && !hasViolation(result) && !hasDeadlock(result)
-                    && !tracesWithOutcome(result, TraceOutcome.COMPLETED).isEmpty();
+                boolean complete = !isIncomplete(result)
+                        && !hasViolation(result)
+                        && !hasDeadlock(result)
+                        && !tracesWithOutcome(result, TraceOutcome.COMPLETED).isEmpty();
                 if (sawCleanPass) {
-                    assertTrue(complete,
-                        p.name() + ": a complete pass at a lower bound became inconclusive at K="
-                            + k + ". Widening the search cannot invalidate a proof.");
+                    assertTrue(
+                            complete,
+                            p.name() + ": a complete pass at a lower bound became inconclusive at K=" + k
+                                    + ". Widening the search cannot invalidate a proof.");
                 }
                 sawCleanPass = complete;
             }
@@ -162,10 +166,13 @@ class CbsMonotonicityTest {
             }
         }
 
-        assertEquals(BugCorpus.all().size(), exhaustivePrograms,
-            "every corpus program must become exhaustive at its non-binding bound");
-        assertTrue(incompletePrograms > 0,
-            "at least one corpus program must be INCOMPLETE at K=0, or the band properties are vacuous");
+        assertEquals(
+                BugCorpus.all().size(),
+                exhaustivePrograms,
+                "every corpus program must become exhaustive at its non-binding bound");
+        assertTrue(
+                incompletePrograms > 0,
+                "at least one corpus program must be INCOMPLETE at K=0, or the band properties are vacuous");
     }
 
     @Test
@@ -174,9 +181,10 @@ class CbsMonotonicityTest {
         // real blocking behaviour must be pruned there. If this ever fails, the lower bound of the
         // range under test is no longer exercising the prune path.
         for (BenchmarkProgram p : BugCorpus.all()) {
-            assertTrue(isIncomplete(run(p, 0)),
-                p.name() + ": K=0 should prune; a clean pass there means forced switches are being "
-                    + "charged as preemptions, or the prune site is unreachable");
+            assertTrue(
+                    isIncomplete(run(p, 0)),
+                    p.name() + ": K=0 should prune; a clean pass there means forced switches are being "
+                            + "charged as preemptions, or the prune site is unreachable");
         }
     }
 
@@ -205,12 +213,13 @@ class CbsMonotonicityTest {
         for (BenchmarkProgram p : BugCorpus.all()) {
             long cbs = run(p, nonBindingBound(p.program())).statesExplored();
             long dfs = new dev.samhb.interleave.search.DfsExplorer()
-                .explore(p.program(), p.invariant().orElse(null))
-                .statesExplored();
+                    .explore(p.program(), p.invariant().orElse(null))
+                    .statesExplored();
 
-            assertTrue(cbs >= dfs,
-                p.name() + ": CBS explored fewer states than DFS at a non-binding bound ("
-                    + cbs + " vs " + dfs + "), so it pruned something the exhaustive search reaches");
+            assertTrue(
+                    cbs >= dfs,
+                    p.name() + ": CBS explored fewer states than DFS at a non-binding bound (" + cbs + " vs " + dfs
+                            + "), so it pruned something the exhaustive search reaches");
         }
     }
 
@@ -226,11 +235,10 @@ class CbsMonotonicityTest {
             }
             long cbs = run(p, nonBindingBound(p.program())).statesExplored();
             long dfs = new dev.samhb.interleave.search.DfsExplorer()
-                .explore(p.program(), p.invariant().orElse(null))
-                .statesExplored();
+                    .explore(p.program(), p.invariant().orElse(null))
+                    .statesExplored();
 
-            assertTrue(cbs > dfs,
-                p.name() + ": expected CBS above DFS (" + cbs + " vs " + dfs + ")");
+            assertTrue(cbs > dfs, p.name() + ": expected CBS above DFS (" + cbs + " vs " + dfs + ")");
         }
     }
 
@@ -238,9 +246,11 @@ class CbsMonotonicityTest {
     void corpusProgramNames_areStable() {
         // If the corpus silently shrinks, every corpus-wide assertion above gets weaker without
         // failing. Cheap guard against that.
-        List<String> names = BugCorpus.all().stream().map(BenchmarkProgram::name).toList();
+        List<String> names =
+                BugCorpus.all().stream().map(BenchmarkProgram::name).toList();
         assertTrue(names.size() >= 7, "expected the full corpus, got " + names);
-        assertTrue(names.contains("peterson") && names.contains("deadlock"),
-            "corpus should include both a correct and a deadlocking program, got " + names);
+        assertTrue(
+                names.contains("peterson") && names.contains("deadlock"),
+                "corpus should include both a correct and a deadlocking program, got " + names);
     }
 }

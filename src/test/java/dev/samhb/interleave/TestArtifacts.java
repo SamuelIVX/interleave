@@ -20,19 +20,22 @@ public final class TestArtifacts {
      * @throws UncheckedIOException when evidence directories cannot be created
      */
     public static synchronized Path path(String name) {
-        Path requested=Path.of(name).normalize();
-        if(requested.isAbsolute() || !requested.startsWith("build") || requested.getNameCount()<2)
+        Path requested = Path.of(name).normalize();
+        if (requested.isAbsolute() || !requested.startsWith("build") || requested.getNameCount() < 2)
             throw new IllegalArgumentException("Expected a relative artifact below build");
         try {
-            Path result=requested;
-            if(Boolean.getBoolean("interleave.mutationArtifacts")) {
-                if(mutationRoot==null) {
-                    Path parent=Files.createDirectories(Path.of("build/mutation-artifacts"));
-                    mutationRoot=Files.createTempDirectory(parent,"minion-");
+            Path result = requested;
+            if (Boolean.getBoolean("interleave.mutationArtifacts")) {
+                if (mutationRoot == null) {
+                    Path parent = Files.createDirectories(Path.of("build/mutation-artifacts"));
+                    mutationRoot = Files.createTempDirectory(parent, "minion-");
                 }
-                result=mutationRoot.resolve(Path.of("build").relativize(requested));
+                result = mutationRoot.resolve(Path.of("build").relativize(requested));
             }
-            Files.createDirectories(result.getParent());return result;
-        } catch(IOException failure){throw new UncheckedIOException("Cannot create test evidence directory",failure);}
+            Files.createDirectories(result.getParent());
+            return result;
+        } catch (IOException failure) {
+            throw new UncheckedIOException("Cannot create test evidence directory", failure);
+        }
     }
 }

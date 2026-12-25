@@ -75,9 +75,7 @@ public final class Configuration {
         this.lockOwnership = Map.copyOf(lockOwnership);
         this.waitQueues = waitQueues.entrySet().stream()
                 .filter(e -> !e.getValue().isEmpty())
-                .collect(LinkedHashMap::new,
-                        (m, e) -> m.put(e.getKey(), List.copyOf(e.getValue())),
-                        Map::putAll);
+                .collect(LinkedHashMap::new, (m, e) -> m.put(e.getKey(), List.copyOf(e.getValue())), Map::putAll);
         this.enabledThreadIds = List.copyOf(enabledThreadIds);
         this.allTerminated = allTerminated;
         this.deadlockCandidate = deadlockCandidate;
@@ -94,9 +92,15 @@ public final class Configuration {
         List<Integer> pcs = new ArrayList<>(Collections.nCopies(threads.size(), 0));
         Derived derived = derive(threads, pcs, state);
 
-        return new Configuration(state.deepCopy(), pcs, new LinkedHashMap<>(), new LinkedHashMap<>(),
-                derived.enabledThreadIds(), derived.allTerminated(),
-                isDeadlockCandidate(derived), null);
+        return new Configuration(
+                state.deepCopy(),
+                pcs,
+                new LinkedHashMap<>(),
+                new LinkedHashMap<>(),
+                derived.enabledThreadIds(),
+                derived.allTerminated(),
+                isDeadlockCandidate(derived),
+                null);
     }
 
     /**
@@ -181,8 +185,8 @@ public final class Configuration {
      * @return a configuration with {@code allTerminated} derived from counters of one greater than
      *     each thread's, so no thread reads as terminated
      */
-    public static Configuration forTest(SharedState state, List<Integer> programCounters,
-                                        List<Integer> enabledThreadIds) {
+    public static Configuration forTest(
+            SharedState state, List<Integer> programCounters, List<Integer> enabledThreadIds) {
         List<Integer> liveSteps = programCounters.stream().map(pc -> pc + 1).toList();
         return forTest(state, programCounters, liveSteps, enabledThreadIds);
     }
@@ -199,12 +203,14 @@ public final class Configuration {
      *     supplied counters rather than assumed
      * @throws IllegalArgumentException if there is not exactly one step count per counter
      */
-    public static Configuration forTest(SharedState state, List<Integer> programCounters,
-                                        List<Integer> stepsPerThread, List<Integer> enabledThreadIds) {
+    public static Configuration forTest(
+            SharedState state,
+            List<Integer> programCounters,
+            List<Integer> stepsPerThread,
+            List<Integer> enabledThreadIds) {
         if (programCounters.size() != stepsPerThread.size()) {
-            throw new IllegalArgumentException(
-                    "expected one step count per thread, got " + programCounters.size()
-                            + " counters and " + stepsPerThread.size() + " step counts");
+            throw new IllegalArgumentException("expected one step count per thread, got " + programCounters.size()
+                    + " counters and " + stepsPerThread.size() + " step counts");
         }
 
         boolean allTerm = true;
@@ -217,8 +223,7 @@ public final class Configuration {
 
         boolean deadlock = !allTerm && enabledThreadIds.isEmpty();
 
-        return new Configuration(state, programCounters, Map.of(), Map.of(), enabledThreadIds,
-                allTerm, deadlock, null);
+        return new Configuration(state, programCounters, Map.of(), Map.of(), enabledThreadIds, allTerm, deadlock, null);
     }
 
     /**
@@ -303,7 +308,8 @@ public final class Configuration {
      * @param nextState already executed shared-state snapshot held by the successor
      * @return next position with counters and enabled-thread metadata derived from the outcome
      */
-    public Configuration successor(int threadId, StepOutcome outcome, List<ModelThread> threads, SharedState nextState) {
+    public Configuration successor(
+            int threadId, StepOutcome outcome, List<ModelThread> threads, SharedState nextState) {
         int nextPc = programCounters.get(threadId) + (outcome == StepOutcome.BLOCKED ? 0 : 1);
         return successorAt(threadId, outcome, threads, nextState, nextPc);
     }
@@ -318,8 +324,8 @@ public final class Configuration {
      * @return derived successor
      * @throws IllegalArgumentException for invalid or backward targets
      */
-    public Configuration successorAt(int threadId, StepOutcome outcome, List<ModelThread> threads,
-                                     SharedState nextState, int nextPc) {
+    public Configuration successorAt(
+            int threadId, StepOutcome outcome, List<ModelThread> threads, SharedState nextState, int nextPc) {
         int current = programCounters.get(threadId);
         if (nextPc > threads.get(threadId).steps().size()
                 || (outcome == StepOutcome.BLOCKED ? nextPc != current : nextPc <= current)) {
@@ -338,7 +344,6 @@ public final class Configuration {
                 derived.enabledThreadIds(),
                 derived.allTerminated(),
                 isDeadlockCandidate(derived),
-                outcome
-        );
+                outcome);
     }
 }

@@ -1,5 +1,12 @@
 package dev.samhb.interleave.cb;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.bugs.BugCorpus;
 import dev.samhb.interleave.core.Configuration;
@@ -15,9 +22,6 @@ import dev.samhb.interleave.search.Invariant;
 import dev.samhb.interleave.search.StateVisitor;
 import dev.samhb.interleave.search.Trace;
 import dev.samhb.interleave.search.TraceOutcome;
-
-import org.junit.jupiter.api.Test;
-
 import java.io.DataOutput;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -26,13 +30,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
+import org.junit.jupiter.api.Test;
 
 /**
  * Spec 12.04 — CBS trace emission and reporting.
@@ -73,7 +71,7 @@ class ContextBoundedTraceEmissionTest {
         RecordingVisitor visitor = new RecordingVisitor();
 
         DfsResult result = new ContextBoundedExplorer()
-            .explore(program.program(), program.invariant().orElseThrow(), null, visitor, 2);
+                .explore(program.program(), program.invariant().orElseThrow(), null, visitor, 2);
 
         // List-side assertion. Stays green when the onTraceCreated call is removed: getTraces()
         // still returns every trace, because addTrace writes the list independently.
@@ -82,15 +80,16 @@ class ContextBoundedTraceEmissionTest {
         // This count comparison is the assertion that detects the missing callback. Remove
         // onTraceCreated and it fails with the list still fully populated -- 5 traces against 0
         // recorded -- which is the divergence this test exists to pin.
-        assertEquals(result.traces().size(), visitor.traceCount(),
-            "every recorded trace must be offered to the visitor");
+        assertEquals(
+                result.traces().size(), visitor.traceCount(), "every recorded trace must be offered to the visitor");
 
         // Identity check on what the visitor did receive. Note this loop is vacuous when the
         // callback is missing, since the visitor's list is then empty -- it confirms the instances
         // handed over are the very objects in traces, and is not what detects the defect.
         for (Trace seen : visitor.traces()) {
-            assertTrue(containsIdentical(result.traces(), seen),
-                "the visitor must receive the identical Trace instance that lands in traces, not a copy");
+            assertTrue(
+                    containsIdentical(result.traces(), seen),
+                    "the visitor must receive the identical Trace instance that lands in traces, not a copy");
         }
     }
 
@@ -103,13 +102,17 @@ class ContextBoundedTraceEmissionTest {
         for (BenchmarkProgram program : BugCorpus.all()) {
             RecordingVisitor visitor = new RecordingVisitor();
             DfsResult result = new ContextBoundedExplorer()
-                .explore(program.program(), program.invariant().orElse(null), null, visitor, 2);
+                    .explore(program.program(), program.invariant().orElse(null), null, visitor, 2);
 
-            assertEquals(result.traces().size(), visitor.traceCount(),
-                "trace/callback count mismatch for " + program.name());
+            assertEquals(
+                    result.traces().size(),
+                    visitor.traceCount(),
+                    "trace/callback count mismatch for " + program.name());
             for (int i = 0; i < result.traces().size(); i++) {
-                assertSame(result.traces().get(i), visitor.traces().get(i),
-                    "visitor must see the same instance, at the same index, for " + program.name());
+                assertSame(
+                        result.traces().get(i),
+                        visitor.traces().get(i),
+                        "visitor must see the same instance, at the same index, for " + program.name());
             }
         }
     }
@@ -122,11 +125,12 @@ class ContextBoundedTraceEmissionTest {
         BenchmarkProgram program = named("lost-update");
 
         DfsResult result = new ContextBoundedExplorer()
-            .explore(program.program(), program.invariant().orElseThrow(), null, null, 2);
+                .explore(program.program(), program.invariant().orElseThrow(), null, null, 2);
 
         assertFalse(result.traces().isEmpty(), "a null visitor must not suppress trace recording");
-        assertTrue(hasOutcome(result, TraceOutcome.VIOLATION),
-            "sanity: the program should still report its violation without a visitor");
+        assertTrue(
+                hasOutcome(result, TraceOutcome.VIOLATION),
+                "sanity: the program should still report its violation without a visitor");
     }
 
     // --- R4-R8: the INCOMPLETE suppression rule ---------------------------------------
@@ -157,16 +161,18 @@ class ContextBoundedTraceEmissionTest {
 
         if (bound < 0) {
             fail("no bound in [0," + MAX_PROBE_BOUND + "] makes " + program.name()
-                + " both budget-bounded and violating; the corpus changed and this test needs"
-                + " re-deriving");
+                    + " both budget-bounded and violating; the corpus changed and this test needs"
+                    + " re-deriving");
         }
 
         DfsResult result = run(program, invariant, bound);
-        assertTrue(hasOutcome(result, TraceOutcome.VIOLATION),
-            "premise: a VIOLATION must be present at the derived bound " + bound);
-        assertFalse(hasOutcome(result, TraceOutcome.INCOMPLETE),
-            "a run that found a real failure must not also report INCOMPLETE; the pruned region is"
-                + " irrelevant once there is something to reproduce");
+        assertTrue(
+                hasOutcome(result, TraceOutcome.VIOLATION),
+                "premise: a VIOLATION must be present at the derived bound " + bound);
+        assertFalse(
+                hasOutcome(result, TraceOutcome.INCOMPLETE),
+                "a run that found a real failure must not also report INCOMPLETE; the pruned region is"
+                        + " irrelevant once there is something to reproduce");
     }
 
     /**
@@ -199,22 +205,25 @@ class ContextBoundedTraceEmissionTest {
         }
         if (bound < 0) {
             fail("no bound in [0," + (MAX_PROBE_BOUND - 1) + "] constrains this program, so the"
-                + " budget-exceeded premise cannot be established");
+                    + " budget-exceeded premise cannot be established");
         }
 
         DfsResult atBound = run(program, bound);
         DfsResult aboveBound = run(program, bound + 1);
 
-        assertTrue(hasOutcome(atBound, TraceOutcome.DEADLOCK),
-            "premise: a DEADLOCK trace must be present at the derived bound " + bound);
-        assertTrue(atBound.statesExplored() < aboveBound.statesExplored(),
-            "premise: the bound must be binding, or nothing was suppressed. Explored "
-                + atBound.statesExplored() + " states at K=" + bound + " and "
-                + aboveBound.statesExplored() + " at K=" + (bound + 1)
-                + "; equal counts mean the budget never bound here");
-        assertFalse(hasOutcome(atBound, TraceOutcome.INCOMPLETE),
-            "a run that deadlocked must not also report INCOMPLETE; the pruned region is"
-                + " irrelevant once there is a deadlock to reproduce");
+        assertTrue(
+                hasOutcome(atBound, TraceOutcome.DEADLOCK),
+                "premise: a DEADLOCK trace must be present at the derived bound " + bound);
+        assertTrue(
+                atBound.statesExplored() < aboveBound.statesExplored(),
+                "premise: the bound must be binding, or nothing was suppressed. Explored "
+                        + atBound.statesExplored() + " states at K=" + bound + " and "
+                        + aboveBound.statesExplored() + " at K=" + (bound + 1)
+                        + "; equal counts mean the budget never bound here");
+        assertFalse(
+                hasOutcome(atBound, TraceOutcome.INCOMPLETE),
+                "a run that deadlocked must not also report INCOMPLETE; the pruned region is"
+                        + " irrelevant once there is a deadlock to reproduce");
     }
 
     /**
@@ -268,19 +277,23 @@ class ContextBoundedTraceEmissionTest {
                 continue;
             }
             anyProgramDeadlocked = true;
-            assertTrue(Collections.disjoint(programBounded, programDeadlocking),
-                program.name() + " is now both budget-bounded (K=" + programBounded
-                    + ") and deadlocking (K=" + programDeadlocking + "). That is the R5 witness this"
-                    + " spec has been missing - add the covering test, do not relax this assertion");
-            assertEquals(statesAtFirstDeadlock, statesAtMaxBound,
-                program.name() + " should have saturated its state count once it can deadlock,"
-                    + " since the preemption bound no longer binds; if it has not, a DEADLOCK"
-                    + " witness may now exist");
+            assertTrue(
+                    Collections.disjoint(programBounded, programDeadlocking),
+                    program.name() + " is now both budget-bounded (K=" + programBounded
+                            + ") and deadlocking (K=" + programDeadlocking + "). That is the R5 witness this"
+                            + " spec has been missing - add the covering test, do not relax this assertion");
+            assertEquals(
+                    statesAtFirstDeadlock,
+                    statesAtMaxBound,
+                    program.name() + " should have saturated its state count once it can deadlock,"
+                            + " since the preemption bound no longer binds; if it has not, a DEADLOCK"
+                            + " witness may now exist");
         }
 
-        assertTrue(anyProgramDeadlocked,
-            "expected at least one corpus program to deadlock; if none does, this test is vacuous"
-                + " and R5's DEADLOCK branch has lost its only possible witness class");
+        assertTrue(
+                anyProgramDeadlocked,
+                "expected at least one corpus program to deadlock; if none does, this test is vacuous"
+                        + " and R5's DEADLOCK branch has lost its only possible witness class");
     }
 
     /**
@@ -295,22 +308,26 @@ class ContextBoundedTraceEmissionTest {
     void incompleteTrace_emittedWhenOnlyCompletedTracesExist() {
         BenchmarkProgram program = named("peterson");
 
-        int bound = firstBoundWhere(program, null,
-            r -> hasOutcome(r, TraceOutcome.INCOMPLETE));
+        int bound = firstBoundWhere(program, null, r -> hasOutcome(r, TraceOutcome.INCOMPLETE));
         if (bound < 0) {
             fail("no bound in [0," + MAX_PROBE_BOUND + "] leaves " + program.name()
-                + " budget-bounded; R6 needs a program whose budget runs out with no failure");
+                    + " budget-bounded; R6 needs a program whose budget runs out with no failure");
         }
 
         DfsResult result = run(program, null, bound);
-        assertEquals(1, countOutcome(result, TraceOutcome.INCOMPLETE),
-            "exactly one INCOMPLETE per search, at the derived bound " + bound);
-        assertFalse(hasOutcome(result, TraceOutcome.VIOLATION),
-            "premise: peterson is correct, so no violation may be present");
-        assertFalse(hasOutcome(result, TraceOutcome.DEADLOCK),
-            "premise: peterson is correct, so no deadlock may be present");
-        assertTrue(countOutcome(result, TraceOutcome.COMPLETED) > 0,
-            "premise: the whole point of INCOMPLETE is that some paths did complete");
+        assertEquals(
+                1,
+                countOutcome(result, TraceOutcome.INCOMPLETE),
+                "exactly one INCOMPLETE per search, at the derived bound " + bound);
+        assertFalse(
+                hasOutcome(result, TraceOutcome.VIOLATION),
+                "premise: peterson is correct, so no violation may be present");
+        assertFalse(
+                hasOutcome(result, TraceOutcome.DEADLOCK),
+                "premise: peterson is correct, so no deadlock may be present");
+        assertTrue(
+                countOutcome(result, TraceOutcome.COMPLETED) > 0,
+                "premise: the whole point of INCOMPLETE is that some paths did complete");
     }
 
     /**
@@ -320,16 +337,15 @@ class ContextBoundedTraceEmissionTest {
     void incompleteTrace_absentWhenBudgetNeverExceeded() {
         BenchmarkProgram program = named("peterson");
 
-        int bound = firstBoundWhere(program, null,
-            r -> !hasOutcome(r, TraceOutcome.INCOMPLETE));
+        int bound = firstBoundWhere(program, null, r -> !hasOutcome(r, TraceOutcome.INCOMPLETE));
         if (bound < 0) {
             fail("no bound in [0," + MAX_PROBE_BOUND + "] exhausts " + program.name()
-                + " within budget; R7 needs an exhaustive bound to exist");
+                    + " within budget; R7 needs an exhaustive bound to exist");
         }
 
         DfsResult result = run(program, null, bound);
-        assertFalse(hasOutcome(result, TraceOutcome.INCOMPLETE),
-            "exhaustiveness at the bound is a pass, not INCOMPLETE");
+        assertFalse(
+                hasOutcome(result, TraceOutcome.INCOMPLETE), "exhaustiveness at the bound is a pass, not INCOMPLETE");
     }
 
     /**
@@ -340,18 +356,15 @@ class ContextBoundedTraceEmissionTest {
     void exhaustiveAtBound_reportsPass_notIncomplete() {
         BenchmarkProgram program = named("peterson");
 
-        int bound = firstBoundWhere(program, null,
-            r -> !hasOutcome(r, TraceOutcome.INCOMPLETE));
+        int bound = firstBoundWhere(program, null, r -> !hasOutcome(r, TraceOutcome.INCOMPLETE));
         if (bound < 0) {
             fail("no exhaustive bound found for " + program.name());
         }
 
         DfsResult result = run(program, null, bound);
         assertTrue(countOutcome(result, TraceOutcome.COMPLETED) > 0, "a pass is made of completions");
-        for (TraceOutcome problem : List.of(TraceOutcome.VIOLATION, TraceOutcome.DEADLOCK,
-                TraceOutcome.INCOMPLETE)) {
-            assertEquals(0, countOutcome(result, problem),
-                "an exhaustive clean run must not report " + problem);
+        for (TraceOutcome problem : List.of(TraceOutcome.VIOLATION, TraceOutcome.DEADLOCK, TraceOutcome.INCOMPLETE)) {
+            assertEquals(0, countOutcome(result, problem), "an exhaustive clean run must not report " + problem);
         }
     }
 
@@ -368,12 +381,14 @@ class ContextBoundedTraceEmissionTest {
             DfsResult viaTwoArg = new ContextBoundedExplorer().explore(program.program(), null);
 
             assertNotNull(viaNoArg, "explore(Program) must not return null for " + program.name());
-            assertEquals(viaTwoArg.statesExplored(), viaNoArg.statesExplored(),
-                "explore(Program) must explore the same states as explore(program, null) for "
-                    + program.name());
-            assertEquals(signature(viaTwoArg), signature(viaNoArg),
-                "explore(Program) must produce the same traces as explore(program, null) for "
-                    + program.name());
+            assertEquals(
+                    viaTwoArg.statesExplored(),
+                    viaNoArg.statesExplored(),
+                    "explore(Program) must explore the same states as explore(program, null) for " + program.name());
+            assertEquals(
+                    signature(viaTwoArg),
+                    signature(viaNoArg),
+                    "explore(Program) must produce the same traces as explore(program, null) for " + program.name());
         }
     }
 
@@ -439,18 +454,20 @@ class ContextBoundedTraceEmissionTest {
                         continue;
                     }
                     violatingTracesSeen++;
-                    assertFalse(trace.outcomes().contains(StepOutcome.ASSERTION_FAILED),
-                        "a VIOLATION trace carrying an ASSERTION_FAILED outcome can only come from"
-                            + " the dfs step branch, so " + program.name() + " at K=" + k
-                            + " reached it; R10's verdict is now stale and this region needs a"
-                            + " covering test");
+                    assertFalse(
+                            trace.outcomes().contains(StepOutcome.ASSERTION_FAILED),
+                            "a VIOLATION trace carrying an ASSERTION_FAILED outcome can only come from"
+                                    + " the dfs step branch, so " + program.name() + " at K=" + k
+                                    + " reached it; R10's verdict is now stale and this region needs a"
+                                    + " covering test");
                 }
             }
         }
 
-        assertTrue(violatingTracesSeen > 0,
-            "sanity: the corpus must produce some invariant VIOLATION traces, otherwise this test"
-                + " would pass vacuously");
+        assertTrue(
+                violatingTracesSeen > 0,
+                "sanity: the corpus must produce some invariant VIOLATION traces, otherwise this test"
+                        + " would pass vacuously");
     }
 
     /**
@@ -507,15 +524,17 @@ class ContextBoundedTraceEmissionTest {
         DfsResult result = run(program, program.invariant().orElse(null), 0);
 
         List<Trace> violations = result.traces().stream()
-            .filter(trace -> trace.outcome() == TraceOutcome.VIOLATION)
-            .toList();
+                .filter(trace -> trace.outcome() == TraceOutcome.VIOLATION)
+                .toList();
 
-        assertFalse(violations.isEmpty(),
-            "a step dividing by zero must surface as a VIOLATION trace; " + program.name() + " at K=0"
-                + " produced " + result.traces().size() + " trace(s) and none was VIOLATION");
-        assertTrue(violations.stream().anyMatch(t -> t.outcomes().contains(StepOutcome.ASSERTION_FAILED)),
-            "a VIOLATION trace carrying ASSERTION_FAILED can only originate at the dfs step branch,"
-                + " which is the region this test exists to cover; got " + violations);
+        assertFalse(
+                violations.isEmpty(),
+                "a step dividing by zero must surface as a VIOLATION trace; " + program.name() + " at K=0"
+                        + " produced " + result.traces().size() + " trace(s) and none was VIOLATION");
+        assertTrue(
+                violations.stream().anyMatch(t -> t.outcomes().contains(StepOutcome.ASSERTION_FAILED)),
+                "a VIOLATION trace carrying ASSERTION_FAILED can only originate at the dfs step branch,"
+                        + " which is the region this test exists to cover; got " + violations);
     }
 
     // --- R11: determinism -------------------------------------------------------------
@@ -530,9 +549,11 @@ class ContextBoundedTraceEmissionTest {
             Invariant invariant = program.invariant().orElse(null);
             List<String> first = signature(run(program, invariant, 2));
             List<String> second = signature(run(program, invariant, 2));
-            assertEquals(first, second,
-                "trace emission must be a function of the search, not of hash iteration order, for "
-                    + program.name());
+            assertEquals(
+                    first,
+                    second,
+                    "trace emission must be a function of the search, not of hash iteration order, for "
+                            + program.name());
         }
     }
 
@@ -783,8 +804,8 @@ class ContextBoundedTraceEmissionTest {
      * @param predicate the condition defining the bound
      * @return the smallest satisfying bound, or -1 if none does
      */
-    private static int firstBoundWhere(BenchmarkProgram program, Invariant invariant,
-                                       java.util.function.Predicate<DfsResult> predicate) {
+    private static int firstBoundWhere(
+            BenchmarkProgram program, Invariant invariant, java.util.function.Predicate<DfsResult> predicate) {
         for (int k = 0; k <= MAX_PROBE_BOUND; k++) {
             if (predicate.test(run(program, invariant, k))) {
                 return k;
@@ -808,7 +829,8 @@ class ContextBoundedTraceEmissionTest {
      * @return how many traces have that outcome
      */
     private static int countOutcome(DfsResult result, TraceOutcome outcome) {
-        return (int) result.traces().stream().filter(t -> t.outcome() == outcome).count();
+        return (int)
+                result.traces().stream().filter(t -> t.outcome() == outcome).count();
     }
 
     /**

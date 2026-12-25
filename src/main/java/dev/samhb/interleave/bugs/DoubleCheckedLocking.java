@@ -29,25 +29,23 @@ public final class DoubleCheckedLocking {
 
         // Thread 0: first check, then lock, second check, initialize
         List<Step> thread0Steps = List.of(
-            // Read instance (first check)
-            new DclReadInstanceStep(0),
-            // If null, acquire lock
-            new DclLockStep(0),
-            // Second check inside lock
-            new DclReadInstanceStep(0),
-            // Initialize
-            new DclInitSetInstanceStep(0),
-            new DclInitSetInitializedStep(0),
-            // Release lock
-            new DclUnlockStep(0)
-        );
+                // Read instance (first check)
+                new DclReadInstanceStep(0),
+                // If null, acquire lock
+                new DclLockStep(0),
+                // Second check inside lock
+                new DclReadInstanceStep(0),
+                // Initialize
+                new DclInitSetInstanceStep(0),
+                new DclInitSetInitializedStep(0),
+                // Release lock
+                new DclUnlockStep(0));
 
         // Thread 1: read instance without lock (the bug)
         List<Step> thread1Steps = List.of(
-            new DclReadInstanceStep(1),
-            // Use instance without checking if fully initialized
-            new DclUseInstanceStep(1)
-        );
+                new DclReadInstanceStep(1),
+                // Use instance without checking if fully initialized
+                new DclUseInstanceStep(1));
 
         ModelThread t0 = new ModelThread(0, thread0Steps);
         ModelThread t1 = new ModelThread(1, thread1Steps);

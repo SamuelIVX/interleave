@@ -21,6 +21,14 @@ plugins {
     // reason: the plugin's bundled PIT defaults are far older than this project's
     // Java 26 bytecode.
     id("info.solidsoft.pitest") version "1.19.0"
+    id("com.diffplug.spotless") version "8.12.0"
+}
+
+spotless {
+    java {
+        target("src/main/java/**/*.java", "src/test/java/**/*.java", "src/mutationHarness/java/**/*.java")
+        palantirJavaFormat("2.103.0")
+    }
 }
 
 group = "dev.samhb.interleave"

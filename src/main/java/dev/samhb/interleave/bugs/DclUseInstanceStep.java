@@ -21,10 +21,7 @@ public final class DclUseInstanceStep implements Step {
     /** {@inheritDoc} */
     @Override
     public Set<MemoryLocation> reads() {
-        return Set.of(
-            MemoryLocation.of("instance"),
-            MemoryLocation.of("control")
-        );
+        return Set.of(MemoryLocation.of("instance"), MemoryLocation.of("control"));
     }
 
     /** {@inheritDoc} */

@@ -1,16 +1,15 @@
 /** Typed model loading, input diagnostics and executable thread defaults. */
 package dev.samhb.interleave.format;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.bugs.BugCorpus;
 import dev.samhb.interleave.format.registry.RegistryException;
-import org.junit.jupiter.api.Test;
-
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 class ProgramLoaderTest {
 
@@ -53,13 +52,17 @@ class ProgramLoaderTest {
         }
 
         // Naming the expected set, rather than just its size, so an added program forces a decision.
-        assertEquals(Set.of("lost-update-3t"), withoutFixture,
-            "Exactly the declarative, newly authored programs should lack a Java fixture. A typed program "
-                + "must have one, because the fixture is what verifies its JSON encoding. If this set "
-                + "changes, update everyMigratedProgram_equivalentToJava and its javadoc.");
+        assertEquals(
+                Set.of("lost-update-3t"),
+                withoutFixture,
+                "Exactly the declarative, newly authored programs should lack a Java fixture. A typed program "
+                        + "must have one, because the fixture is what verifies its JSON encoding. If this set "
+                        + "changes, update everyMigratedProgram_equivalentToJava and its javadoc.");
 
-        assertEquals(BugCorpus.all().size(), fixtureNames.size() + withoutFixture.size(),
-            "Fixtures and non-fixtures must partition the corpus; a program in neither set is unchecked");
+        assertEquals(
+                BugCorpus.all().size(),
+                fixtureNames.size() + withoutFixture.size(),
+                "Fixtures and non-fixtures must partition the corpus; a program in neither set is unchecked");
     }
 
     @Test
@@ -67,75 +70,93 @@ class ProgramLoaderTest {
         // Load the migrated (typed) programs from JSON and compare with Java BugCorpus equivalents
         // Use Java fixtures as baseline (NOT BugCorpus.all() which loads from JSON)
         List<BenchmarkProgram> jsonPrograms = List.of(
-            loader.loadFromResource("programs/peterson.json"),
-            loader.loadFromResource("programs/broken-peterson.json"),
-            loader.loadFromResource("programs/broken-peterson-v2.json"),
-            loader.loadFromResource("programs/deadlock.json"),
-            loader.loadFromResource("programs/double-checked-locking.json"),
-            loader.loadFromResource("programs/lost-update.json"),
-            loader.loadFromResource("programs/torn-counter.json")
-        );
+                loader.loadFromResource("programs/peterson.json"),
+                loader.loadFromResource("programs/broken-peterson.json"),
+                loader.loadFromResource("programs/broken-peterson-v2.json"),
+                loader.loadFromResource("programs/deadlock.json"),
+                loader.loadFromResource("programs/double-checked-locking.json"),
+                loader.loadFromResource("programs/lost-update.json"),
+                loader.loadFromResource("programs/torn-counter.json"));
 
         List<BenchmarkProgram> javaPrograms = BugCorpus.allJavaFixtures();
 
-        assertEquals(javaPrograms.size(), jsonPrograms.size(),
-            "Every migrated program needs a Java fixture; these two lists must stay the same length");
+        assertEquals(
+                javaPrograms.size(),
+                jsonPrograms.size(),
+                "Every migrated program needs a Java fixture; these two lists must stay the same length");
 
         for (int i = 0; i < jsonPrograms.size(); i++) {
             BenchmarkProgram jsonProg = jsonPrograms.get(i);
             BenchmarkProgram javaProg = javaPrograms.get(i);
 
             // Same name
-            assertEquals(javaProg.name(), jsonProg.name(),
-                "Program " + i + " name mismatch");
+            assertEquals(javaProg.name(), jsonProg.name(), "Program " + i + " name mismatch");
 
             // Same expected verdict
-            assertEquals(javaProg.expectedVerdict(), jsonProg.expectedVerdict(),
-                "Program " + i + " expectedVerdict mismatch");
+            assertEquals(
+                    javaProg.expectedVerdict(),
+                    jsonProg.expectedVerdict(),
+                    "Program " + i + " expectedVerdict mismatch");
 
             // Same invariant presence
-            assertEquals(javaProg.invariant().isPresent(), jsonProg.invariant().isPresent(),
-                "Program " + i + " invariant presence mismatch");
+            assertEquals(
+                    javaProg.invariant().isPresent(),
+                    jsonProg.invariant().isPresent(),
+                    "Program " + i + " invariant presence mismatch");
 
             // Run through DFS and compare results
             var jsonResult = runDfs(jsonProg);
             var javaResult = runDfs(javaProg);
 
-            assertEquals(javaResult.statesExplored(), jsonResult.statesExplored(),
-                "Program " + i + " statesExplored mismatch");
+            assertEquals(
+                    javaResult.statesExplored(),
+                    jsonResult.statesExplored(),
+                    "Program " + i + " statesExplored mismatch");
 
             // Same trace outcomes
             var jsonTraces = jsonResult.traces();
             var javaTraces = javaResult.traces();
-            assertEquals(javaTraces.size(), jsonTraces.size(),
-                "Program " + i + " trace count mismatch");
+            assertEquals(javaTraces.size(), jsonTraces.size(), "Program " + i + " trace count mismatch");
 
-            long javaViolations = javaTraces.stream().filter(t -> t.outcome().name().equals("VIOLATION")).count();
-            long jsonViolations = jsonTraces.stream().filter(t -> t.outcome().name().equals("VIOLATION")).count();
+            long javaViolations = javaTraces.stream()
+                    .filter(t -> t.outcome().name().equals("VIOLATION"))
+                    .count();
+            long jsonViolations = jsonTraces.stream()
+                    .filter(t -> t.outcome().name().equals("VIOLATION"))
+                    .count();
             assertEquals(javaViolations, jsonViolations, "Program " + i + " violation count mismatch");
 
-            long javaDeadlocks = javaTraces.stream().filter(t -> t.outcome().name().equals("DEADLOCK")).count();
-            long jsonDeadlocks = jsonTraces.stream().filter(t -> t.outcome().name().equals("DEADLOCK")).count();
+            long javaDeadlocks = javaTraces.stream()
+                    .filter(t -> t.outcome().name().equals("DEADLOCK"))
+                    .count();
+            long jsonDeadlocks = jsonTraces.stream()
+                    .filter(t -> t.outcome().name().equals("DEADLOCK"))
+                    .count();
             assertEquals(javaDeadlocks, jsonDeadlocks, "Program " + i + " deadlock count mismatch");
 
             // Same verdict
-            assertEquals(javaProg.expectedVerdict(), jsonProg.expectedVerdict(),
-                "Program " + i + " expectedVerdict mismatch");
+            assertEquals(
+                    javaProg.expectedVerdict(),
+                    jsonProg.expectedVerdict(),
+                    "Program " + i + " expectedVerdict mismatch");
         }
     }
 
     /** Tests runDfs. */
     private dev.samhb.interleave.search.DfsResult runDfs(BenchmarkProgram program) {
         var explorer = new dev.samhb.interleave.search.DfsExplorer();
-        return explorer.explore(program.program(), program.invariant().orElse(null), new dev.samhb.interleave.state.HashingStateStore(), null);
+        return explorer.explore(
+                program.program(),
+                program.invariant().orElse(null),
+                new dev.samhb.interleave.state.HashingStateStore(),
+                null);
     }
 
     @Test
     /** Tests loadFromFile_lostUpdate_matchesBugCorpusResult. */
     void loadFromFile_lostUpdate_matchesBugCorpusResult() {
-        BenchmarkProgram program = loader.loadFromFile(
-            java.nio.file.Paths.get("src/main/resources/programs/lost-update.json")
-        );
+        BenchmarkProgram program =
+                loader.loadFromFile(java.nio.file.Paths.get("src/main/resources/programs/lost-update.json"));
         assertEquals("lost-update", program.name());
         assertEquals("VIOLATION", program.expectedVerdict());
         assertTrue(program.invariant().isPresent());
@@ -145,8 +166,8 @@ class ProgramLoaderTest {
     /** Tests loadInvalidJson_throwsRegistryException. */
     void loadInvalidJson_throwsRegistryException() {
         String invalidJson = "{ invalid json";
-        RegistryException ex = assertThrows(dev.samhb.interleave.format.registry.RegistryException.class,
-            () -> loader.load(invalidJson));
+        RegistryException ex = assertThrows(
+                dev.samhb.interleave.format.registry.RegistryException.class, () -> loader.load(invalidJson));
         assertTrue(ex.getMessage().contains("Invalid JSON"));
     }
 
@@ -161,8 +182,8 @@ class ProgramLoaderTest {
               "threads": [{"id": 0, "steps": [{"type": "unknown_step"}]}]
             }
             """;
-        RegistryException ex = assertThrows(dev.samhb.interleave.format.registry.RegistryException.class,
-            () -> loader.load(json));
+        RegistryException ex =
+                assertThrows(dev.samhb.interleave.format.registry.RegistryException.class, () -> loader.load(json));
         assertTrue(ex.getMessage().contains("Unknown step type"));
     }
 
@@ -177,8 +198,8 @@ class ProgramLoaderTest {
               "threads": [{"id": 0, "steps": [{"type": "write_counter"}]}, {"id": 1, "steps": [{"type": "write_flag", "value": true}]}]
             }
             """;
-        RegistryException ex = assertThrows(dev.samhb.interleave.format.registry.RegistryException.class,
-            () -> loader.load(json));
+        RegistryException ex =
+                assertThrows(dev.samhb.interleave.format.registry.RegistryException.class, () -> loader.load(json));
         assertTrue(ex.getMessage().contains("not compatible"));
     }
 
@@ -196,8 +217,8 @@ class ProgramLoaderTest {
               ]
             }
             """;
-        RegistryException ex = assertThrows(dev.samhb.interleave.format.registry.RegistryException.class,
-            () -> loader.load(json));
+        RegistryException ex =
+                assertThrows(dev.samhb.interleave.format.registry.RegistryException.class, () -> loader.load(json));
         assertTrue(ex.getMessage().contains("Thread ID at index 1 must be 1"));
     }
 
@@ -215,8 +236,8 @@ class ProgramLoaderTest {
               ]
             }
             """;
-        RegistryException ex = assertThrows(dev.samhb.interleave.format.registry.RegistryException.class,
-            () -> loader.load(json));
+        RegistryException ex =
+                assertThrows(dev.samhb.interleave.format.registry.RegistryException.class, () -> loader.load(json));
         assertTrue(ex.getMessage().contains("missing required 'id'"));
     }
 
@@ -231,8 +252,8 @@ class ProgramLoaderTest {
               "threads": [{"id": 0, "steps": [{"type": "read_counter", "thread": 5}]}]
             }
             """;
-        RegistryException ex = assertThrows(dev.samhb.interleave.format.registry.RegistryException.class,
-            () -> loader.load(json));
+        RegistryException ex =
+                assertThrows(dev.samhb.interleave.format.registry.RegistryException.class, () -> loader.load(json));
         assertTrue(ex.getMessage().contains("thread") && ex.getMessage().contains("5"));
     }
 
@@ -247,8 +268,8 @@ class ProgramLoaderTest {
               "threads": [{"id": 0, "steps": [{"type": "busy_wait", "other": 5}]}, {"id": 1, "steps": [{"type": "write_flag", "value": true}]}]
             }
             """;
-        RegistryException ex = assertThrows(dev.samhb.interleave.format.registry.RegistryException.class,
-            () -> loader.load(json));
+        RegistryException ex =
+                assertThrows(dev.samhb.interleave.format.registry.RegistryException.class, () -> loader.load(json));
         assertTrue(ex.getMessage().contains("other") && ex.getMessage().contains("5"));
     }
 
@@ -264,8 +285,8 @@ class ProgramLoaderTest {
               "invariant": {"type": "mutual_exclusion_peterson", "thread0_cs_pc": 1, "thread1_cs_pc": 1}
             }
             """;
-        RegistryException ex = assertThrows(dev.samhb.interleave.format.registry.RegistryException.class,
-            () -> loader.load(json));
+        RegistryException ex =
+                assertThrows(dev.samhb.interleave.format.registry.RegistryException.class, () -> loader.load(json));
         // Spec 13.06 put a floor of two threads on peterson's flag array, so the state check now rejects
         // this before the invariant's own "two threads" requirement is reached. The invariant's lower
         // bound is therefore shadowed for peterson; its upper bound is still covered by the
@@ -316,9 +337,10 @@ class ProgramLoaderTest {
               "invariant": {"type": "mutual_exclusion_peterson", "thread0_cs_pc": 1, "thread1_cs_pc": 1}
             }
             """;
-        RegistryException ex = assertThrows(dev.samhb.interleave.format.registry.RegistryException.class,
-            () -> loader.load(json));
-        assertTrue(ex.getMessage().contains("mutual_exclusion_peterson") && ex.getMessage().contains("two threads"));
+        RegistryException ex =
+                assertThrows(dev.samhb.interleave.format.registry.RegistryException.class, () -> loader.load(json));
+        assertTrue(ex.getMessage().contains("mutual_exclusion_peterson")
+                && ex.getMessage().contains("two threads"));
     }
 
     @Test
@@ -367,9 +389,10 @@ class ProgramLoaderTest {
 
         // Check invariant behavior on loaded program: violation when threads 1 and 2 are in CS
         dev.samhb.interleave.search.Invariant inv = program.invariant().get();
-        dev.samhb.interleave.core.PetersonState s = dev.samhb.interleave.core.PetersonState.of(new boolean[]{false, true, true}, 0);
+        dev.samhb.interleave.core.PetersonState s =
+                dev.samhb.interleave.core.PetersonState.of(new boolean[] {false, true, true}, 0);
         dev.samhb.interleave.core.Configuration c = dev.samhb.interleave.core.Configuration.forTest(
-            s, List.of(0, 1, 1), List.of(1, 1, 1), List.of(0, 1, 2));
+                s, List.of(0, 1, 1), List.of(1, 1, 1), List.of(0, 1, 2));
         assertFalse(inv.holds(s, c));
     }
 
@@ -392,8 +415,8 @@ class ProgramLoaderTest {
               "invariant": {"type": "mutual_exclusion_peterson", "cs_pcs": [1, 1]}
             }
             """;
-        RegistryException ex = assertThrows(dev.samhb.interleave.format.registry.RegistryException.class,
-            () -> loader.load(json));
+        RegistryException ex =
+                assertThrows(dev.samhb.interleave.format.registry.RegistryException.class, () -> loader.load(json));
         assertTrue(ex.getMessage().contains("must match thread count"), ex.getMessage());
     }
 
@@ -407,8 +430,8 @@ class ProgramLoaderTest {
               "threads": [{"id": 0, "steps": [{"type": "read_counter"}]}]
             }
             """;
-        RegistryException ex = assertThrows(dev.samhb.interleave.format.registry.RegistryException.class,
-            () -> loader.load(json));
+        RegistryException ex =
+                assertThrows(dev.samhb.interleave.format.registry.RegistryException.class, () -> loader.load(json));
         assertTrue(ex.getMessage().contains("State definition is required"));
     }
 
@@ -422,8 +445,8 @@ class ProgramLoaderTest {
               "state": {"type": "counter", "counter": 0}
             }
             """;
-        RegistryException ex = assertThrows(dev.samhb.interleave.format.registry.RegistryException.class,
-            () -> loader.load(json));
+        RegistryException ex =
+                assertThrows(dev.samhb.interleave.format.registry.RegistryException.class, () -> loader.load(json));
         assertTrue(ex.getMessage().contains("At least one thread"));
     }
 
@@ -438,8 +461,8 @@ class ProgramLoaderTest {
               "threads": []
             }
             """;
-        RegistryException ex = assertThrows(dev.samhb.interleave.format.registry.RegistryException.class,
-            () -> loader.load(json));
+        RegistryException ex =
+                assertThrows(dev.samhb.interleave.format.registry.RegistryException.class, () -> loader.load(json));
         assertTrue(ex.getMessage().contains("At least one thread"));
     }
 
@@ -454,8 +477,8 @@ class ProgramLoaderTest {
               "threads": [{"id": 0, "steps": []}]
             }
             """;
-        RegistryException ex = assertThrows(dev.samhb.interleave.format.registry.RegistryException.class,
-            () -> loader.load(json));
+        RegistryException ex =
+                assertThrows(dev.samhb.interleave.format.registry.RegistryException.class, () -> loader.load(json));
         assertTrue(ex.getMessage().contains("Thread 0 must have at least one step"));
     }
 
@@ -471,8 +494,8 @@ class ProgramLoaderTest {
               "expected_verdict": "MAYBE"
             }
             """;
-        RegistryException ex = assertThrows(dev.samhb.interleave.format.registry.RegistryException.class,
-            () -> loader.load(json));
+        RegistryException ex =
+                assertThrows(dev.samhb.interleave.format.registry.RegistryException.class, () -> loader.load(json));
         assertTrue(ex.getMessage().contains("Invalid expected_verdict"));
     }
 
@@ -488,8 +511,8 @@ class ProgramLoaderTest {
               "invariant": {"type": "counter_equals", "expected": 2}
             }
             """;
-        RegistryException ex = assertThrows(dev.samhb.interleave.format.registry.RegistryException.class,
-            () -> loader.load(json));
+        RegistryException ex =
+                assertThrows(dev.samhb.interleave.format.registry.RegistryException.class, () -> loader.load(json));
         assertTrue(ex.getMessage().contains("not compatible"));
     }
 
@@ -542,10 +565,13 @@ class ProgramLoaderTest {
         BenchmarkProgram program = loader.load(json);
         assertEquals("test", program.name());
         var model = program.program();
-        var state = (dev.samhb.interleave.core.CounterState) model.initialConfiguration().state();
+        var state = (dev.samhb.interleave.core.CounterState)
+                model.initialConfiguration().state();
         state.setCounter(7);
         for (var thread : model.threads()) {
-            assertEquals(dev.samhb.interleave.core.StepOutcome.ADVANCED, thread.steps().getFirst().execute(state));
+            assertEquals(
+                    dev.samhb.interleave.core.StepOutcome.ADVANCED,
+                    thread.steps().getFirst().execute(state));
         }
         assertEquals(7, state.getRegister(0));
         assertEquals(7, state.getRegister(1));

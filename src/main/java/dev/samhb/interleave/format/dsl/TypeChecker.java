@@ -25,13 +25,17 @@ public final class TypeChecker {
         if (expr instanceof Expr.VarRef v) {
             FieldDecl f = decl.findField(v.name());
             if (f == null) throw new RegistryException("Unknown field '" + v.name() + "'");
-            if (f.type() == FieldType.INT_ARRAY) throw new RegistryException("Array field '" + v.name() + "' requires index: use " + v.name() + "[expr]");
+            if (f.type() == FieldType.INT_ARRAY)
+                throw new RegistryException(
+                        "Array field '" + v.name() + "' requires index: use " + v.name() + "[expr]");
             return f.type();
         }
         if (expr instanceof Expr.LocalRef l) {
             LocalDecl ld = decl.findLocal(l.name());
             if (ld == null) throw new RegistryException("Unknown local '" + l.name() + "'");
-            if (ld.type() == FieldType.INT_ARRAY) throw new RegistryException("Local array '" + l.name() + "' cannot be used as scalar: use local." + l.name() + "[index]");
+            if (ld.type() == FieldType.INT_ARRAY)
+                throw new RegistryException(
+                        "Local array '" + l.name() + "' cannot be used as scalar: use local." + l.name() + "[index]");
             return ld.type();
         }
         if (expr instanceof Expr.ArrayAccess a) {
@@ -39,14 +43,16 @@ public final class TypeChecker {
                 String locName = a.arrayName().substring(6);
                 LocalDecl ld = decl.findLocal(locName);
                 if (ld == null) throw new RegistryException("Unknown local array '" + locName + "'");
-                if (ld.type() != FieldType.INT_ARRAY) throw new RegistryException("Local '" + locName + "' is not an array");
+                if (ld.type() != FieldType.INT_ARRAY)
+                    throw new RegistryException("Local '" + locName + "' is not an array");
                 FieldType idxT = check(a.index(), decl);
                 if (idxT != FieldType.INT) throw new RegistryException("Array index must be int");
                 return FieldType.INT;
             }
             FieldDecl f = decl.findField(a.arrayName());
             if (f == null) throw new RegistryException("Unknown array field '" + a.arrayName() + "'");
-            if (f.type() != FieldType.INT_ARRAY) throw new RegistryException("Field '" + a.arrayName() + "' is not an array");
+            if (f.type() != FieldType.INT_ARRAY)
+                throw new RegistryException("Field '" + a.arrayName() + "' is not an array");
             FieldType idxT = check(a.index(), decl);
             if (idxT != FieldType.INT) throw new RegistryException("Array index must be int");
             return FieldType.INT;
@@ -70,7 +76,8 @@ public final class TypeChecker {
             FieldType rt = check(b.right(), decl);
             return switch (b.op()) {
                 case "+", "-", "*", "%" -> {
-                    if (lt != FieldType.INT || rt != FieldType.INT) throw new RegistryException(b.op() + " requires int, got " + lt + " and " + rt);
+                    if (lt != FieldType.INT || rt != FieldType.INT)
+                        throw new RegistryException(b.op() + " requires int, got " + lt + " and " + rt);
                     yield FieldType.INT;
                 }
                 case "==", "!=" -> {
@@ -80,11 +87,13 @@ public final class TypeChecker {
                     yield FieldType.BOOL;
                 }
                 case "<", "<=", ">", ">=" -> {
-                    if (lt != FieldType.INT || rt != FieldType.INT) throw new RegistryException(b.op() + " requires int");
+                    if (lt != FieldType.INT || rt != FieldType.INT)
+                        throw new RegistryException(b.op() + " requires int");
                     yield FieldType.BOOL;
                 }
                 case "&&", "||" -> {
-                    if (lt != FieldType.BOOL || rt != FieldType.BOOL) throw new RegistryException(b.op() + " requires bool");
+                    if (lt != FieldType.BOOL || rt != FieldType.BOOL)
+                        throw new RegistryException(b.op() + " requires bool");
                     yield FieldType.BOOL;
                 }
                 default -> throw new RegistryException("Unknown binary op " + b.op());

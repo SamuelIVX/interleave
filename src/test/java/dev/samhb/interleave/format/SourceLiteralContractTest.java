@@ -1,13 +1,14 @@
 /** Literal-range, declaration-type and duplicate-name diagnostics at original source tokens. */
 package dev.samhb.interleave.format;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.format.registry.RegistryException;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class SourceLiteralContractTest {
     private final SourceProgramLoader loader = new SourceProgramLoader();
@@ -44,24 +45,29 @@ class SourceLiteralContractTest {
      */
     private static Stream<Arguments> declarationErrors() {
         return Stream.of(
-            Arguments.of("shared float value = 0;", "<source>:2:8: type: Expected int or bool"),
-            Arguments.of("shared int counter = 0;\nlocal float scratch = 0;",
-                "<source>:3:7: type: Expected int or bool"),
-            Arguments.of("shared bool[] flags = [];", "<source>:2:13: type: Only int arrays are supported"),
-            Arguments.of("shared int counter = missing;", "<source>:2:22: syntax: Expected integer initializer"),
-            Arguments.of("shared int counter = -missing;", "<source>:2:23: syntax: Expected integer initializer"),
-            Arguments.of("shared int[] values = [true];", "<source>:2:24: syntax: Expected integer initializer"),
-            Arguments.of("shared int counter = 2147483648;",
-                "<source>:2:22: type: Integer initializer outside signed int range"),
-            Arguments.of("shared int counter = -2147483649;",
-                "<source>:2:23: type: Integer initializer outside signed int range"),
-            Arguments.of("shared int counter = 0;\nshared int counter = 1;",
-                "<source>:3:12: name: Duplicate declaration 'counter'"),
-            Arguments.of("shared int counter = 0;\nlocal int counter = 1;",
-                "<source>:3:11: name: Duplicate declaration 'counter'"),
-            Arguments.of("shared int counter = 0;\nlocal int scratch = 1;\nlocal int scratch = 2;",
-                "<source>:4:11: name: Duplicate declaration 'scratch'")
-        );
+                Arguments.of("shared float value = 0;", "<source>:2:8: type: Expected int or bool"),
+                Arguments.of(
+                        "shared int counter = 0;\nlocal float scratch = 0;",
+                        "<source>:3:7: type: Expected int or bool"),
+                Arguments.of("shared bool[] flags = [];", "<source>:2:13: type: Only int arrays are supported"),
+                Arguments.of("shared int counter = missing;", "<source>:2:22: syntax: Expected integer initializer"),
+                Arguments.of("shared int counter = -missing;", "<source>:2:23: syntax: Expected integer initializer"),
+                Arguments.of("shared int[] values = [true];", "<source>:2:24: syntax: Expected integer initializer"),
+                Arguments.of(
+                        "shared int counter = 2147483648;",
+                        "<source>:2:22: type: Integer initializer outside signed int range"),
+                Arguments.of(
+                        "shared int counter = -2147483649;",
+                        "<source>:2:23: type: Integer initializer outside signed int range"),
+                Arguments.of(
+                        "shared int counter = 0;\nshared int counter = 1;",
+                        "<source>:3:12: name: Duplicate declaration 'counter'"),
+                Arguments.of(
+                        "shared int counter = 0;\nlocal int counter = 1;",
+                        "<source>:3:11: name: Duplicate declaration 'counter'"),
+                Arguments.of(
+                        "shared int counter = 0;\nlocal int scratch = 1;\nlocal int scratch = 2;",
+                        "<source>:4:11: name: Duplicate declaration 'scratch'"));
     }
 
     /**

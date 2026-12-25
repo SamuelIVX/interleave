@@ -1,6 +1,9 @@
 /** Complete strict-JSON trace-record oracles, including genuine source terminal evidence. */
 package dev.samhb.interleave;
 
+import static dev.samhb.interleave.testsupport.JsonAssertions.parseObject;
+import static org.junit.jupiter.api.Assertions.*;
+
 import com.google.gson.JsonObject;
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.format.SourceProgramLoader;
@@ -11,27 +14,28 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import static dev.samhb.interleave.testsupport.JsonAssertions.parseObject;
-import static org.junit.jupiter.api.Assertions.*;
 
 class TraceRecordSerializationTest {
     /** Exact source bytes independently hashed with Python hashlib and shasum. */
     private static final String FAILURE_SOURCE =
-        "program record { shared int x = 0; thread 0 { atomic { x = 1 % 0; } } }";
+            "program record { shared int x = 0; thread 0 { atomic { x = 1 % 0; } } }";
     /** A zero-limit omitted action with genuine expansion ancestry. */
     private static final String CUTOFF_SOURCE =
-        "program record { shared int x = 0; thread 0 { while (true) limit 0 {} } }";
+            "program record { shared int x = 0; thread 0 { while (true) limit 0 {} } }";
 
     /** Complete legacy payloads retain ordered choices/outcomes, escaped strings, arrays and locals. */
     @Test
     void legacyPayloadRetainsAllTypedValuesAndEscapedStrings() {
         String hash = "hash\"\\\n\t<>&='雪";
         StateSnapshot snapshot = new StateSnapshot(
-            Map.of("counter", 7, "values", new int[]{1, 4}, "flags", new boolean[]{true, false}),
-            Map.of("2", Map.of("tmp", -2)));
-        TraceRecord record = new TraceRecord(List.of(2, 0),
-            List.of(StepOutcome.ADVANCED, StepOutcome.ASSERTION_FAILED), TraceOutcome.VIOLATION,
-            hash, List.of(snapshot));
+                Map.of("counter", 7, "values", new int[] {1, 4}, "flags", new boolean[] {true, false}),
+                Map.of("2", Map.of("tmp", -2)));
+        TraceRecord record = new TraceRecord(
+                List.of(2, 0),
+                List.of(StepOutcome.ADVANCED, StepOutcome.ASSERTION_FAILED),
+                TraceOutcome.VIOLATION,
+                hash,
+                List.of(snapshot));
         JsonObject expected = parseObject("""
             {"threads":[2,0],"outcomes":["ADVANCED","ASSERTION_FAILED"],"outcome":"VIOLATION",
              "programHash":null,"states":[{"fields":{"counter":7,"values":[1,4],"flags":[true,false]},
@@ -47,16 +51,16 @@ class TraceRecordSerializationTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void nullAndEmptySnapshotsOmitAllOptionalFields(boolean nullStates) {
-        TraceRecord record = new TraceRecord(List.of(), List.of(), TraceOutcome.COMPLETED, null,
-            nullStates ? null : List.of());
+        TraceRecord record =
+                new TraceRecord(List.of(), List.of(), TraceOutcome.COMPLETED, null, nullStates ? null : List.of());
         JsonObject expected = parseObject("""
             {"threads":[],"outcomes":[],"outcome":"COMPLETED","programHash":null}
             """);
         assertEquals(List.of(), record.states());
         assertNull(record.evidence());
         assertEquals(expected, parseObject(record.toJson()));
-        assertEquals(expected, parseObject(new TraceRecord(List.of(), List.of(),
-            TraceOutcome.COMPLETED, null).toJson()));
+        assertEquals(
+                expected, parseObject(new TraceRecord(List.of(), List.of(), TraceOutcome.COMPLETED, null).toJson()));
     }
 
     /** Enrichment preserves genuine source failure diagnostics and leaves the original record untouched. */
@@ -99,11 +103,13 @@ class TraceRecordSerializationTest {
     /** The carrier rejects misaligned outcomes and source metadata rather than publishing mismatched arrays. */
     @Test
     void constructorsRejectMisalignedChoicesAndSourceEvidence() {
-        assertThrows(IllegalArgumentException.class, () -> new TraceRecord(List.of(0), List.of(),
-            TraceOutcome.VIOLATION, ""));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new TraceRecord(List.of(0), List.of(), TraceOutcome.VIOLATION, ""));
         TraceEvidence genuine = sourceTrace(FAILURE_SOURCE).evidence();
-        assertThrows(IllegalArgumentException.class, () -> new TraceRecord(List.of(), List.of(),
-            TraceOutcome.VIOLATION, "", List.of(), genuine));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new TraceRecord(List.of(), List.of(), TraceOutcome.VIOLATION, "", List.of(), genuine));
     }
 
     /** Explores a one-owner terminal fixture and replays its actual evidence without reconstruction.

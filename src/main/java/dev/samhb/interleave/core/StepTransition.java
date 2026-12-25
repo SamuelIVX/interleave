@@ -8,13 +8,15 @@ package dev.samhb.interleave.core;
  * @param failure classified source error, when present
  * @param cutoff omitted source action, when present
  */
-public record StepTransition(StepOutcome outcome, Configuration successor,
-                             FailureEvidence failure, CutoffEvidence cutoff) {
+public record StepTransition(
+        StepOutcome outcome, Configuration successor, FailureEvidence failure, CutoffEvidence cutoff) {
     /** Validates mutually exclusive terminal evidence. */
     public StepTransition {
-        if (cutoff != null ? outcome != null || successor != null || failure != null
-                : outcome == null || (outcome == StepOutcome.ASSERTION_FAILED ? successor != null : successor == null)
-                    || (failure != null && outcome != StepOutcome.ASSERTION_FAILED)) {
+        if (cutoff != null
+                ? outcome != null || successor != null || failure != null
+                : outcome == null
+                        || (outcome == StepOutcome.ASSERTION_FAILED ? successor != null : successor == null)
+                        || (failure != null && outcome != StepOutcome.ASSERTION_FAILED)) {
             throw new IllegalArgumentException("Inconsistent transition result");
         }
     }

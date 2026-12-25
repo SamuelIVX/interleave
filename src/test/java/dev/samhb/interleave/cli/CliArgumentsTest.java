@@ -1,6 +1,9 @@
 /** Argument boundaries, diagnostics and output selection through the reusable CLI. */
 package dev.samhb.interleave.cli;
 
+import static dev.samhb.interleave.cli.CliTestSupport.invoke;
+import static org.junit.jupiter.api.Assertions.*;
+
 import com.google.gson.JsonParser;
 import dev.samhb.interleave.bytecode.BytecodeFixtures;
 import java.io.IOException;
@@ -8,8 +11,6 @@ import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import static dev.samhb.interleave.cli.CliTestSupport.invoke;
-import static org.junit.jupiter.api.Assertions.*;
 
 class CliArgumentsTest {
     /** A rejected value stops parsing without printing a partial report or usage.
@@ -23,7 +24,8 @@ class CliArgumentsTest {
     }
 
     /** A missing argument differs from a supplied value outside its domain. */
-    @Test void missingAndInvalidValues() {
+    @Test
+    void missingAndInvalidValues() {
         for (var flag : List.of("--bitstate-size", "--bitstate-k")) {
             reject(flag + " requires a positive integer", flag);
             reject(flag + " must be a positive integer", flag, "0");
@@ -42,17 +44,35 @@ class CliArgumentsTest {
     }
 
     /** CBS with an unsafe approximate bound must fail before emitting any benchmark rows. */
-    @Test void unsafeBitstateBoundExplainsExactAlternative() {
-        reject("--max-preemptions 3 with bitstate hashing is unsound. Bitstate filtering can discard a real state,"
-            + " so a bounded run cannot prove absence of a bug. Use --store exact"
-            + " (or a bound of 2 or less) for a meaningful result.",
-            "peterson", "--strategy", "CONTEXT_BOUNDED", "--store", "bitstate", "--max-preemptions", "3");
+    @Test
+    void unsafeBitstateBoundExplainsExactAlternative() {
+        reject(
+                "--max-preemptions 3 with bitstate hashing is unsound. Bitstate filtering can discard a real state,"
+                        + " so a bounded run cannot prove absence of a bug. Use --store exact"
+                        + " (or a bound of 2 or less) for a meaningful result.",
+                "peterson",
+                "--strategy",
+                "CONTEXT_BOUNDED",
+                "--store",
+                "bitstate",
+                "--max-preemptions",
+                "3");
     }
 
     /** Name lookup must select a later entry and honor both bitstate options. */
-    @Test void namedProgramWithOneBit() {
-        var result = invoke("deadlock", "--strategy", "dfs", "--store", "bitstate",
-            "--bitstate-size", "1", "--bitstate-k", "1", "--json");
+    @Test
+    void namedProgramWithOneBit() {
+        var result = invoke(
+                "deadlock",
+                "--strategy",
+                "dfs",
+                "--store",
+                "bitstate",
+                "--bitstate-size",
+                "1",
+                "--bitstate-k",
+                "1",
+                "--json");
         assertEquals(0, result.exitCode(), result.output());
         assertEquals("", result.stderr());
         var rows = JsonParser.parseString(result.stdout()).getAsJsonObject().getAsJsonArray("benchmarks");
@@ -67,22 +87,36 @@ class CliArgumentsTest {
     }
 
     /** Validate bytecode options before trying to open the class path. */
-    @Test void bytecodeOptionBoundaries() {
+    @Test
+    void bytecodeOptionBoundaries() {
         reject("BYTECODE: Missing value for --class-path", "--class-path");
         reject("BYTECODE: Missing value for --bytecode", "--bytecode", "--json");
         reject("BYTECODE: Duplicate --class-path", "--class-path", "a", "--class-path", "b");
         for (var flag : List.of("--bitstate-size", "--bitstate-k")) {
-            reject("BYTECODE: Positive --bitstate-size and --bitstate-k required",
-                "--class-path", "missing", "--bytecode", "Fixture", flag, "0");
-            reject("BYTECODE: Bitstate options require --store bitstate",
-                "--bytecode", "Fixture", "--class-path", "missing", flag, "1");
+            reject(
+                    "BYTECODE: Positive --bitstate-size and --bitstate-k required",
+                    "--class-path",
+                    "missing",
+                    "--bytecode",
+                    "Fixture",
+                    flag,
+                    "0");
+            reject(
+                    "BYTECODE: Bitstate options require --store bitstate",
+                    "--bytecode",
+                    "Fixture",
+                    "--class-path",
+                    "missing",
+                    flag,
+                    "1");
         }
     }
 
     /** Bytecode without --json emits a report with concrete artifact evidence.
      * @param directory fixture workspace
      * @throws IOException if compilation fails */
-    @Test void bytecodeMarkdown(@TempDir Path directory) throws IOException {
+    @Test
+    void bytecodeMarkdown(@TempDir Path directory) throws IOException {
         var classes = BytecodeFixtures.compile(directory, 17, """
             @Model public class Fixture {public Fixture(){}@Actor(id=0)public void actor(){}}
             """);
@@ -94,7 +128,8 @@ class CliArgumentsTest {
     }
 
     /** Every generation option takes a value. Only template identifiers accept text. */
-    @Test void generationDiagnostics() {
+    @Test
+    void generationDiagnostics() {
         reject("--template requires value", "generate", "--template");
         for (var flag : List.of("--count", "--seed", "--max-steps", "--max-states", "--threads")) {
             reject(flag + " requires value", "generate", flag);
@@ -108,9 +143,22 @@ class CliArgumentsTest {
     }
 
     /** A one-step limit fixes the program shape and a one-state budget forces truncation. */
-    @Test void generatedCorpusHonorsOptions() {
-        var result = invoke("generate", "--template", "counter-race", "--count", "2",
-            "--seed", "4294967297", "--threads", "3", "--max-steps", "1", "--max-states", "1");
+    @Test
+    void generatedCorpusHonorsOptions() {
+        var result = invoke(
+                "generate",
+                "--template",
+                "counter-race",
+                "--count",
+                "2",
+                "--seed",
+                "4294967297",
+                "--threads",
+                "3",
+                "--max-steps",
+                "1",
+                "--max-states",
+                "1");
         assertEquals(0, result.exitCode(), result.output());
         assertEquals("", result.stderr());
         var entries = JsonParser.parseString(result.stdout()).getAsJsonArray();

@@ -44,7 +44,9 @@ public final class Trace implements Serializable {
         this.threadIds = List.copyOf(threadIds);
         this.outcomes = List.copyOf(outcomes);
         this.outcome = outcome;
-        if (evidence != null && evidence.sourceDigest() != null && evidence.executedSteps().size() != threadIds.size()) {
+        if (evidence != null
+                && evidence.sourceDigest() != null
+                && evidence.executedSteps().size() != threadIds.size()) {
             throw new IllegalArgumentException("Misaligned executedSteps");
         }
         this.evidence = evidence;
@@ -53,17 +55,23 @@ public final class Trace implements Serializable {
     /** Returns optional immutable source evidence.
      * @return optional immutable source evidence
      */
-    public TraceEvidence evidence() { return evidence; }
+    public TraceEvidence evidence() {
+        return evidence;
+    }
 
     /** Returns omitted bounded choice, or null.
      * @return omitted bounded choice, or null
      */
-    public CutoffEvidence cutoff() { return evidence == null ? null : evidence.cutoff(); }
+    public CutoffEvidence cutoff() {
+        return evidence == null ? null : evidence.cutoff();
+    }
 
     /** Returns classified modeled failure, or null.
      * @return classified modeled failure, or null
      */
-    public FailureEvidence failure() { return evidence == null ? null : evidence.failure(); }
+    public FailureEvidence failure() {
+        return evidence == null ? null : evidence.failure();
+    }
 
     /**
      * Attaches source action identities by deterministic prefix replay.
@@ -77,8 +85,12 @@ public final class Trace implements Serializable {
      *        reaches a cutoff, or a source step fails before the final recorded choice
      * @throws IndexOutOfBoundsException if a recorded thread or instruction index is invalid
      */
-    public static Trace create(Program program, List<Integer> threadIds, List<StepOutcome> outcomes,
-                               TraceOutcome outcome, Invariant invariant) {
+    public static Trace create(
+            Program program,
+            List<Integer> threadIds,
+            List<StepOutcome> outcomes,
+            TraceOutcome outcome,
+            Invariant invariant) {
         return create(program, threadIds, outcomes, outcome, invariant, null);
     }
 
@@ -95,26 +107,38 @@ public final class Trace implements Serializable {
      *        reaches a cutoff, or a source step fails before the final recorded choice
      * @throws IndexOutOfBoundsException if a recorded thread or instruction index is invalid
      */
-    public static Trace create(Program program, List<Integer> threadIds, List<StepOutcome> outcomes,
-                               TraceOutcome outcome, Invariant invariant, CutoffEvidence cutoff) {
+    public static Trace create(
+            Program program,
+            List<Integer> threadIds,
+            List<StepOutcome> outcomes,
+            TraceOutcome outcome,
+            Invariant invariant,
+            CutoffEvidence cutoff) {
         if (!program.isSource() && cutoff == null) return of(threadIds, outcomes, outcome);
         Configuration config = program.initialConfiguration();
         List<ExecutedStep> steps = new ArrayList<>();
         FailureEvidence failure = null;
-        // shortcut: terminal source identities use deterministic replay; capture incrementally if profiling warrants it.
-        if (program.isSource()) for (int id : threadIds) {
-            int pc = config.programCounters().get(id);
-            steps.add(((SourceStep) program.threads().get(id).steps().get(pc)).metadata(pc));
-            StepTransition transition = TransitionExecutor.execute(program, config, id);
-            if (transition.failure() != null) { failure = transition.failure(); break; }
-            if (transition.successor() == null) throw new IllegalArgumentException("Prefix contains a cutoff");
-            config = transition.successor();
-        }
+        // shortcut: terminal source identities use deterministic replay; capture incrementally if profiling warrants
+        // it.
+        if (program.isSource())
+            for (int id : threadIds) {
+                int pc = config.programCounters().get(id);
+                steps.add(((SourceStep) program.threads().get(id).steps().get(pc)).metadata(pc));
+                StepTransition transition = TransitionExecutor.execute(program, config, id);
+                if (transition.failure() != null) {
+                    failure = transition.failure();
+                    break;
+                }
+                if (transition.successor() == null) throw new IllegalArgumentException("Prefix contains a cutoff");
+                config = transition.successor();
+            }
         if (program.isSource() && outcome == TraceOutcome.VIOLATION && failure == null) {
-            failure = invariant instanceof DiagnosticInvariant detailed ? detailed.failure(config.state(), config)
-                : new FailureEvidence(FailureEvidence.Kind.INVARIANT, FailureEvidence.Phase.PROPERTY, null, null);
+            failure = invariant instanceof DiagnosticInvariant detailed
+                    ? detailed.failure(config.state(), config)
+                    : new FailureEvidence(FailureEvidence.Kind.INVARIANT, FailureEvidence.Phase.PROPERTY, null, null);
         }
-        return new Trace(threadIds, outcomes, outcome, new TraceEvidence(program.sourceDigest(), steps, failure, cutoff));
+        return new Trace(
+                threadIds, outcomes, outcome, new TraceEvidence(program.sourceDigest(), steps, failure, cutoff));
     }
 
     /**

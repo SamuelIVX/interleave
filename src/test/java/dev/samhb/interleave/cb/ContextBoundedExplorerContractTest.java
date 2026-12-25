@@ -1,5 +1,7 @@
 package dev.samhb.interleave.cb;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.bugs.BugCorpus;
 import dev.samhb.interleave.core.Configuration;
@@ -7,15 +9,12 @@ import dev.samhb.interleave.core.SharedState;
 import dev.samhb.interleave.search.StateVisitor;
 import dev.samhb.interleave.state.BitstateStore;
 import dev.samhb.interleave.state.HashingStateStore;
-import org.junit.jupiter.api.Test;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
-
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 /**
  * Direct contract assertions for {@link ContextBoundedExplorer}.
@@ -47,9 +46,9 @@ class ContextBoundedExplorerContractTest {
 
     private static BenchmarkProgram lostUpdate3t() {
         return BugCorpus.all().stream()
-            .filter(p -> "lost-update-3t".equals(p.name()))
-            .findFirst()
-            .orElseThrow();
+                .filter(p -> "lost-update-3t".equals(p.name()))
+                .findFirst()
+                .orElseThrow();
     }
 
     /**
@@ -65,19 +64,19 @@ class ContextBoundedExplorerContractTest {
     void undersizedStore_isRejectedWithAMessageNamingTheConfiguredCapacity() {
         BitstateStore store = new BitstateStore(1024, 4, 1);
 
-        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
-            () -> new ContextBoundedExplorer().explore(
-                lostUpdate3t().program(), null, store, null, 3),
-            "a store sized for K=1 must be rejected when K=3 is requested");
+        IllegalArgumentException thrown = assertThrows(
+                IllegalArgumentException.class,
+                () -> new ContextBoundedExplorer().explore(lostUpdate3t().program(), null, store, null, 3),
+                "a store sized for K=1 must be rejected when K=3 is requested");
 
         String message = thrown.getMessage();
         // Boundary-aware: a plain contains("capacity 1") would also accept "capacity 10" or
         // "capacity 128", so a message reporting the wrong two- or three-digit capacity would pass.
-        assertTrue(CAPACITY_ONE.matcher(message).find(),
-            "message should name the store's configured capacity of 1 as a standalone number, "
-                + "but was: " + message);
-        assertTrue(message.contains("maxPreemptions"),
-            "message should name the requested bound, but was: " + message);
+        assertTrue(
+                CAPACITY_ONE.matcher(message).find(),
+                "message should name the store's configured capacity of 1 as a standalone number, " + "but was: "
+                        + message);
+        assertTrue(message.contains("maxPreemptions"), "message should name the requested bound, but was: " + message);
     }
 
     /** Matches "capacity 1" only when 1 is not the leading digit of a longer number. */
@@ -105,9 +104,11 @@ class ContextBoundedExplorerContractTest {
         // second search prunes at its root and explores nothing.
         long reused = explorer.explore(program.program(), null, store, null, 2).statesExplored();
 
-        assertEquals(clean, reused,
-            "reusing a store must not let the previous search's visited set prune the next one; "
-                + "first run explored " + clean + ", second explored " + reused);
+        assertEquals(
+                clean,
+                reused,
+                "reusing a store must not let the previous search's visited set prune the next one; "
+                        + "first run explored " + clean + ", second explored " + reused);
         assertTrue(clean > 0, "the program must explore something, or this assertion is vacuous");
     }
 
@@ -127,52 +128,65 @@ class ContextBoundedExplorerContractTest {
         var first = explorer.explore(program.program(), null, null, null, 2);
         var second = explorer.explore(program.program(), null, null, null, 2);
 
-        assertEquals(first.statesExplored(), second.statesExplored(),
-            "two identical searches on one explorer must explore equally many states");
-        assertEquals(first.states().keySet(), second.states().keySet(),
-            "the result map must not accumulate keys across runs; second run had "
-                + second.states().size() + " entries against the first run's " + first.states().size());
+        assertEquals(
+                first.statesExplored(),
+                second.statesExplored(),
+                "two identical searches on one explorer must explore equally many states");
+        assertEquals(
+                first.states().keySet(),
+                second.states().keySet(),
+                "the result map must not accumulate keys across runs; second run had "
+                        + second.states().size() + " entries against the first run's "
+                        + first.states().size());
 
         // Repeating one program cannot detect a missing clear(): the second run re-adds byte-identical
         // keys, so an uncleared map is indistinguishable from a cleared one. Running a DIFFERENT program
         // is what makes the accumulation visible -- the first program's keys survive into the second
         // run's result and are reported as configurations that run never reached.
         BenchmarkProgram other = BugCorpus.all().stream()
-            .filter(p -> "torn-counter".equals(p.name()))
-            .findFirst()
-            .orElseThrow();
+                .filter(p -> "torn-counter".equals(p.name()))
+                .findFirst()
+                .orElseThrow();
         Set<Position> otherConfigurations = new HashSet<>();
-        var otherResult = explorer.explore(other.program(), null, null,
-            new StateVisitor() {
-                @Override
-                public void onStateVisited(Configuration c) {
-                    otherConfigurations.add(position(c));
-                }
+        var otherResult = explorer.explore(
+                other.program(),
+                null,
+                null,
+                new StateVisitor() {
+                    @Override
+                    public void onStateVisited(Configuration c) {
+                        otherConfigurations.add(position(c));
+                    }
 
-                @Override
-                public void onStateVisited(Configuration c, int t, int p) {
-                    otherConfigurations.add(position(c));
-                }
-            }, 2);
+                    @Override
+                    public void onStateVisited(Configuration c, int t, int p) {
+                        otherConfigurations.add(position(c));
+                    }
+                },
+                2);
 
         Set<Position> reported = new HashSet<>();
         otherResult.states().values().forEach(c -> reported.add(position(c)));
         Set<Position> stale = new HashSet<>(reported);
         stale.removeAll(otherConfigurations);
 
-        assertTrue(stale.isEmpty(),
-            "exploring " + other.name() + " after another program reported " + stale.size()
-                + " configurations it never reached; visitedStates was not cleared between runs");
-        assertEquals(otherConfigurations.size(), reported.size(),
-            "every configuration in the result should have been reached during this run: reported "
-                + reported.size() + ", reached " + otherConfigurations.size());
+        assertTrue(
+                stale.isEmpty(),
+                "exploring " + other.name() + " after another program reported " + stale.size()
+                        + " configurations it never reached; visitedStates was not cleared between runs");
+        assertEquals(
+                otherConfigurations.size(),
+                reported.size(),
+                "every configuration in the result should have been reached during this run: reported "
+                        + reported.size() + ", reached " + otherConfigurations.size());
 
         // And the asymmetry that actually matters: a larger bound must strictly enlarge the result map.
         // This is what catches a clear() that empties the map but leaves the counter, or vice versa.
         var wider = explorer.explore(program.program(), null, null, null, 3);
-        assertTrue(wider.statesExplored() > first.statesExplored(),
-            "raising the bound must explore more, but went from " + first.statesExplored()
-                + " at K=2 to " + wider.statesExplored() + " at K=3");
+        assertTrue(
+                wider.statesExplored() > first.statesExplored(),
+                "raising the bound must explore more, but went from " + first.statesExplored() + " at K=2 to "
+                        + wider.statesExplored() + " at K=3");
     }
 
     /**
@@ -200,20 +214,23 @@ class ContextBoundedExplorerContractTest {
         for (int bound = 1; bound <= 3; bound++) {
             for (BenchmarkProgram program : BugCorpus.all()) {
                 Set<Position> reached = new HashSet<>();
-                var result = new ContextBoundedExplorer().explore(
-                    program.program(), program.invariant().orElse(null), null,
-                    new StateVisitor() {
-                        @Override
-                        public void onStateVisited(Configuration c) {
-                            reached.add(position(c));
-                        }
+                var result = new ContextBoundedExplorer()
+                        .explore(
+                                program.program(),
+                                program.invariant().orElse(null),
+                                null,
+                                new StateVisitor() {
+                                    @Override
+                                    public void onStateVisited(Configuration c) {
+                                        reached.add(position(c));
+                                    }
 
-                        @Override
-                        public void onStateVisited(Configuration c, int lastThreadId, int preemptions) {
-                            reached.add(position(c));
-                        }
-                    },
-                    bound);
+                                    @Override
+                                    public void onStateVisited(Configuration c, int lastThreadId, int preemptions) {
+                                        reached.add(position(c));
+                                    }
+                                },
+                                bound);
 
                 Set<Position> reported = new HashSet<>();
                 result.states().values().forEach(c -> reported.add(position(c)));
@@ -227,18 +244,23 @@ class ContextBoundedExplorerContractTest {
                 lost.removeAll(reported);
                 // Build the example lazily: JUnit evaluates a message argument eagerly, so calling
                 // lost.iterator().next() inline would throw before assertTrue ever ran.
-                String example = lost.isEmpty() ? "" : " Example: " + lost.iterator().next();
-                assertTrue(lost.isEmpty(),
-                    program.name() + " at K=" + bound + ": " + lost.size()
-                        + " configurations were reached but never reported in states(); "
-                        + "the result map key has lost a component." + example);
+                String example =
+                        lost.isEmpty() ? "" : " Example: " + lost.iterator().next();
+                assertTrue(
+                        lost.isEmpty(),
+                        program.name() + " at K=" + bound + ": " + lost.size()
+                                + " configurations were reached but never reported in states(); "
+                                + "the result map key has lost a component." + example);
 
                 Set<Position> invented = new HashSet<>(reported);
                 invented.removeAll(reached);
-                String inventedExample = invented.isEmpty() ? "" : " Example: " + invented.iterator().next();
-                assertTrue(invented.isEmpty(),
-                    program.name() + " at K=" + bound + ": states() reports " + invented.size()
-                        + " configurations this run never reached." + inventedExample);
+                String inventedExample = invented.isEmpty()
+                        ? ""
+                        : " Example: " + invented.iterator().next();
+                assertTrue(
+                        invented.isEmpty(),
+                        program.name() + " at K=" + bound + ": states() reports " + invented.size()
+                                + " configurations this run never reached." + inventedExample);
             }
         }
     }
@@ -255,27 +277,34 @@ class ContextBoundedExplorerContractTest {
             BenchmarkProgram program = lostUpdate3t();
             Set<Position> perConfigVisits = new HashSet<>();
             List<Configuration> events = new ArrayList<>();
-            var result = new ContextBoundedExplorer().explore(program.program(), null, null,
-                new StateVisitor() {
-                    @Override
-                    public void onStateVisited(Configuration c) {
-                        events.add(c);
-                        perConfigVisits.add(position(c));
-                    }
+            var result = new ContextBoundedExplorer()
+                    .explore(
+                            program.program(),
+                            null,
+                            null,
+                            new StateVisitor() {
+                                @Override
+                                public void onStateVisited(Configuration c) {
+                                    events.add(c);
+                                    perConfigVisits.add(position(c));
+                                }
 
-                    @Override
-                    public void onStateVisited(Configuration c, int t, int p) {
-                        events.add(c);
-                        perConfigVisits.add(position(c));
-                    }
-                }, bound);
+                                @Override
+                                public void onStateVisited(Configuration c, int t, int p) {
+                                    events.add(c);
+                                    perConfigVisits.add(position(c));
+                                }
+                            },
+                            bound);
 
             // Two independent mechanisms account for the same explorations: the visitor fires once per
             // state visited, and statesExplored counts them. Disagreement means one of them dropped or
             // double-counted, which is a real defect and would silently invalidate the comparison below.
-            assertEquals(events.size(), result.statesExplored(),
-                "at K=" + bound + " the visitor reported " + events.size() + " explorations but the "
-                    + "result counted " + result.statesExplored());
+            assertEquals(
+                    events.size(),
+                    result.statesExplored(),
+                    "at K=" + bound + " the visitor reported " + events.size() + " explorations but the "
+                            + "result counted " + result.statesExplored());
 
             if (events.size() > perConfigVisits.size()) sawRepeat = true;
         }
@@ -283,9 +312,10 @@ class ContextBoundedExplorerContractTest {
         // If no bound ever revisited a configuration, events and distinct would coincide everywhere and
         // the deliberate distinction asserted in the test above would be vacuous. This is the premise
         // that makes that omission safe, so it is asserted rather than assumed.
-        assertTrue(sawRepeat,
-            "the premise of this test is that configurations are revisited at higher preemption counts; "
-                + "at no bound from 1 to 3 was any configuration reached twice, so the "
-                + "events/distinct distinction needs revisiting");
+        assertTrue(
+                sawRepeat,
+                "the premise of this test is that configurations are revisited at higher preemption counts; "
+                        + "at no bound from 1 to 3 was any configuration reached twice, so the "
+                        + "events/distinct distinction needs revisiting");
     }
 }

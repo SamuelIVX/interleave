@@ -8,8 +8,12 @@ final class BytecodeInputProbe {
      *
      * @param args immutable class directory */
     public static void main(String[] args) {
-        try { BytecodeLoader.load(Path.of(args[0]),"Fixture",BytecodeLimits.defaults()); }
-        catch(BytecodeLoadException failure) { System.out.println(failure.category); return; }
+        try {
+            BytecodeLoader.load(Path.of(args[0]), "Fixture", BytecodeLimits.defaults());
+        } catch (BytecodeLoadException failure) {
+            System.out.println(failure.category);
+            return;
+        }
         throw new AssertionError("Special input accepted");
     }
 }

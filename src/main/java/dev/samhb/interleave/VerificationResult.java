@@ -35,9 +35,15 @@ public final class VerificationResult implements Serializable {
      * @param completedTraces traces whose threads all terminate
      * @param incompleteTraces traces stopped before a terminal verdict
      */
-    VerificationResult(Strategy strategy, long statesExplored, long wallTimeMs, long heapDeltaBytes,
-                              List<Trace> failingTraces, List<Trace> deadlockedTraces, List<Trace> completedTraces,
-                              List<Trace> incompleteTraces) {
+    VerificationResult(
+            Strategy strategy,
+            long statesExplored,
+            long wallTimeMs,
+            long heapDeltaBytes,
+            List<Trace> failingTraces,
+            List<Trace> deadlockedTraces,
+            List<Trace> completedTraces,
+            List<Trace> incompleteTraces) {
         this.strategy = strategy;
         this.statesExplored = statesExplored;
         this.wallTimeMs = wallTimeMs;
@@ -71,8 +77,15 @@ public final class VerificationResult implements Serializable {
             }
         }
 
-        return new VerificationResult(strategy, result.statesExplored(), wallTimeMs, heapDeltaBytes,
-                                      failing, deadlocked, completed, incomplete);
+        return new VerificationResult(
+                strategy,
+                result.statesExplored(),
+                wallTimeMs,
+                heapDeltaBytes,
+                failing,
+                deadlocked,
+                completed,
+                incomplete);
     }
 
     /**
@@ -181,18 +194,35 @@ public final class VerificationResult implements Serializable {
             incompleteTraces.add(trace.toRecord());
         }
 
-        return new TestResult(strategy, statesExplored, wallTimeMs, heapDeltaBytes,
-                              failingTraces, deadlockedTraces, completedTraces, incompleteTraces, false)
-            .withRunMetadata(java.util.stream.Stream.of(failingTraces, deadlockedTraces, completedTraces, incompleteTraces)
-                .flatMap(List::stream).anyMatch(r -> r.evidence() != null && r.evidence().sourceDigest() != null), null);
+        return new TestResult(
+                        strategy,
+                        statesExplored,
+                        wallTimeMs,
+                        heapDeltaBytes,
+                        failingTraces,
+                        deadlockedTraces,
+                        completedTraces,
+                        incompleteTraces,
+                        false)
+                .withRunMetadata(
+                        java.util.stream.Stream.of(failingTraces, deadlockedTraces, completedTraces, incompleteTraces)
+                                .flatMap(List::stream)
+                                .anyMatch(r ->
+                                        r.evidence() != null && r.evidence().sourceDigest() != null),
+                        null);
     }
 
     /** Returns distinct model/scheduling bound reasons in stable enum order.
      * @return recorded cutoff causes
      */
     public List<dev.samhb.interleave.core.CutoffEvidence.Reason> incompletenessReasons() {
-        return incompleteTraces.stream().map(Trace::cutoff).filter(java.util.Objects::nonNull)
-            .map(dev.samhb.interleave.core.CutoffEvidence::reason).distinct().sorted().toList();
+        return incompleteTraces.stream()
+                .map(Trace::cutoff)
+                .filter(java.util.Objects::nonNull)
+                .map(dev.samhb.interleave.core.CutoffEvidence::reason)
+                .distinct()
+                .sorted()
+                .toList();
     }
 
     /**
@@ -206,14 +236,20 @@ public final class VerificationResult implements Serializable {
         sb.append("  \"statesExplored\": ").append(statesExplored).append(",\n");
         sb.append("  \"wallTimeMs\": ").append(wallTimeMs).append(",\n");
         sb.append("  \"heapDeltaBytes\": ").append(heapDeltaBytes).append(",\n");
-        if (!incompletenessReasons().isEmpty()) sb.append("  \"incompletenessReasons\": ")
-            .append(new com.google.gson.Gson().toJson(incompletenessReasons())).append(",\n");
+        if (!incompletenessReasons().isEmpty())
+            sb.append("  \"incompletenessReasons\": ")
+                    .append(new com.google.gson.Gson().toJson(incompletenessReasons()))
+                    .append(",\n");
         sb.append("  \"hasViolation\": ").append(hasViolation()).append(",\n");
         sb.append("  \"failingTraces\": ").append(jsonTraces(failingTraces)).append(",\n");
-        sb.append("  \"deadlockedTraces\": ").append(jsonTraces(deadlockedTraces)).append(",\n");
+        sb.append("  \"deadlockedTraces\": ")
+                .append(jsonTraces(deadlockedTraces))
+                .append(",\n");
         sb.append("  \"completedTraces\": ").append(jsonTraces(completedTraces)).append(",\n");
         // Emitted unconditionally so the JSON shape does not depend on the result's content.
-        sb.append("  \"incompleteTraces\": ").append(jsonTraces(incompleteTraces)).append("\n");
+        sb.append("  \"incompleteTraces\": ")
+                .append(jsonTraces(incompleteTraces))
+                .append("\n");
         sb.append("}\n");
         return sb.toString();
     }

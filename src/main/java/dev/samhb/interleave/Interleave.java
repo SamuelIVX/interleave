@@ -1,11 +1,11 @@
 /** Static facade for the interleave model checker. Provides ergonomic entry points for program construction, verification, and replay. */
 package dev.samhb.interleave;
 
-import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.cb.ContextBoundedExplorer;
-import dev.samhb.interleave.search.*;
-import dev.samhb.interleave.por.*;
+import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.dpor.*;
+import dev.samhb.interleave.por.*;
+import dev.samhb.interleave.search.*;
 import dev.samhb.interleave.state.BitstateStore;
 import dev.samhb.interleave.state.HashingStateStore;
 import java.util.*;
@@ -84,7 +84,8 @@ public final class Interleave {
      * @param stateStoreFactory a factory for creating a fresh state store per verification
      * @return verification result with traces and runtime measurements
      */
-    public static VerificationResult verify(Program program, Strategy strategy, Invariant invariant, Supplier<StateStore> stateStoreFactory) {
+    public static VerificationResult verify(
+            Program program, Strategy strategy, Invariant invariant, Supplier<StateStore> stateStoreFactory) {
         long start = System.currentTimeMillis();
         Runtime runtime = Runtime.getRuntime();
         runtime.gc();
@@ -124,8 +125,8 @@ public final class Interleave {
      * @return verification result with traces and runtime measurements
      * @throws IllegalArgumentException if {@code maxPreemptions} is negative
      */
-    public static VerificationResult verify(Program program, Strategy strategy,
-                                            Invariant invariant, int maxPreemptions) {
+    public static VerificationResult verify(
+            Program program, Strategy strategy, Invariant invariant, int maxPreemptions) {
         requireNonNegativeBound(maxPreemptions);
         long start = System.currentTimeMillis();
         Runtime runtime = Runtime.getRuntime();
@@ -136,8 +137,8 @@ public final class Interleave {
             case DFS -> new DfsExplorer().explore(program, invariant);
             case STATIC_POR -> new StaticPorExplorer().explore(program, invariant);
             case DPOR -> new DporExplorer().explore(program, invariant);
-            case CONTEXT_BOUNDED -> new ContextBoundedExplorer()
-                .explore(program, invariant, null, null, maxPreemptions);
+            case CONTEXT_BOUNDED ->
+                new ContextBoundedExplorer().explore(program, invariant, null, null, maxPreemptions);
         };
 
         return timed(result, strategy, start, runtime, memBefore);
@@ -158,8 +159,12 @@ public final class Interleave {
      * @return verification result with traces and runtime measurements
      * @throws IllegalArgumentException if {@code maxPreemptions} is negative
      */
-    public static VerificationResult verify(Program program, Strategy strategy, Invariant invariant,
-                                            Supplier<StateStore> stateStoreFactory, int maxPreemptions) {
+    public static VerificationResult verify(
+            Program program,
+            Strategy strategy,
+            Invariant invariant,
+            Supplier<StateStore> stateStoreFactory,
+            int maxPreemptions) {
         requireNonNegativeBound(maxPreemptions);
         long start = System.currentTimeMillis();
         Runtime runtime = Runtime.getRuntime();
@@ -173,8 +178,8 @@ public final class Interleave {
             case DFS -> new DfsExplorer().explore(program, invariant, store, null);
             case STATIC_POR -> new StaticPorExplorer().explore(program, invariant, store, null);
             case DPOR -> new DporExplorer().explore(program, invariant, store, null);
-            case CONTEXT_BOUNDED -> new ContextBoundedExplorer()
-                .explore(program, invariant, store, null, maxPreemptions);
+            case CONTEXT_BOUNDED ->
+                new ContextBoundedExplorer().explore(program, invariant, store, null, maxPreemptions);
         };
 
         return timed(result, strategy, start, runtime, memBefore);
@@ -199,8 +204,8 @@ public final class Interleave {
      * @param memBefore heap usage before exploration in bytes
      * @return verification result annotated with elapsed milliseconds and heap delta
      */
-    private static VerificationResult timed(DfsResult result, Strategy strategy, long start,
-                                            Runtime runtime, long memBefore) {
+    private static VerificationResult timed(
+            DfsResult result, Strategy strategy, long start, Runtime runtime, long memBefore) {
         long memAfter = runtime.totalMemory() - runtime.freeMemory();
         long wallTime = System.currentTimeMillis() - start;
         long heapDelta = Math.max(0, memAfter - memBefore);
@@ -248,7 +253,8 @@ public final class Interleave {
      * @param stateStoreFactory a factory for creating a fresh state store per run
      * @return a {@link TestResult}
      */
-    public static TestResult quickCheck(Program program, Strategy strategy, java.util.function.Supplier<StateStore> stateStoreFactory) {
+    public static TestResult quickCheck(
+            Program program, Strategy strategy, java.util.function.Supplier<StateStore> stateStoreFactory) {
         return InterleaveRunner.builder()
                 .strategy(strategy)
                 .stateStoreFactory(stateStoreFactory)

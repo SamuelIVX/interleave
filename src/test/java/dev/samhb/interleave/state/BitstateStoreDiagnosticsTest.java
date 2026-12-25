@@ -43,10 +43,14 @@ class BitstateStoreDiagnosticsTest {
     /** Shared filter validation must preserve the ordinary constructor's first invalid argument. */
     @Test
     void invalidSettingsPreserveValidationPrecedence() {
-        assertEquals("size must be positive", assertThrows(IllegalArgumentException.class,
-            () -> new BitstateStore(0,4,-1)).getMessage());
-        assertEquals("numHashFunctions must be positive", assertThrows(IllegalArgumentException.class,
-            () -> new BitstateStore(1,0,-1)).getMessage());
+        assertEquals(
+                "size must be positive",
+                assertThrows(IllegalArgumentException.class, () -> new BitstateStore(0, 4, -1))
+                        .getMessage());
+        assertEquals(
+                "numHashFunctions must be positive",
+                assertThrows(IllegalArgumentException.class, () -> new BitstateStore(1, 0, -1))
+                        .getMessage());
     }
 
     /** At low load, additional probes must populate additional bits, not just change the estimate. */
@@ -77,8 +81,9 @@ class BitstateStoreDiagnosticsTest {
             int fourBefore = four.bitCount();
             markPreemption(one, level, 32);
             markPreemption(four, level, 32);
-            assertTrue(four.bitCount() - fourBefore > one.bitCount() - oneBefore,
-                "four probes must populate more bits at preemption level " + level);
+            assertTrue(
+                    four.bitCount() - fourBefore > one.bitCount() - oneBefore,
+                    "four probes must populate more bits at preemption level " + level);
         }
 
         assertEquals(64, one.preemptionStatesMarked());
@@ -152,8 +157,11 @@ class BitstateStoreDiagnosticsTest {
         assertEquals(100, a.statesMarked(), "case A precondition: 100 plain marks");
         assertEquals(1000, a.size(), "case A precondition: capacity is the m denominator's factor");
         // k*n/m = 3*100/1000 = 0.3
-        assertEquals(0.017410586496326586, a.estimatedFalsePositiveRate(), 1e-9,
-            "case A: (1 - e^-0.3)^3 with m = 1000, k = 3, n = 100");
+        assertEquals(
+                0.017410586496326586,
+                a.estimatedFalsePositiveRate(),
+                1e-9,
+                "case A: (1 - e^-0.3)^3 with m = 1000, k = 3, n = 100");
 
         // Case B: 100 plain plus 100 preemption marks spread over two levels, so vectorsInUse() == 3
         // and m == 3000. This is the case that makes the vectorsInUse() multiplier observable.
@@ -165,16 +173,22 @@ class BitstateStoreDiagnosticsTest {
         assertEquals(100, b.preemptionStatesMarked(), "case B precondition: 100 preemption marks");
         assertTrue(b.bitCount() > 0, "case B precondition: the store really wrote bits");
         // k*n/m = 3*200/3000 = 0.2
-        assertEquals(0.0059562427789458935, b.estimatedFalsePositiveRate(), 1e-9,
-            "case B: (1 - e^-0.2)^3 with m = 3000 (three vectors in use), k = 3, n = 200");
+        assertEquals(
+                0.0059562427789458935,
+                b.estimatedFalsePositiveRate(),
+                1e-9,
+                "case B: (1 - e^-0.2)^3 with m = 3000 (three vectors in use), k = 3, n = 200");
 
         // Case C: k = 4 and k*n/m exactly 1.0, so the expected value is (1 - e^-1)^4.
         BitstateStore c = new BitstateStore(1000, 4, 2);
         markPlain(c, 250);
         assertEquals(250, c.statesMarked(), "case C precondition: 250 plain marks");
         // k*n/m = 4*250/1000 = 1.0
-        assertEquals(0.15966130015118526, c.estimatedFalsePositiveRate(), 1e-9,
-            "case C: (1 - e^-1)^4 with m = 1000, k = 4, n = 250");
+        assertEquals(
+                0.15966130015118526,
+                c.estimatedFalsePositiveRate(),
+                1e-9,
+                "case C: (1 - e^-1)^4 with m = 1000, k = 4, n = 250");
     }
 
     /**
@@ -197,8 +211,11 @@ class BitstateStoreDiagnosticsTest {
         assertEquals(50, store.preemptionStatesMarked(), "precondition: 50 preemption marks");
 
         // (1 - e^-0.15)^3, computed independently of the implementation.
-        assertEquals(0.0027025811482068833, store.estimatedFalsePositiveRate(), 1e-9,
-            "n must include preemptionStatesMarked; ignoring it reports a materially lower rate");
+        assertEquals(
+                0.0027025811482068833,
+                store.estimatedFalsePositiveRate(),
+                1e-9,
+                "n must include preemptionStatesMarked; ignoring it reports a materially lower rate");
     }
 
     /**
@@ -218,8 +235,8 @@ class BitstateStoreDiagnosticsTest {
         for (int marked = 1; marked <= 400; marked++) {
             markPlain(store, 1);
             double current = store.estimatedFalsePositiveRate();
-            assertTrue(current >= previous,
-                "FPR fell after marking state " + marked + ": " + previous + " -> " + current);
+            assertTrue(
+                    current >= previous, "FPR fell after marking state " + marked + ": " + previous + " -> " + current);
             previous = current;
         }
     }
@@ -236,12 +253,15 @@ class BitstateStoreDiagnosticsTest {
      */
     @Test
     void constructor_rejectsNonPositiveSize_atBoundary() {
-        assertThrows(IllegalArgumentException.class, () -> new BitstateStore(0),
-            "size == 0 is exactly the boundary and must be rejected");
-        assertThrows(IllegalArgumentException.class, () -> new BitstateStore(-1),
-            "a negative size must be rejected");
-        assertThrows(IllegalArgumentException.class, () -> new BitstateStore(Integer.MIN_VALUE),
-            "a negative size must be rejected regardless of magnitude");
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new BitstateStore(0),
+                "size == 0 is exactly the boundary and must be rejected");
+        assertThrows(IllegalArgumentException.class, () -> new BitstateStore(-1), "a negative size must be rejected");
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new BitstateStore(Integer.MIN_VALUE),
+                "a negative size must be rejected regardless of magnitude");
     }
 
     /** R5 — {@code size == 1} is legal, so the guard rejects nothing inside the positive domain. */
@@ -264,10 +284,14 @@ class BitstateStoreDiagnosticsTest {
      */
     @Test
     void constructor_rejectsNonPositiveNumHashFunctions_atBoundary() {
-        assertThrows(IllegalArgumentException.class, () -> new BitstateStore(1000, 0),
-            "numHashFunctions == 0 is exactly the boundary and must be rejected");
-        assertThrows(IllegalArgumentException.class, () -> new BitstateStore(1000, -3),
-            "a negative hash-function count must be rejected");
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new BitstateStore(1000, 0),
+                "numHashFunctions == 0 is exactly the boundary and must be rejected");
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new BitstateStore(1000, -3),
+                "a negative hash-function count must be rejected");
     }
 
     /** R6 — {@code k == 1} is legal; the guard must not reach into the positive domain. */
@@ -291,8 +315,10 @@ class BitstateStoreDiagnosticsTest {
     /** R7 — a negative preemption bound is rejected, and zero is not caught by an over-broad guard. */
     @Test
     void constructor_rejectsNegativeMaxPreemptions() {
-        assertThrows(IllegalArgumentException.class, () -> new BitstateStore(1000, 4, -1),
-            "a negative preemption bound must be rejected");
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new BitstateStore(1000, 4, -1),
+                "a negative preemption bound must be rejected");
     }
 
     /**
@@ -319,8 +345,8 @@ class BitstateStoreDiagnosticsTest {
         assertEquals(0, store.maxPreemptions(), "a zero bound is retained verbatim");
         assertEquals(0, store.preemptionStatesMarked(), "nothing is marked before the first mark");
         assertEquals(0, store.bitCount(), "a lazily allocated slot holds no bits until marked");
-        assertEquals(0.0, store.estimatedFalsePositiveRate(),
-            "an untouched zero-bound store reports no false positives");
+        assertEquals(
+                0.0, store.estimatedFalsePositiveRate(), "an untouched zero-bound store reports no false positives");
 
         // Slot 0 must be reachable and correct, not merely sized.
         Configuration config = configurationWithCounter(2, 0, 0);
@@ -330,16 +356,20 @@ class BitstateStoreDiagnosticsTest {
 
         assertTrue(store.isVisited(config, 0, 0), "slot 0 must answer for the state marked into it");
         assertEquals(1, store.preemptionStatesMarked(), "the preemption mark is counted");
-        assertTrue(store.bitCount() > 0,
-            "the mark reached a real bit vector, not a discarded slot");
-        assertTrue(store.estimatedFalsePositiveRate() > 0.0,
-            "a zero-bound store that has marked reports a non-zero estimate, not the empty-store 0.0");
+        assertTrue(store.bitCount() > 0, "the mark reached a real bit vector, not a discarded slot");
+        assertTrue(
+                store.estimatedFalsePositiveRate() > 0.0,
+                "a zero-bound store that has marked reports a non-zero estimate, not the empty-store 0.0");
 
         // A bound of zero admits exactly one level: asking for level 1 must be refused, not wrapped.
-        assertThrows(IllegalArgumentException.class, () -> store.isVisited(config, 0, 1),
-            "level 1 exceeds a zero bound and must be rejected");
-        assertThrows(IllegalArgumentException.class, () -> store.markVisited(config, 0, 1),
-            "level 1 exceeds a zero bound and must be rejected");
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> store.isVisited(config, 0, 1),
+                "level 1 exceeds a zero bound and must be rejected");
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> store.markVisited(config, 0, 1),
+                "level 1 exceeds a zero bound and must be rejected");
     }
 
     // ---------------------------------------------------------------- R8 — the accessors
@@ -374,8 +404,7 @@ class BitstateStoreDiagnosticsTest {
      */
     @Test
     void numHashFunctions_returnsConstructedK() {
-        assertEquals(4, new BitstateStore(1000, 4, 2).numHashFunctions(),
-            "the three-argument constructor");
+        assertEquals(4, new BitstateStore(1000, 4, 2).numHashFunctions(), "the three-argument constructor");
         assertEquals(1, new BitstateStore(1000, 1).numHashFunctions(), "the smallest legal k");
         assertEquals(7, new BitstateStore(1000, 7).numHashFunctions(), "an unusual k");
 
@@ -402,10 +431,16 @@ class BitstateStoreDiagnosticsTest {
         double m = store.size();
         double k = store.numHashFunctions();
         double n = store.statesMarked();
-        assertEquals(0.017410586496326586, Math.pow(1.0 - Math.exp(-k * n / m), k), 1e-9,
-            "precondition: the literal follows from the accessor values alone");
-        assertEquals(0.017410586496326586, store.estimatedFalsePositiveRate(), 1e-9,
-            "the store's estimate must agree with its own accessors");
+        assertEquals(
+                0.017410586496326586,
+                Math.pow(1.0 - Math.exp(-k * n / m), k),
+                1e-9,
+                "precondition: the literal follows from the accessor values alone");
+        assertEquals(
+                0.017410586496326586,
+                store.estimatedFalsePositiveRate(),
+                1e-9,
+                "the store's estimate must agree with its own accessors");
     }
 
     // ---------------------------------------------------------------- fixtures

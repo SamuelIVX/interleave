@@ -17,7 +17,9 @@ final class ResultJson {
         var safe = new StringBuilder(json.length());
         for (int i = 0; i < json.length(); i++) {
             char value = json.charAt(i);
-            if (Character.isHighSurrogate(value) && i + 1 < json.length() && Character.isLowSurrogate(json.charAt(i + 1))) {
+            if (Character.isHighSurrogate(value)
+                    && i + 1 < json.length()
+                    && Character.isLowSurrogate(json.charAt(i + 1))) {
                 safe.append(value).append(json.charAt(++i));
             } else if (Character.isSurrogate(value)) {
                 safe.append(String.format(java.util.Locale.ROOT, "\\u%04x", (int) value));

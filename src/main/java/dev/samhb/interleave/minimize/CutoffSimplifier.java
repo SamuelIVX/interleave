@@ -46,7 +46,9 @@ public final class CutoffSimplifier {
             int length = best.length();
             boolean reduced = false;
             int[] levels = IntStream.range(1, Integer.SIZE)
-                .map(power -> (int) Math.min(length, 1L << power)).distinct().toArray();
+                    .map(power -> (int) Math.min(length, 1L << power))
+                    .distinct()
+                    .toArray();
             for (int chunks : levels) {
                 for (int part = 0; part < chunks; part++) {
                     int from = (int) ((long) part * length / chunks);
@@ -151,9 +153,12 @@ public final class CutoffSimplifier {
     private static Invariant authenticate(Program program, Trace witness, Invariant invariant) {
         Objects.requireNonNull(program, "program");
         Objects.requireNonNull(witness, "witness");
-        if (!program.isSource() || witness.outcome() != TraceOutcome.INCOMPLETE || witness.cutoff() == null
+        if (!program.isSource()
+                || witness.outcome() != TraceOutcome.INCOMPLETE
+                || witness.cutoff() == null
                 || witness.evidence().sourceDigest() == null) {
-            throw new IllegalArgumentException("Requires an INCOMPLETE source trace with source identity and cutoff evidence");
+            throw new IllegalArgumentException(
+                    "Requires an INCOMPLETE source trace with source identity and cutoff evidence");
         }
         Invariant property = invariant == null ? (state, config) -> true : invariant;
         new TraceReplayer().replay(program, witness, property);
@@ -189,23 +194,31 @@ public final class CutoffSimplifier {
         /** Returns authentic INCOMPLETE evidence with the original entire cutoff.
          * @return immutable shorter or unchanged witness
          */
-        public Trace trace() { return trace; }
+        public Trace trace() {
+            return trace;
+        }
 
         /** Reports shortest-length proof only within subsequences of the supplied original.
          * False means the candidate budget stopped proof; the answer may still be shortest.
          * @return whether all shorter candidates were rejected or length zero was reached
          */
-        public boolean shortestProven() { return shortestProven; }
+        public boolean shortestProven() {
+            return shortestProven;
+        }
 
         /** Reports candidate work rather than modeled steps, time or original validation work.
          * @return actual candidate evaluations, no greater than candidateLimit
          */
-        public long candidatesChecked() { return candidatesChecked; }
+        public long candidatesChecked() {
+            return candidatesChecked;
+        }
 
         /** Returns the work allowance supplied to this invocation.
          * @return nonnegative maximum candidate evaluations
          */
-        public long candidateLimit() { return candidateLimit; }
+        public long candidateLimit() {
+            return candidateLimit;
+        }
     }
 
     /** Rebuilds actual outcomes/source metadata and validates the same omitted action.
@@ -219,7 +232,8 @@ public final class CutoffSimplifier {
         try {
             ScheduleExecution execution = new ExecutionDriver().runDetailed(program, new Schedule(choices), property);
             if (execution.kind() != ScheduleExecution.Kind.PREFIX) return null;
-            Trace trace = Trace.create(program, execution.threadIds(), execution.outcomes(), TraceOutcome.INCOMPLETE, property, cutoff);
+            Trace trace = Trace.create(
+                    program, execution.threadIds(), execution.outcomes(), TraceOutcome.INCOMPLETE, property, cutoff);
             new TraceReplayer().replay(program, trace, property);
             return trace;
         } catch (IllegalScheduleException | CorruptedTraceException rejected) {

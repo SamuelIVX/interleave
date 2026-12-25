@@ -1,8 +1,8 @@
 /** Encodes shared-state values and supplies immutable configuration keys for stores and explorers. */
 package dev.samhb.interleave.state;
 
-import dev.samhb.interleave.core.SharedState;
 import dev.samhb.interleave.core.Configuration;
+import dev.samhb.interleave.core.SharedState;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -64,8 +64,8 @@ public final class CanonicalEncoder implements Serializable {
      */
     public String configurationKey(Configuration config) {
         return config.state().getClass().getName() + "|"
-            + Base64.getEncoder().encodeToString(encode(config.state()))
-            + "|" + config.programCounters();
+                + Base64.getEncoder().encodeToString(encode(config.state()))
+                + "|" + config.programCounters();
     }
 
     /**

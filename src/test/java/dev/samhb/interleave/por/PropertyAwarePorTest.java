@@ -1,30 +1,32 @@
 /** Exercises property-aware static reduction through explorer results and independent state observations. */
 package dev.samhb.interleave.por;
 
-import dev.samhb.interleave.core.*;
-import dev.samhb.interleave.bugs.BugCorpus;
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.bugs.BenchmarkProgram;
+import dev.samhb.interleave.bugs.BugCorpus;
+import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.search.*;
-import org.junit.jupiter.api.Test;
-import java.util.*;
 import java.io.DataOutput;
 import java.io.IOException;
+import java.util.*;
 import java.util.function.Predicate;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 /** Compares property-aware static POR with exhaustive exploration and replay. */
 class PropertyAwarePorTest {
     /** Verifies that observed property reduces independent invisible work. */
     @Test
     void observedPropertyReducesIndependentInvisibleWork() {
-        Program program = new Program(PetersonState.of(false, false, 0), List.of(
-            new ModelThread(0, List.of(new WriteFlagStep(1, true))),
-            new ModelThread(1, List.of(new WriteTurnStep(1)))
-        ));
-        Invariant property = Invariant.observing(Set.of(MemoryLocation.of("flag[0]")),
-            state -> !((PetersonState) state).flag(0));
+        Program program = new Program(
+                PetersonState.of(false, false, 0),
+                List.of(
+                        new ModelThread(0, List.of(new WriteFlagStep(1, true))),
+                        new ModelThread(1, List.of(new WriteTurnStep(1)))));
+        Invariant property =
+                Invariant.observing(Set.of(MemoryLocation.of("flag[0]")), state -> !((PetersonState) state).flag(0));
         DfsResult dfs = new DfsExplorer().explore(program, property);
         DfsResult por = new StaticPorExplorer().explore(program, property);
 
@@ -46,23 +48,26 @@ class PropertyAwarePorTest {
             return flags.flag(0) || !flags.flag(1);
         });
         assertTrue(outcomes(new StaticPorExplorer().explore(program, property)).contains(TraceOutcome.VIOLATION));
-        assertEquals(outcomes(new DfsExplorer().explore(program, property)),
-            outcomes(new StaticPorExplorer().explore(program, property)));
+        assertEquals(
+                outcomes(new DfsExplorer().explore(program, property)),
+                outcomes(new StaticPorExplorer().explore(program, property)));
     }
 
     /** Verifies that future and transitive dependencies retain every initial branch. */
     @Test
     void futureAndTransitiveDependenciesRetainEveryInitialBranch() {
-        Program future = new Program(PetersonState.of(false, false, 0), List.of(
-            new ModelThread(0, List.of(new WriteFlagStep(0, true))),
-            new ModelThread(1, List.of(new WriteFlagStep(1, true), new ReadFlagStep(1, 0)))
-        ));
+        Program future = new Program(
+                PetersonState.of(false, false, 0),
+                List.of(
+                        new ModelThread(0, List.of(new WriteFlagStep(0, true))),
+                        new ModelThread(1, List.of(new WriteFlagStep(1, true), new ReadFlagStep(1, 0)))));
         assertEquals(Set.of(0, 1), initialBranches(future, Invariant.observing(Set.of(), state -> true)));
-        Program transitive = new Program(PetersonState.of(false, false, 0), List.of(
-            new ModelThread(0, List.of(new WriteFlagStep(0, true))),
-            new ModelThread(1, List.of(new ReadFlagStep(1, 0), new WriteFlagStep(1, true))),
-            new ModelThread(2, List.of(new ReadFlagStep(2, 1)))
-        ));
+        Program transitive = new Program(
+                PetersonState.of(false, false, 0),
+                List.of(
+                        new ModelThread(0, List.of(new WriteFlagStep(0, true))),
+                        new ModelThread(1, List.of(new ReadFlagStep(1, 0), new WriteFlagStep(1, true))),
+                        new ModelThread(2, List.of(new ReadFlagStep(2, 1)))));
         assertEquals(Set.of(0, 1, 2), initialBranches(transitive, Invariant.observing(Set.of(), state -> true)));
     }
 
@@ -74,33 +79,44 @@ class PropertyAwarePorTest {
              * Returns reads for this .
              * @return stable over-approximated modeled reads
              */
-            public Set<MemoryLocation> reads() { return locations("flag[0]"); }
+            public Set<MemoryLocation> reads() {
+                return locations("flag[0]");
+            }
             /**
              * Returns writes for this .
              * @return stable over-approximated modeled writes
              */
-            public Set<MemoryLocation> writes() { return Set.of(); }
+            public Set<MemoryLocation> writes() {
+                return Set.of();
+            }
             /**
              * Reports whether this fixture transition is enabled in the supplied state.
              * @param state shared state to inspect or mutate according to this operation
              * @return whether this transition can execute against the supplied state
              */
-            public boolean enabled(SharedState state) { return false; }
+            public boolean enabled(SharedState state) {
+                return false;
+            }
             /**
              * Applies this fixture transition and returns its modeled outcome.
              * @param state shared state to inspect or mutate according to this operation
              * @return modeled execution outcome after applying the transition
              */
-            public StepOutcome execute(SharedState state) { throw new AssertionError("disabled step executed"); }
+            public StepOutcome execute(SharedState state) {
+                throw new AssertionError("disabled step executed");
+            }
         };
-        Program program = new Program(PetersonState.of(false, false, 0), List.of(
-            new ModelThread(0, List.of(new WriteFlagStep(0, true))),
-            new ModelThread(1, List.of(disabled)),
-            new ModelThread(2, List.of(new WriteTurnStep(1))),
-            new ModelThread(3, List.of(new WriteTurnStep(2)))
-        ));
-        assertEquals(Set.of(0, 2, 3), initialBranches(program,
-            Invariant.observing(locations("turn"), state -> ((PetersonState) state).turn() >= 0)));
+        Program program = new Program(
+                PetersonState.of(false, false, 0),
+                List.of(
+                        new ModelThread(0, List.of(new WriteFlagStep(0, true))),
+                        new ModelThread(1, List.of(disabled)),
+                        new ModelThread(2, List.of(new WriteTurnStep(1))),
+                        new ModelThread(3, List.of(new WriteTurnStep(2)))));
+        assertEquals(
+                Set.of(0, 2, 3),
+                initialBranches(
+                        program, Invariant.observing(locations("turn"), state -> ((PetersonState) state).turn() >= 0)));
     }
 
     /**
@@ -108,7 +124,9 @@ class PropertyAwarePorTest {
      * @param outcome execution outcome being recorded
      */
     @ParameterizedTest
-    @EnumSource(value = StepOutcome.class, names = {"BLOCKED", "ASSERTION_FAILED"})
+    @EnumSource(
+            value = StepOutcome.class,
+            names = {"BLOCKED", "ASSERTION_FAILED"})
     void nonProgressOrAssertionExpandsBranchesWithoutExecutingPreparedStepsTwice(StepOutcome outcome) {
         Map<PetersonState, Integer> calls = new HashMap<>();
         Step candidate = new Step() {
@@ -116,18 +134,24 @@ class PropertyAwarePorTest {
              * Returns reads for this .
              * @return stable over-approximated modeled reads
              */
-            public Set<MemoryLocation> reads() { return Set.of(); }
+            public Set<MemoryLocation> reads() {
+                return Set.of();
+            }
             /**
              * Returns writes for this .
              * @return stable over-approximated modeled writes
              */
-            public Set<MemoryLocation> writes() { return Set.of(); }
+            public Set<MemoryLocation> writes() {
+                return Set.of();
+            }
             /**
              * Reports whether this fixture transition is enabled in the supplied state.
              * @param state shared state to inspect or mutate according to this operation
              * @return whether this transition can execute against the supplied state
              */
-            public boolean enabled(SharedState state) { return true; }
+            public boolean enabled(SharedState state) {
+                return true;
+            }
             /**
              * Applies this fixture transition and returns its modeled outcome.
              * @param state shared state to inspect or mutate according to this operation
@@ -139,10 +163,12 @@ class PropertyAwarePorTest {
             }
         };
         Program program = flags(candidate, new WriteFlagStep(1, true));
-        DfsResult result = new StaticPorExplorer().explore(program,
-            Invariant.observing(locations("flag[1]"), state -> true));
-        assertTrue(result.states().values().stream().anyMatch(c -> c.programCounters().equals(List.of(0, 1))),
-            "fallback must visit the other initial branch");
+        DfsResult result =
+                new StaticPorExplorer().explore(program, Invariant.observing(locations("flag[1]"), state -> true));
+        assertTrue(
+                result.states().values().stream()
+                        .anyMatch(c -> c.programCounters().equals(List.of(0, 1))),
+                "fallback must visit the other initial branch");
         assertEquals(1, calls.get(PetersonState.of(false, false, 0)), "reuse the prepared root transition");
         assertEquals(1, calls.get(PetersonState.of(false, true, 0)));
         if (outcome == StepOutcome.ASSERTION_FAILED) assertTrue(outcomes(result).contains(TraceOutcome.VIOLATION));
@@ -156,40 +182,50 @@ class PropertyAwarePorTest {
              * Returns reads for this .
              * @return stable over-approximated modeled reads
              */
-            public Set<MemoryLocation> reads() { return Set.of(); }
+            public Set<MemoryLocation> reads() {
+                return Set.of();
+            }
             /**
              * Returns writes for this .
              * @return stable over-approximated modeled writes
              */
-            public Set<MemoryLocation> writes() { return Set.of(); }
+            public Set<MemoryLocation> writes() {
+                return Set.of();
+            }
             /**
              * Reports whether this fixture transition is enabled in the supplied state.
              * @param state shared state to inspect or mutate according to this operation
              * @return whether this transition can execute against the supplied state
              */
-            public boolean enabled(SharedState state) { return true; }
+            public boolean enabled(SharedState state) {
+                return true;
+            }
             /**
              * Applies this fixture transition and returns its modeled outcome.
              * @param state shared state to inspect or mutate according to this operation
              * @return modeled execution outcome after applying the transition
              */
-            public StepOutcome execute(SharedState state) { return StepOutcome.TERMINATED; }
+            public StepOutcome execute(SharedState state) {
+                return StepOutcome.TERMINATED;
+            }
         };
         Program program = flags(terminating, new WriteFlagStep(1, true));
         DfsResult result = new StaticPorExplorer().explore(program, Invariant.observing(Set.of(), state -> true));
         assertEquals(3, result.statesExplored());
         assertEquals(Set.of(TraceOutcome.COMPLETED), outcomes(result));
-        assertEquals(StepOutcome.TERMINATED, result.traces().getFirst().outcomes().getFirst());
+        assertEquals(
+                StepOutcome.TERMINATED, result.traces().getFirst().outcomes().getFirst());
     }
 
     /** Verifies that smallest invisible component wins before lower thread ids. */
     @Test
     void smallestInvisibleComponentWinsBeforeLowerThreadIds() {
-        Program program = new Program(PetersonState.of(false, false, 0), List.of(
-            new ModelThread(0, List.of(new WriteFlagStep(0, true))),
-            new ModelThread(1, List.of(new WriteFlagStep(0, false))),
-            new ModelThread(2, List.of(new WriteFlagStep(1, true)))
-        ));
+        Program program = new Program(
+                PetersonState.of(false, false, 0),
+                List.of(
+                        new ModelThread(0, List.of(new WriteFlagStep(0, true))),
+                        new ModelThread(1, List.of(new WriteFlagStep(0, false))),
+                        new ModelThread(2, List.of(new WriteFlagStep(1, true)))));
         assertEquals(Set.of(2), initialBranches(program, Invariant.observing(Set.of(), state -> true)));
     }
 
@@ -204,24 +240,34 @@ class PropertyAwarePorTest {
              * Returns reads for this .
              * @return stable over-approximated modeled reads
              */
-            public Set<MemoryLocation> reads() { reads[0]++; return Set.of(); }
+            public Set<MemoryLocation> reads() {
+                reads[0]++;
+                return Set.of();
+            }
             /**
              * Returns writes for this .
              * @return stable over-approximated modeled writes
              */
-            public Set<MemoryLocation> writes() { writes[0]++; return Set.of(); }
+            public Set<MemoryLocation> writes() {
+                writes[0]++;
+                return Set.of();
+            }
             /**
              * Reports whether this fixture transition is enabled in the supplied state.
              * @param state shared state to inspect or mutate according to this operation
              * @return whether this transition can execute against the supplied state
              */
-            public boolean enabled(SharedState state) { return true; }
+            public boolean enabled(SharedState state) {
+                return true;
+            }
             /**
              * Applies this fixture transition and returns its modeled outcome.
              * @param state shared state to inspect or mutate according to this operation
              * @return modeled execution outcome after applying the transition
              */
-            public StepOutcome execute(SharedState state) { return StepOutcome.ADVANCED; }
+            public StepOutcome execute(SharedState state) {
+                return StepOutcome.ADVANCED;
+            }
         };
         Invariant property = new Invariant() {
             /**
@@ -230,12 +276,17 @@ class PropertyAwarePorTest {
              * @param config current search configuration
              * @return whether holds
              */
-            public boolean holds(SharedState state, Configuration config) { return true; }
+            public boolean holds(SharedState state, Configuration config) {
+                return true;
+            }
             /**
              * Returns the stable locations used by this state-only property.
              * @return known state-observation locations, or an empty Optional when unknown
              */
-            public Optional<Set<MemoryLocation>> observedLocations() { observations[0]++; return Optional.of(Set.of()); }
+            public Optional<Set<MemoryLocation>> observedLocations() {
+                observations[0]++;
+                return Optional.of(Set.of());
+            }
         };
         new StaticPorExplorer().explore(flags(step, new WriteFlagStep(1, true)), property);
         assertEquals(1, observations[0]);
@@ -247,36 +298,42 @@ class PropertyAwarePorTest {
     @Test
     void generatedProgramsPreserveViolationsAndTerminalOutcomesAndReplayTheirTraces() {
         List<CellStep> choices = List.of(
-            new CellStep(-1, 0, 1, -1, false), // x = 1
-            new CellStep(-1, 1, 1, -1, false), // y = 1
-            new CellStep(1, 0, 0, -1, false),  // x = y
-            new CellStep(-1, 1, 1, 0, false),  // when x == 1, y = 1
-            new CellStep(1, -1, 0, -1, true)   // assert y == 0
-        );
+                new CellStep(-1, 0, 1, -1, false), // x = 1
+                new CellStep(-1, 1, 1, -1, false), // y = 1
+                new CellStep(1, 0, 0, -1, false), // x = y
+                new CellStep(-1, 1, 1, 0, false), // when x == 1, y = 1
+                new CellStep(1, -1, 0, -1, true) // assert y == 0
+                );
         List<Predicate<SharedState>> predicates = List.of(
-            state -> ((Cells) state).values[0] == 0,
-            state -> ((Cells) state).values[1] == 0,
-            state -> ((Cells) state).values[0] == 1 || ((Cells) state).values[1] == 0
-        );
+                state -> ((Cells) state).values[0] == 0,
+                state -> ((Cells) state).values[1] == 0,
+                state -> ((Cells) state).values[0] == 1 || ((Cells) state).values[1] == 0);
         boolean reduced = false;
         int cases = 0;
-        for (CellStep a : choices) for (CellStep b : choices)
-        for (CellStep c : choices) for (CellStep d : choices) {
-            Program program = new Program(new Cells(0, 0, 0), List.of(
-                new ModelThread(0, List.of(a, b)), new ModelThread(1, List.of(c, d)),
-                new ModelThread(2, List.of(new CellStep(-1, 2, 1, -1, false)))
-            ));
-            for (int i = 0; i < predicates.size(); i++) {
-                Invariant property = Invariant.observing(i == 0 ? locations("cell[0]")
-                    : i == 1 ? locations("cell[1]") : locations("cell[0]", "cell[1]"), predicates.get(i));
-                DfsResult dfs = new DfsExplorer().explore(program, property);
-                DfsResult por = new StaticPorExplorer().explore(program, property);
-                assertEquals(outcomes(dfs), outcomes(por), "generated case " + cases);
-                for (Trace trace : por.traces()) replay(program, property, trace);
-                reduced |= por.statesExplored() < dfs.statesExplored();
-                cases++;
-            }
-        }
+        for (CellStep a : choices)
+            for (CellStep b : choices)
+                for (CellStep c : choices)
+                    for (CellStep d : choices) {
+                        Program program = new Program(
+                                new Cells(0, 0, 0),
+                                List.of(
+                                        new ModelThread(0, List.of(a, b)),
+                                        new ModelThread(1, List.of(c, d)),
+                                        new ModelThread(2, List.of(new CellStep(-1, 2, 1, -1, false)))));
+                        for (int i = 0; i < predicates.size(); i++) {
+                            Invariant property = Invariant.observing(
+                                    i == 0
+                                            ? locations("cell[0]")
+                                            : i == 1 ? locations("cell[1]") : locations("cell[0]", "cell[1]"),
+                                    predicates.get(i));
+                            DfsResult dfs = new DfsExplorer().explore(program, property);
+                            DfsResult por = new StaticPorExplorer().explore(program, property);
+                            assertEquals(outcomes(dfs), outcomes(por), "generated case " + cases);
+                            for (Trace trace : por.traces()) replay(program, property, trace);
+                            reduced |= por.statesExplored() < dfs.statesExplored();
+                            cases++;
+                        }
+                    }
         assertEquals(1875, cases, "5^4 programs times three properties");
         assertTrue(reduced, "the differential comparison must exercise real reduction");
     }
@@ -286,41 +343,51 @@ class PropertyAwarePorTest {
     void annotatedStateOnlyCorpusPropertiesPreserveRealViolationsWithIndependentWork() {
         for (BenchmarkProgram model : List.of(BugCorpus.doubleCheckedLocking(), BugCorpus.tornCounter())) {
             Invariant property = model.name().equals("double-checked-locking")
-                ? Invariant.observing(locations("observedInstance", "initialized"), state -> {
-                    DclState dcl = (DclState) state;
-                    return dcl.observedInstance() == null || dcl.initialized();
-                })
-                : Invariant.observing(locations("hasObservation", "observedHigh", "observedLow"), state -> {
-                    PairState pair = (PairState) state;
-                    return !pair.hasObservation() || pair.observedHigh() != 2 || pair.observedLow() == 2;
-                });
+                    ? Invariant.observing(locations("observedInstance", "initialized"), state -> {
+                        DclState dcl = (DclState) state;
+                        return dcl.observedInstance() == null || dcl.initialized();
+                    })
+                    : Invariant.observing(locations("hasObservation", "observedHigh", "observedLow"), state -> {
+                        PairState pair = (PairState) state;
+                        return !pair.hasObservation() || pair.observedHigh() != 2 || pair.observedLow() == 2;
+                    });
             for (boolean extra : List.of(false, true)) {
                 List<ModelThread> threads = new ArrayList<>(model.program().threads());
-                if (extra) threads.add(new ModelThread(threads.size(), List.of(new Step() {
-                    /**
-                     * Returns reads for this .
-                     * @return stable over-approximated modeled reads
-                     */
-                    public Set<MemoryLocation> reads() { return Set.of(); }
-                    /**
-                     * Returns writes for this .
-                     * @return stable over-approximated modeled writes
-                     */
-                    public Set<MemoryLocation> writes() { return Set.of(); }
-                    /**
-                     * Reports whether this fixture transition is enabled in the supplied state.
-                     * @param state shared state to inspect or mutate according to this operation
-                     * @return whether this transition can execute against the supplied state
-                     */
-                    public boolean enabled(SharedState state) { return true; }
-                    /**
-                     * Applies this fixture transition and returns its modeled outcome.
-                     * @param state shared state to inspect or mutate according to this operation
-                     * @return modeled execution outcome after applying the transition
-                     */
-                    public StepOutcome execute(SharedState state) { return StepOutcome.ADVANCED; }
-                })));
-                Program program = new Program(model.program().initialConfiguration().state(), threads);
+                if (extra)
+                    threads.add(new ModelThread(threads.size(), List.of(new Step() {
+                        /**
+                         * Returns reads for this .
+                         * @return stable over-approximated modeled reads
+                         */
+                        public Set<MemoryLocation> reads() {
+                            return Set.of();
+                        }
+                        /**
+                         * Returns writes for this .
+                         * @return stable over-approximated modeled writes
+                         */
+                        public Set<MemoryLocation> writes() {
+                            return Set.of();
+                        }
+                        /**
+                         * Reports whether this fixture transition is enabled in the supplied state.
+                         * @param state shared state to inspect or mutate according to this operation
+                         * @return whether this transition can execute against the supplied state
+                         */
+                        public boolean enabled(SharedState state) {
+                            return true;
+                        }
+                        /**
+                         * Applies this fixture transition and returns its modeled outcome.
+                         * @param state shared state to inspect or mutate according to this operation
+                         * @return modeled execution outcome after applying the transition
+                         */
+                        public StepOutcome execute(SharedState state) {
+                            return StepOutcome.ADVANCED;
+                        }
+                    })));
+                Program program =
+                        new Program(model.program().initialConfiguration().state(), threads);
                 DfsResult dfs = new DfsExplorer().explore(program, property);
                 DfsResult por = new StaticPorExplorer().explore(program, property);
                 assertTrue(outcomes(dfs).contains(TraceOutcome.VIOLATION));
@@ -339,7 +406,11 @@ class PropertyAwarePorTest {
             int id = trace.threadIds().get(i);
             assertTrue(position.enabledThreadIds().contains(id));
             SharedState next = position.state().deepCopy();
-            StepOutcome actual = program.threads().get(id).steps().get(position.programCounters().get(id)).execute(next);
+            StepOutcome actual = program.threads()
+                    .get(id)
+                    .steps()
+                    .get(position.programCounters().get(id))
+                    .execute(next);
             assertEquals(trace.outcomes().get(i), actual);
             if (actual == StepOutcome.ASSERTION_FAILED) {
                 assertEquals(trace.threadIds().size() - 1, i);
@@ -361,8 +432,9 @@ class PropertyAwarePorTest {
      * @return two-thread flag fixture
      */
     private static Program flags(Step a, Step b) {
-        return new Program(PetersonState.of(false, false, 0), List.of(
-            new ModelThread(0, List.of(a)), new ModelThread(1, List.of(b))));
+        return new Program(
+                PetersonState.of(false, false, 0),
+                List.of(new ModelThread(0, List.of(a)), new ModelThread(1, List.of(b))));
     }
 
     /** Observes one-step positions without depending on the key or graph implementation. */
@@ -406,29 +478,39 @@ class PropertyAwarePorTest {
          * Creates an isolated snapshot of cells from the supplied values.
          * @param values modeled array values to copy
          */
-        private Cells(int... values) { this.values = values.clone(); }
+        private Cells(int... values) {
+            this.values = values.clone();
+        }
         /**
          * Returns deep copy for this cells.
          * @return an isolated copy preserving the modeled values
          */
-        public SharedState deepCopy() { return new Cells(values); }
+        public SharedState deepCopy() {
+            return new Cells(values);
+        }
         /**
          * Writes this fixture’s values in a deterministic canonical order.
          * @param out destination for canonical bytes
          * @throws IOException if canonical bytes cannot be written
          */
-        public void encodeTo(DataOutput out) throws IOException { for (int value : values) out.writeInt(value); }
+        public void encodeTo(DataOutput out) throws IOException {
+            for (int value : values) out.writeInt(value);
+        }
         /**
          * Compares modeled fixture values for equality.
          * @param other object to compare with this value
          * @return whether the other object satisfies this type’s equality contract
          */
-        public boolean equals(Object other) { return other instanceof Cells cells && Arrays.equals(values, cells.values); }
+        public boolean equals(Object other) {
+            return other instanceof Cells cells && Arrays.equals(values, cells.values);
+        }
         /**
          * Hashes the canonical configuration value for bucket selection.
          * @return hash consistent with this type’s equality contract
          */
-        public int hashCode() { return Arrays.hashCode(values); }
+        public int hashCode() {
+            return Arrays.hashCode(values);
+        }
     }
 
     /** Deterministic writes, copies, guards and assertions with complete literal footprints. */
@@ -447,13 +529,17 @@ class PropertyAwarePorTest {
          * Returns writes for this cell step.
          * @return stable over-approximated modeled writes
          */
-        public Set<MemoryLocation> writes() { return write < 0 ? Set.of() : locations("cell[" + write + "]"); }
+        public Set<MemoryLocation> writes() {
+            return write < 0 ? Set.of() : locations("cell[" + write + "]");
+        }
         /**
          * Reports whether this fixture transition is enabled in the supplied state.
          * @param state shared state to inspect or mutate according to this operation
          * @return whether this transition can execute against the supplied state
          */
-        public boolean enabled(SharedState state) { return guard < 0 || ((Cells) state).values[guard] == 1; }
+        public boolean enabled(SharedState state) {
+            return guard < 0 || ((Cells) state).values[guard] == 1;
+        }
         /**
          * Applies this fixture transition and returns its modeled outcome.
          * @param state shared state to inspect or mutate according to this operation
@@ -466,5 +552,4 @@ class PropertyAwarePorTest {
             return StepOutcome.ADVANCED;
         }
     }
-
 }

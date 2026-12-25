@@ -2,8 +2,8 @@
 package dev.samhb.interleave.format.dsl;
 
 import dev.samhb.interleave.core.*;
-import dev.samhb.interleave.format.dsl.SourceCompiler.Node;
 import dev.samhb.interleave.format.dsl.SourceCompiler.Kind;
+import dev.samhb.interleave.format.dsl.SourceCompiler.Node;
 import java.util.*;
 
 /** Immutable executable source instruction with stable conservative footprints. */
@@ -38,11 +38,18 @@ final class SourceInstruction implements SourceStep {
     SourceInstruction(Node node, int yes, int no, int owner, StateDecl shape, SourceText text, String callLabel) {
         this.text = text;
         this.callLabel = callLabel;
-        this.node = node; this.yes = yes; this.no = no; this.owner = owner;
+        this.node = node;
+        this.yes = yes;
+        this.no = no;
+        this.owner = owner;
         Set<MemoryLocation> r = new HashSet<>(), w = new HashSet<>();
         if (node.kind() == Kind.ATOMIC) guardedInterior = footprint(node, owner, shape, r, w);
-        else { guardedInterior = false; ExpressionReads.collect(node.test(), owner, r); }
-        this.reads = Set.copyOf(r); this.writes = Set.copyOf(w);
+        else {
+            guardedInterior = false;
+            ExpressionReads.collect(node.test(), owner, r);
+        }
+        this.reads = Set.copyOf(r);
+        this.writes = Set.copyOf(w);
     }
     /** Validates original owner/targets and returns metadata-free execution shape.
      * @param expectedOwner actual containing thread slot
@@ -66,11 +73,14 @@ final class SourceInstruction implements SourceStep {
     private static SymmetryNode symmetryNode(Node node) {
         if (usesTid(node.test())) return null;
         Effect effect = node.effect();
-        if (effect != null && (usesTid(effect.rhs())
-                || effect.lhs() instanceof Lhs.ArrayLhs a && usesTid(a.index())
-                || effect.lhs() instanceof Lhs.LocalArrayLhs a && usesTid(a.index()))) return null;
-        List<SymmetryNode> yes = node.yes().stream().map(SourceInstruction::symmetryNode).toList();
-        List<SymmetryNode> no = node.no().stream().map(SourceInstruction::symmetryNode).toList();
+        if (effect != null
+                && (usesTid(effect.rhs())
+                        || effect.lhs() instanceof Lhs.ArrayLhs a && usesTid(a.index())
+                        || effect.lhs() instanceof Lhs.LocalArrayLhs a && usesTid(a.index()))) return null;
+        List<SymmetryNode> yes =
+                node.yes().stream().map(SourceInstruction::symmetryNode).toList();
+        List<SymmetryNode> no =
+                node.no().stream().map(SourceInstruction::symmetryNode).toList();
         if (yes.stream().anyMatch(Objects::isNull) || no.stream().anyMatch(Objects::isNull)) return null;
         return new SymmetryNode(node.kind(), effect, node.test(), yes, no, node.count());
     }
@@ -108,19 +118,23 @@ final class SourceInstruction implements SourceStep {
      * @param no semantic false sequence
      * @param count loop limit used by cutoff execution
      */
-    private record SymmetryNode(Kind kind, Effect effect, Expr test,
-                               List<SymmetryNode> yes, List<SymmetryNode> no, int count) {}
+    private record SymmetryNode(
+            Kind kind, Effect effect, Expr test, List<SymmetryNode> yes, List<SymmetryNode> no, int count) {}
 
     /** Returns conservative reads including guards and terminal conditions.
      * @return conservative reads including guards and terminal conditions
      */
     @Override
-    public Set<MemoryLocation> reads() { return reads; }
+    public Set<MemoryLocation> reads() {
+        return reads;
+    }
     /** Returns conservative writes across all atomic arms.
      * @return conservative writes across all atomic arms
      */
     @Override
-    public Set<MemoryLocation> writes() { return writes; }
+    public Set<MemoryLocation> writes() {
+        return writes;
+    }
     /** Checks whole-action guards without publishing tentative values or terminal evidence.
      * @param state committed values; private guarded work runs only on an isolated copy
      * @return false for the first reached false guard; modeled failures/cutoffs stay enabled
@@ -129,9 +143,12 @@ final class SourceInstruction implements SourceStep {
     public boolean enabled(SharedState state) {
         if (node.kind() != Kind.ATOMIC) return true;
         try {
-            if (node.test() != null && !Evaluator.eval(node.test(), (DynamicState) state, owner).asBool()) return false;
+            if (node.test() != null
+                    && !Evaluator.eval(node.test(), (DynamicState) state, owner).asBool()) return false;
             return !guardedInterior || executeNodes(node.yes(), (DynamicState) state.deepCopy(), owner);
-        } catch (RuntimeException e) { return true; }
+        } catch (RuntimeException e) {
+            return true;
+        }
     }
     /** Executes privately and publishes only a complete successful state.
      * @param threads immutable definitions used to derive the successor
@@ -143,28 +160,49 @@ final class SourceInstruction implements SourceStep {
      *         with STEP failure evidence and no successor on a false assertion or runtime error
      */
     @Override
-    public StepTransition transition(List<ModelThread> threads, Configuration parent, int threadId, SharedState scratch) {
+    public StepTransition transition(
+            List<ModelThread> threads, Configuration parent, int threadId, SharedState scratch) {
         int target = yes;
         try {
             if (node.kind() == Kind.ATOMIC) {
-                boolean entry = node.test() == null || evaluate(node.test(), (DynamicState) scratch, owner, node).asBool();
+                boolean entry = node.test() == null
+                        || evaluate(node.test(), (DynamicState) scratch, owner, node)
+                                .asBool();
                 if (!entry || !executeNodes(node.yes(), (DynamicState) scratch, owner)) {
-                    return new StepTransition(StepOutcome.BLOCKED,
-                        parent.successorAt(threadId, StepOutcome.BLOCKED, threads, parent.state(), parent.programCounters().get(threadId)), null, null);
+                    return new StepTransition(
+                            StepOutcome.BLOCKED,
+                            parent.successorAt(
+                                    threadId,
+                                    StepOutcome.BLOCKED,
+                                    threads,
+                                    parent.state(),
+                                    parent.programCounters().get(threadId)),
+                            null,
+                            null);
                 }
             } else if (node.kind() == Kind.ASSERT) {
                 checkAssertion(node, (DynamicState) scratch, owner);
             } else {
-                boolean value = evaluate(node.test(), (DynamicState) scratch, owner, node).asBool();
+                boolean value = evaluate(node.test(), (DynamicState) scratch, owner, node)
+                        .asBool();
                 if (node.kind() == Kind.LIMIT && value) throw new BoundedStop(node);
                 target = value ? yes : no;
             }
-            return new StepTransition(StepOutcome.ADVANCED,
-                parent.successorAt(threadId, StepOutcome.ADVANCED, threads, scratch, target), null, null);
+            return new StepTransition(
+                    StepOutcome.ADVANCED,
+                    parent.successorAt(threadId, StepOutcome.ADVANCED, threads, scratch, target),
+                    null,
+                    null);
         } catch (BoundedStop stop) {
             Node loop = stop.node;
-            CutoffEvidence evidence = new CutoffEvidence(CutoffEvidence.Reason.LOOP_LIMIT, threadId,
-                parent.programCounters().get(threadId), loop.count(), loop.count(), text.location(loop.start(), loop.end()), loop.path());
+            CutoffEvidence evidence = new CutoffEvidence(
+                    CutoffEvidence.Reason.LOOP_LIMIT,
+                    threadId,
+                    parent.programCounters().get(threadId),
+                    loop.count(),
+                    loop.count(),
+                    text.location(loop.start(), loop.end()),
+                    loop.path());
             return new StepTransition(null, null, null, evidence);
         } catch (EvaluationFailure failure) {
             return new StepTransition(StepOutcome.ASSERTION_FAILED, null, failure.evidence, null);
@@ -175,7 +213,12 @@ final class SourceInstruction implements SourceStep {
      */
     @Override
     public ExecutedStep metadata(int pc) {
-        String label = text.source().substring(node.start(), node.end()).strip().lines().findFirst().orElse("atomic {}");
+        String label = text.source()
+                .substring(node.start(), node.end())
+                .strip()
+                .lines()
+                .findFirst()
+                .orElse("atomic {}");
         if (!callLabel.isEmpty()) label = callLabel + label;
         if (label.length() > 256) label = label.substring(0, 256) + "…";
         return new ExecutedStep(pc, text.location(node.start(), node.end()), label, node.path());
@@ -188,11 +231,13 @@ final class SourceInstruction implements SourceStep {
      * @param writes mutable destination for all possible assignment writes
      * @return whether any private guard requires tentative-state enabledness evaluation
      */
-    private static boolean footprint(Node node, int owner, StateDecl decl, Set<MemoryLocation> reads, Set<MemoryLocation> writes) {
+    private static boolean footprint(
+            Node node, int owner, StateDecl decl, Set<MemoryLocation> reads, Set<MemoryLocation> writes) {
         if (node.test() != null) ExpressionReads.collect(node.test(), owner, reads);
         if (node.effect() != null) {
             DynamicStep assignment = new DynamicStep(owner, null, List.of(node.effect()), decl, null);
-            reads.addAll(assignment.reads()); writes.addAll(assignment.writes());
+            reads.addAll(assignment.reads());
+            writes.addAll(assignment.writes());
         }
         boolean guarded = node.kind() == Kind.GUARD;
         for (Node n : node.yes()) guarded |= footprint(n, owner, decl, reads, writes);
@@ -212,17 +257,25 @@ final class SourceInstruction implements SourceStep {
         for (Node node : nodes) {
             switch (node.kind()) {
                 case ASSIGN -> {
-                    try { Evaluator.assign(node.effect(), state, owner); }
-                    catch (Evaluator.EvalException | IndexOutOfBoundsException e) { throw evaluationFailure(e, node, FailureEvidence.Phase.STEP); }
+                    try {
+                        Evaluator.assign(node.effect(), state, owner);
+                    } catch (Evaluator.EvalException | IndexOutOfBoundsException e) {
+                        throw evaluationFailure(e, node, FailureEvidence.Phase.STEP);
+                    }
                 }
                 case ASSERT -> checkAssertion(node, state, owner);
                 case IF -> {
-                    if (!executeNodes(evaluate(node.test(), state, owner, node).asBool() ? node.yes() : node.no(), state, owner)) return false;
+                    if (!executeNodes(
+                            evaluate(node.test(), state, owner, node).asBool() ? node.yes() : node.no(), state, owner))
+                        return false;
                 }
                 case GUARD -> {
-                    if (!evaluate(node.test(), state, owner, node).asBool() || !executeNodes(node.yes(), state, owner)) return false;
+                    if (!evaluate(node.test(), state, owner, node).asBool() || !executeNodes(node.yes(), state, owner))
+                        return false;
                 }
-                case LIMIT -> { if (evaluate(node.test(), state, owner, node).asBool()) throw new BoundedStop(node); }
+                case LIMIT -> {
+                    if (evaluate(node.test(), state, owner, node).asBool()) throw new BoundedStop(node);
+                }
                 default -> throw new IllegalStateException("Unexpanded atomic instruction");
             }
         }
@@ -237,8 +290,11 @@ final class SourceInstruction implements SourceStep {
      */
     private void checkAssertion(Node node, DynamicState state, int owner) {
         if (!evaluate(node.test(), state, owner, node).asBool()) {
-            throw new EvaluationFailure(new FailureEvidence(FailureEvidence.Kind.ASSERTION,
-                FailureEvidence.Phase.STEP, text.location(node.start(), node.end()), null));
+            throw new EvaluationFailure(new FailureEvidence(
+                    FailureEvidence.Kind.ASSERTION,
+                    FailureEvidence.Phase.STEP,
+                    text.location(node.start(), node.end()),
+                    null));
         }
     }
 
@@ -251,8 +307,11 @@ final class SourceInstruction implements SourceStep {
      * @throws EvaluationFailure on modeled evaluation/bounds errors
      */
     private Evaluator.Value evaluate(Expr expression, DynamicState state, int owner, Node node) {
-        try { return Evaluator.eval(expression, state, owner); }
-        catch (Evaluator.EvalException | IndexOutOfBoundsException e) { throw evaluationFailure(e, node, FailureEvidence.Phase.STEP); }
+        try {
+            return Evaluator.eval(expression, state, owner);
+        } catch (Evaluator.EvalException | IndexOutOfBoundsException e) {
+            throw evaluationFailure(e, node, FailureEvidence.Phase.STEP);
+        }
     }
 
     /** Classifies deterministic runtime errors without logging arbitrary source/state.
@@ -263,8 +322,8 @@ final class SourceInstruction implements SourceStep {
      */
     private EvaluationFailure evaluationFailure(RuntimeException error, Node node, FailureEvidence.Phase phase) {
         FailureEvidence.Category category = Evaluator.failureCategory(error);
-        return new EvaluationFailure(new FailureEvidence(FailureEvidence.Kind.RUNTIME_ERROR, phase,
-            text.location(node.start(), node.end()), category));
+        return new EvaluationFailure(new FailureEvidence(
+                FailureEvidence.Kind.RUNTIME_ERROR, phase, text.location(node.start(), node.end()), category));
     }
 
     /** Internal noncommitting terminal event; never escapes the transition boundary. */
@@ -274,7 +333,9 @@ final class SourceInstruction implements SourceStep {
         /** Retains the actual exhausted loop occurrence.
          * @param node expanded exhausted loop and source identity
          */
-        private BoundedStop(Node node) { this.node = node; }
+        private BoundedStop(Node node) {
+            this.node = node;
+        }
     }
     /** Internal classified assertion or evaluation failure. */
     private static final class EvaluationFailure extends RuntimeException {
@@ -283,7 +344,8 @@ final class SourceInstruction implements SourceStep {
         /** Retains modeled failure evidence rather than a host stack trace in artifacts.
          * @param evidence authenticated source failure category and observation point
          */
-        private EvaluationFailure(FailureEvidence evidence) { this.evidence = evidence; }
+        private EvaluationFailure(FailureEvidence evidence) {
+            this.evidence = evidence;
+        }
     }
-
 }
