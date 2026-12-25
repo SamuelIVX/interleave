@@ -37,32 +37,44 @@ public final class GeneratorConfig {
      * Returns template id.
      * @return template id
      */
-    public String templateId() { return templateId; }
+    public String templateId() {
+        return templateId;
+    }
     /**
      * Returns seed.
      * @return RNG seed
      */
-    public long seed() { return seed; }
+    public long seed() {
+        return seed;
+    }
     /**
      * Returns count.
      * @return number of programs to generate
      */
-    public int count() { return count; }
+    public int count() {
+        return count;
+    }
     /**
      * Returns max steps per thread.
      * @return max steps per thread
      */
-    public int maxStepsPerThread() { return maxStepsPerThread; }
+    public int maxStepsPerThread() {
+        return maxStepsPerThread;
+    }
     /**
      * Returns thread count.
      * @return thread count
      */
-    public int threadCount() { return threadCount; }
+    public int threadCount() {
+        return threadCount;
+    }
     /**
      * Returns max states.
      * @return max states before truncation
      */
-    public int maxStates() { return maxStates; }
+    public int maxStates() {
+        return maxStates;
+    }
 
     /**
      * Creates a builder for the given template.
@@ -93,7 +105,8 @@ public final class GeneratorConfig {
          * @param templateId template id
          */
         public Builder(String templateId) {
-            if (templateId == null || templateId.isBlank()) throw new IllegalArgumentException("templateId must not be blank");
+            if (templateId == null || templateId.isBlank())
+                throw new IllegalArgumentException("templateId must not be blank");
             this.templateId = templateId;
         }
 
@@ -102,31 +115,46 @@ public final class GeneratorConfig {
          * @param seed RNG seed
          * @return this
          */
-        public Builder seed(long seed) { this.seed = seed; return this; }
+        public Builder seed(long seed) {
+            this.seed = seed;
+            return this;
+        }
         /**
          * Sets count for generated programs.
          * @param count number of programs 1..10000
          * @return this
          */
-        public Builder count(int count) { this.count = count; return this; }
+        public Builder count(int count) {
+            this.count = count;
+            return this;
+        }
         /**
          * Sets max steps per thread for generated programs.
          * @param v max steps per thread 1..20
          * @return this
          */
-        public Builder maxStepsPerThread(int v) { this.maxStepsPerThread = v; return this; }
+        public Builder maxStepsPerThread(int v) {
+            this.maxStepsPerThread = v;
+            return this;
+        }
         /**
          * Sets thread count for generated programs.
          * @param v thread count 1..4
          * @return this
          */
-        public Builder threadCount(int v) { this.threadCount = v; return this; }
+        public Builder threadCount(int v) {
+            this.threadCount = v;
+            return this;
+        }
         /**
          * Sets max states for generated programs.
          * @param v max states 1..1000000
          * @return this
          */
-        public Builder maxStates(int v) { this.maxStates = v; return this; }
+        public Builder maxStates(int v) {
+            this.maxStates = v;
+            return this;
+        }
 
         /**
          * Builds validated config.
@@ -135,9 +163,11 @@ public final class GeneratorConfig {
          */
         public GeneratorConfig build() {
             if (count < 1 || count > 10_000) throw new IllegalArgumentException("count must be in [1, 10000]");
-            if (maxStepsPerThread < 1 || maxStepsPerThread > 20) throw new IllegalArgumentException("maxStepsPerThread must be in [1, 20]");
+            if (maxStepsPerThread < 1 || maxStepsPerThread > 20)
+                throw new IllegalArgumentException("maxStepsPerThread must be in [1, 20]");
             if (threadCount < 1 || threadCount > 4) throw new IllegalArgumentException("threadCount must be in [1, 4]");
-            if (maxStates < 1 || maxStates > 1_000_000) throw new IllegalArgumentException("maxStates must be in [1, 1000000]");
+            if (maxStates < 1 || maxStates > 1_000_000)
+                throw new IllegalArgumentException("maxStates must be in [1, 1000000]");
             return new GeneratorConfig(this);
         }
     }

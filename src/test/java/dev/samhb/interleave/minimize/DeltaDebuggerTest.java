@@ -1,17 +1,16 @@
 /** Schedule minimization with a known removable operation and independent failure replay. */
 package dev.samhb.interleave.minimize;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.bugs.BrokenPeterson;
 import dev.samhb.interleave.bugs.DeadlockWriteFlagStep;
 import dev.samhb.interleave.bugs.ReadCounterStep;
 import dev.samhb.interleave.bugs.WriteCounterStep;
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.search.*;
-import org.junit.jupiter.api.Test;
-
 import java.util.*;
-
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 /**
  * Tests for {@link DeltaDebugger} schedule minimization and boundary conditions.
@@ -33,8 +32,8 @@ class DeltaDebuggerTest {
         DfsExplorer explorer = new DfsExplorer();
         DfsResult result = explorer.explore(buggyProgram(), buggyInvariant());
         List<Trace> violations = result.traces().stream()
-            .filter(t -> t.outcome() == TraceOutcome.VIOLATION)
-            .toList();
+                .filter(t -> t.outcome() == TraceOutcome.VIOLATION)
+                .toList();
         assertFalse(violations.isEmpty(), "Should find at least one VIOLATION trace");
         return violations.get(0);
     }
@@ -102,12 +101,14 @@ class DeltaDebuggerTest {
     void minimize_reducesFailingTrace() {
         // T1's register read is irrelevant to T0's counter write. T0 has a remaining read,
         // keeping the violation live rather than relying on the minimizer's terminal limitation.
-        Program program = new Program(CounterState.of(0), List.of(
-            new ModelThread(0, List.of(new WriteCounterStep(0), new ReadCounterStep(0))),
-            new ModelThread(1, List.of(new ReadCounterStep(1)))));
+        Program program = new Program(
+                CounterState.of(0),
+                List.of(
+                        new ModelThread(0, List.of(new WriteCounterStep(0), new ReadCounterStep(0))),
+                        new ModelThread(1, List.of(new ReadCounterStep(1)))));
         Invariant invariant = (state, config) -> ((CounterState) state).counter() != 1;
-        Trace failing = Trace.of(List.of(1, 0),
-            List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED), TraceOutcome.VIOLATION);
+        Trace failing =
+                Trace.of(List.of(1, 0), List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED), TraceOutcome.VIOLATION);
         Configuration original = new TraceReplayer().replay(program, failing);
         assertFalse(invariant.holds(original.state(), original), "the input must be a genuine failure");
         DeltaDebugger debugger = new DeltaDebugger();
@@ -133,13 +134,13 @@ class DeltaDebuggerTest {
 
         assertNotNull(minimized);
         assertTrue(minimized.length() > 0, "Minimized trace should not be empty");
-        assertEquals(TraceOutcome.VIOLATION, minimized.outcome(),
-            "Minimized trace should still be a VIOLATION");
+        assertEquals(TraceOutcome.VIOLATION, minimized.outcome(), "Minimized trace should still be a VIOLATION");
 
         TraceReplayer replayer = new TraceReplayer();
         Configuration replayed = replayer.replay(buggyProgram(), minimized);
-        assertFalse(buggyInvariant().holds(replayed.state(), replayed),
-            "Replayed minimized trace must still violate the invariant");
+        assertFalse(
+                buggyInvariant().holds(replayed.state(), replayed),
+                "Replayed minimized trace must still violate the invariant");
     }
 
     /**
@@ -165,8 +166,7 @@ class DeltaDebuggerTest {
             originalIndex++;
         }
 
-        assertTrue(minimizedIndex == minimizedThreadIds.size(),
-            "Minimized trace should be a subsequence of original");
+        assertTrue(minimizedIndex == minimizedThreadIds.size(), "Minimized trace should be a subsequence of original");
     }
 
     /**
@@ -179,20 +179,15 @@ class DeltaDebuggerTest {
      */
     @Test
     void minimize_invariantViolationInDeadlockedConfiguration_succeeds() {
-        Program program = new Program(CounterState.of(0), List.of(
-            new ModelThread(0, List.of(
-                new WriteCounterStep(0),
-                new BlockingStep()
-            )),
-            new ModelThread(1, List.of(new ReadCounterStep(1)))
-        ));
+        Program program = new Program(
+                CounterState.of(0),
+                List.of(
+                        new ModelThread(0, List.of(new WriteCounterStep(0), new BlockingStep())),
+                        new ModelThread(1, List.of(new ReadCounterStep(1)))));
 
         Invariant invariant = (state, config) -> ((CounterState) state).counter() != 1;
-        Trace failing = Trace.of(
-            List.of(1, 0),
-            List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED),
-            TraceOutcome.VIOLATION
-        );
+        Trace failing =
+                Trace.of(List.of(1, 0), List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED), TraceOutcome.VIOLATION);
 
         Configuration end = new TraceReplayer().replay(program, failing);
         assertTrue(end.isDeadlockCandidate(), "Replayed configuration must be a deadlock candidate");
@@ -211,9 +206,8 @@ class DeltaDebuggerTest {
      */
     @Test
     void minimize_traceLengthZero_returnsEmptyTrace() {
-        Program program = new Program(CounterState.of(0), List.of(
-            new ModelThread(0, List.of(new WriteCounterStep(0)))
-        ));
+        Program program =
+                new Program(CounterState.of(0), List.of(new ModelThread(0, List.of(new WriteCounterStep(0)))));
         Trace emptyTrace = Trace.of(List.of(), List.of(), TraceOutcome.VIOLATION);
         DeltaDebugger debugger = new DeltaDebugger();
         Trace minimized = debugger.minimize(program, emptyTrace, TraceOutcome.VIOLATION, null);
@@ -227,9 +221,8 @@ class DeltaDebuggerTest {
      */
     @Test
     void minimize_traceLengthOne_returnsSingleElementTrace() {
-        Program program = new Program(CounterState.of(0), List.of(
-            new ModelThread(0, List.of(new WriteCounterStep(0)))
-        ));
+        Program program =
+                new Program(CounterState.of(0), List.of(new ModelThread(0, List.of(new WriteCounterStep(0)))));
         Invariant invariant = (state, config) -> ((CounterState) state).counter() != 1;
         Trace singleStep = Trace.of(List.of(0), List.of(StepOutcome.ADVANCED), TraceOutcome.VIOLATION);
         DeltaDebugger debugger = new DeltaDebugger();
@@ -244,13 +237,12 @@ class DeltaDebuggerTest {
      */
     @Test
     void minimize_incompleteOutcome_throwsIllegalArgumentException() {
-        Program program = new Program(CounterState.of(0), List.of(
-            new ModelThread(0, List.of(new WriteCounterStep(0)))
-        ));
+        Program program =
+                new Program(CounterState.of(0), List.of(new ModelThread(0, List.of(new WriteCounterStep(0)))));
         Trace trace = Trace.of(List.of(0), List.of(StepOutcome.ADVANCED), TraceOutcome.INCOMPLETE);
         DeltaDebugger debugger = new DeltaDebugger();
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-            () -> debugger.minimize(program, trace, TraceOutcome.INCOMPLETE, null));
+        IllegalArgumentException ex = assertThrows(
+                IllegalArgumentException.class, () -> debugger.minimize(program, trace, TraceOutcome.INCOMPLETE, null));
         assertTrue(ex.getMessage().contains("Cannot minimize an INCOMPLETE trace"));
     }
 
@@ -263,17 +255,17 @@ class DeltaDebuggerTest {
      */
     @Test
     void minimize_oddLengthTrace_removesTrailingIrrelevantStep() {
-        Program program = new Program(CounterState.of(0), List.of(
-            new ModelThread(0, List.of(new WriteCounterStep(0), new ReadCounterStep(0))),
-            new ModelThread(1, List.of(new ReadCounterStep(1)))
-        ));
+        Program program = new Program(
+                CounterState.of(0),
+                List.of(
+                        new ModelThread(0, List.of(new WriteCounterStep(0), new ReadCounterStep(0))),
+                        new ModelThread(1, List.of(new ReadCounterStep(1)))));
         Invariant invariant = (state, config) -> ((CounterState) state).counter() != 1;
         // Schedule: T0(write), T0(read), T1(read) -> length 3, trailing element is T1
         Trace failing = Trace.of(
-            List.of(0, 0, 1),
-            List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED, StepOutcome.ADVANCED),
-            TraceOutcome.VIOLATION
-        );
+                List.of(0, 0, 1),
+                List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED, StepOutcome.ADVANCED),
+                TraceOutcome.VIOLATION);
         DeltaDebugger debugger = new DeltaDebugger();
         Trace minimized = debugger.minimize(program, failing, TraceOutcome.VIOLATION, invariant);
 
@@ -292,22 +284,28 @@ class DeltaDebuggerTest {
      */
     @Test
     void minimize_primeLengthTrace_removesDistributedIrrelevantSteps() {
-        Program program = new Program(CounterState.of(0), List.of(
-            new ModelThread(0, List.of(new WriteCounterStep(0))),
-            new ModelThread(1, List.of(
-                new ReadCounterStep(1),
-                new ReadCounterStep(1),
-                new ReadCounterStep(1),
-                new ReadCounterStep(1)
-            ))
-        ));
+        Program program = new Program(
+                CounterState.of(0),
+                List.of(
+                        new ModelThread(0, List.of(new WriteCounterStep(0))),
+                        new ModelThread(
+                                1,
+                                List.of(
+                                        new ReadCounterStep(1),
+                                        new ReadCounterStep(1),
+                                        new ReadCounterStep(1),
+                                        new ReadCounterStep(1)))));
         Invariant invariant = (state, config) -> ((CounterState) state).counter() != 1;
         // Schedule: T1, T1, T0, T1, T1 -> length 5
         Trace failing = Trace.of(
-            List.of(1, 1, 0, 1, 1),
-            List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED, StepOutcome.ADVANCED, StepOutcome.ADVANCED, StepOutcome.ADVANCED),
-            TraceOutcome.VIOLATION
-        );
+                List.of(1, 1, 0, 1, 1),
+                List.of(
+                        StepOutcome.ADVANCED,
+                        StepOutcome.ADVANCED,
+                        StepOutcome.ADVANCED,
+                        StepOutcome.ADVANCED,
+                        StepOutcome.ADVANCED),
+                TraceOutcome.VIOLATION);
         DeltaDebugger debugger = new DeltaDebugger();
         Trace minimized = debugger.minimize(program, failing, TraceOutcome.VIOLATION, invariant);
 
@@ -327,18 +325,20 @@ class DeltaDebuggerTest {
      */
     @Test
     void minimize_deadlockTrace_shrinksToMinimalDeadlock() {
-        Program program = new Program(DeadlockState.of(new boolean[]{false, false, false}), List.of(
-            new ModelThread(0, List.of(new DeadlockWriteFlagStep(0, true), new UnconditionalWaitStep(0, 1))),
-            new ModelThread(1, List.of(new DeadlockWriteFlagStep(1, true), new UnconditionalWaitStep(1, 0))),
-            new ModelThread(2, List.of(new UnconditionalWaitStep(2, 1)))
-        ));
+        Program program = new Program(
+                DeadlockState.of(new boolean[] {false, false, false}),
+                List.of(
+                        new ModelThread(
+                                0, List.of(new DeadlockWriteFlagStep(0, true), new UnconditionalWaitStep(0, 1))),
+                        new ModelThread(
+                                1, List.of(new DeadlockWriteFlagStep(1, true), new UnconditionalWaitStep(1, 0))),
+                        new ModelThread(2, List.of(new UnconditionalWaitStep(2, 1)))));
 
         // Schedule: T0(flag0=true), T2(wait on !flag1 -> advances & terminates), T1(flag1=true) -> deadlock
         Trace failing = Trace.of(
-            List.of(0, 2, 1),
-            List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED, StepOutcome.ADVANCED),
-            TraceOutcome.DEADLOCK
-        );
+                List.of(0, 2, 1),
+                List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED, StepOutcome.ADVANCED),
+                TraceOutcome.DEADLOCK);
 
         Configuration originalConfig = new ExecutionDriver().run(program, new Schedule(failing.threadIds()));
         assertTrue(originalConfig.isDeadlockCandidate(), "Original trace must be a legal deadlock candidate");
@@ -359,15 +359,11 @@ class DeltaDebuggerTest {
      */
     @Test
     void minimize_completedTrace_shrinksToMinimalCompletion() {
-        Program program = new Program(CounterState.of(0), List.of(
-            new ModelThread(0, List.of(new WriteCounterStep(0)))
-        ));
+        Program program =
+                new Program(CounterState.of(0), List.of(new ModelThread(0, List.of(new WriteCounterStep(0)))));
 
-        Trace completedTrace = Trace.of(
-            List.of(0, 0),
-            List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED),
-            TraceOutcome.COMPLETED
-        );
+        Trace completedTrace =
+                Trace.of(List.of(0, 0), List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED), TraceOutcome.COMPLETED);
 
         DeltaDebugger debugger = new DeltaDebugger();
         Trace minimized = debugger.minimize(program, completedTrace, TraceOutcome.COMPLETED, null);
@@ -384,16 +380,16 @@ class DeltaDebuggerTest {
      */
     @Test
     void minimize_violationWithoutExplicitInvariant_usesDefaultCheck() {
-        Program program = new Program(CounterState.of(0), List.of(
-            new ModelThread(0, List.of(new WriteCounterStep(0), new WriteCounterStep(0))),
-            new ModelThread(1, List.of(new ReadCounterStep(1)))
-        ));
+        Program program = new Program(
+                CounterState.of(0),
+                List.of(
+                        new ModelThread(0, List.of(new WriteCounterStep(0), new WriteCounterStep(0))),
+                        new ModelThread(1, List.of(new ReadCounterStep(1)))));
 
         Trace failing = Trace.of(
-            List.of(0, 1, 0),
-            List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED, StepOutcome.ADVANCED),
-            TraceOutcome.VIOLATION
-        );
+                List.of(0, 1, 0),
+                List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED, StepOutcome.ADVANCED),
+                TraceOutcome.VIOLATION);
 
         DeltaDebugger debugger = new DeltaDebugger();
         Trace minimized = debugger.minimize(program, failing, TraceOutcome.VIOLATION, null);
@@ -414,33 +410,35 @@ class DeltaDebuggerTest {
         DeltaDebugger debugger = new DeltaDebugger();
 
         // 1. Terminated trace: allTerminated() is true -> must return false for VIOLATION with null invariant
-        Program termProg = new Program(CounterState.of(0), List.of(
-            new ModelThread(0, List.of(new WriteCounterStep(0)))
-        ));
+        Program termProg =
+                new Program(CounterState.of(0), List.of(new ModelThread(0, List.of(new WriteCounterStep(0)))));
         Trace termTrace = Trace.of(List.of(0), List.of(StepOutcome.ADVANCED), TraceOutcome.VIOLATION);
-        assertFalse(debugger.isStillFailing(termProg, termTrace, TraceOutcome.VIOLATION, null),
-            "A fully terminated trace is not an invariant violation when invariant is null");
+        assertFalse(
+                debugger.isStillFailing(termProg, termTrace, TraceOutcome.VIOLATION, null),
+                "A fully terminated trace is not an invariant violation when invariant is null");
 
         // 2. Deadlocked trace: isDeadlockCandidate() is true -> must return false for VIOLATION with null invariant
-        Program deadProg = new Program(CounterState.of(0), List.of(
-            new ModelThread(0, List.of(new WriteCounterStep(0), new BlockingStep())),
-            new ModelThread(1, List.of(new BlockingStep()))
-        ));
+        Program deadProg = new Program(
+                CounterState.of(0),
+                List.of(
+                        new ModelThread(0, List.of(new WriteCounterStep(0), new BlockingStep())),
+                        new ModelThread(1, List.of(new BlockingStep()))));
         Trace deadTrace = Trace.of(List.of(0), List.of(StepOutcome.ADVANCED), TraceOutcome.VIOLATION);
-        assertFalse(debugger.isStillFailing(deadProg, deadTrace, TraceOutcome.VIOLATION, null),
-            "A deadlocked trace is not an invariant violation when invariant is null");
+        assertFalse(
+                debugger.isStillFailing(deadProg, deadTrace, TraceOutcome.VIOLATION, null),
+                "A deadlocked trace is not an invariant violation when invariant is null");
 
         // 3. INCOMPLETE expectedOutcome must return false unconditionally
-        assertFalse(debugger.isStillFailing(termProg, termTrace, TraceOutcome.INCOMPLETE, null),
-            "INCOMPLETE outcome must always return false in isStillFailing");
+        assertFalse(
+                debugger.isStillFailing(termProg, termTrace, TraceOutcome.INCOMPLETE, null),
+                "INCOMPLETE outcome must always return false in isStillFailing");
 
         // 4. Illegal schedule throws IllegalScheduleException -> must return false
-        Program blockedProg = new Program(CounterState.of(0), List.of(
-            new ModelThread(0, List.of(new BlockingStep()))
-        ));
+        Program blockedProg = new Program(CounterState.of(0), List.of(new ModelThread(0, List.of(new BlockingStep()))));
         Trace illegalTrace = Trace.of(List.of(0), List.of(StepOutcome.BLOCKED), TraceOutcome.VIOLATION);
-        assertFalse(debugger.isStillFailing(blockedProg, illegalTrace, TraceOutcome.VIOLATION, null),
-            "Illegal schedule must be caught and return false");
+        assertFalse(
+                debugger.isStillFailing(blockedProg, illegalTrace, TraceOutcome.VIOLATION, null),
+                "Illegal schedule must be caught and return false");
     }
 
     /**
@@ -449,17 +447,17 @@ class DeltaDebuggerTest {
      */
     @Test
     void minimize_illegalIntermediateSchedule_rejectedAndContinues() {
-        Program program = new Program(CounterState.of(0), List.of(
-            new ModelThread(0, List.of(new WriteCounterStep(0), new PositiveCounterGuardStep())),
-            new ModelThread(1, List.of(new ReadCounterStep(1)))
-        ));
+        Program program = new Program(
+                CounterState.of(0),
+                List.of(
+                        new ModelThread(0, List.of(new WriteCounterStep(0), new PositiveCounterGuardStep())),
+                        new ModelThread(1, List.of(new ReadCounterStep(1)))));
 
         Invariant invariant = (state, config) -> config.programCounters().get(0) != 2;
         Trace failing = Trace.of(
-            List.of(0, 1, 0),
-            List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED, StepOutcome.ADVANCED),
-            TraceOutcome.VIOLATION
-        );
+                List.of(0, 1, 0),
+                List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED, StepOutcome.ADVANCED),
+                TraceOutcome.VIOLATION);
 
         DeltaDebugger debugger = new DeltaDebugger();
         Trace minimized = debugger.minimize(program, failing, TraceOutcome.VIOLATION, invariant);

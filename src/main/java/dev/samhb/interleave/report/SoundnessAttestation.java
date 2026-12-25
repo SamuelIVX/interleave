@@ -7,9 +7,9 @@ import dev.samhb.interleave.core.Program;
 import dev.samhb.interleave.core.StepOutcome;
 import dev.samhb.interleave.core.TransitionExecutor;
 import dev.samhb.interleave.format.dsl.SourceSymmetry;
-import dev.samhb.interleave.search.TraceOutcome;
 import dev.samhb.interleave.search.Invariant;
 import dev.samhb.interleave.search.Trace;
+import dev.samhb.interleave.search.TraceOutcome;
 import dev.samhb.interleave.search.TraceReplayer;
 import java.util.*;
 
@@ -75,9 +75,8 @@ public final class SoundnessAttestation {
         Map<String, String> correctVerdicts = new LinkedHashMap<>();
 
         // Filter to EXACT results for verdict validation (bitstate is incomplete by design)
-        List<BenchmarkResult> exactResults = results.stream()
-            .filter(r -> r.storeType() == StoreType.EXACT)
-            .toList();
+        List<BenchmarkResult> exactResults =
+                results.stream().filter(r -> r.storeType() == StoreType.EXACT).toList();
 
         for (BenchmarkResult result : exactResults) {
             if (result.bytecodeResult() != null) continue;
@@ -85,24 +84,25 @@ public final class SoundnessAttestation {
             String actualVerdict = result.verdict();
             BenchmarkProgram program = programs.get(key);
 
-if (program != null) {
+            if (program != null) {
                 String expectedVerdict = program.expectedVerdict();
                 if ("DFS".equals(result.strategy())) {
-                    if (expectedVerdict != null && !expectedVerdict.equals(actualVerdict)
-                            && !((program.program().isSource() || result.symmetryReduction()
-                                && certifiedDeclarative(program)) && isInconclusive(actualVerdict))) {
-                        return SoundnessCheck.failed("DFS verdict mismatch for " + key +
-                            ": expected " + expectedVerdict + " but got " + actualVerdict);
+                    if (expectedVerdict != null
+                            && !expectedVerdict.equals(actualVerdict)
+                            && !((program.program().isSource()
+                                            || result.symmetryReduction() && certifiedDeclarative(program))
+                                    && isInconclusive(actualVerdict))) {
+                        return SoundnessCheck.failed("DFS verdict mismatch for " + key + ": expected " + expectedVerdict
+                                + " but got " + actualVerdict);
                     }
                 }
 
-                if (expectedVerdict != null && !"VIOLATION".equals(expectedVerdict)
-                    && !isInconclusive(actualVerdict)) {
+                if (expectedVerdict != null && !"VIOLATION".equals(expectedVerdict) && !isInconclusive(actualVerdict)) {
                     if (correctVerdicts.containsKey(key)) {
                         if (!correctVerdicts.get(key).equals(actualVerdict)) {
-                            return SoundnessCheck.failed("Verdict mismatch for correct program " + key +
-                                " under " + result.strategy() + ": " + correctVerdicts.get(key) +
-                                " vs " + actualVerdict);
+                            return SoundnessCheck.failed("Verdict mismatch for correct program " + key + " under "
+                                    + result.strategy() + ": " + correctVerdicts.get(key) + " vs "
+                                    + actualVerdict);
                         }
                     } else {
                         correctVerdicts.put(key, actualVerdict);
@@ -119,21 +119,26 @@ if (program != null) {
                 try {
                     var run = result.bytecodeResult();
                     var traces = new java.util.ArrayList<dev.samhb.interleave.TraceRecord>();
-                    traces.addAll(run.failingTraces()); traces.addAll(run.deadlockedTraces());
-                    traces.addAll(run.completedTraces()); traces.addAll(run.incompleteTraces());
-                    if ((traces.isEmpty() && result.storeType()!=StoreType.BITSTATE) || run.bytecodeIdentity() == null) return SoundnessCheck.failed("Missing BYTECODE evidence");
+                    traces.addAll(run.failingTraces());
+                    traces.addAll(run.deadlockedTraces());
+                    traces.addAll(run.completedTraces());
+                    traces.addAll(run.incompleteTraces());
+                    if ((traces.isEmpty() && result.storeType() != StoreType.BITSTATE)
+                            || run.bytecodeIdentity() == null)
+                        return SoundnessCheck.failed("Missing BYTECODE evidence");
                     var replayer = new TraceReplayer();
                     for (var trace : traces) replayer.replayBytecode(result.bytecodeProgram(), trace);
                 } catch (RuntimeException invalid) {
-                    return SoundnessCheck.failed("BYTECODE replay failed for " + result.bugName() + ": " + invalid.getMessage());
+                    return SoundnessCheck.failed(
+                            "BYTECODE replay failed for " + result.bugName() + ": " + invalid.getMessage());
                 }
                 continue;
             }
             if ("VIOLATION".equals(result.verdict())) {
                 Trace failingTrace = result.failingTrace().orElse(null);
                 if (failingTrace == null) {
-                    return SoundnessCheck.failed("Missing failing trace for " + result.bugName() +
-                        " under " + result.strategy() + " (" + result.storeType() + ")");
+                    return SoundnessCheck.failed("Missing failing trace for " + result.bugName() + " under "
+                            + result.strategy() + " (" + result.storeType() + ")");
                 }
 
                 BenchmarkProgram program = programs.get(result.bugName());
@@ -145,19 +150,23 @@ if (program != null) {
                 if (result.symmetryReduction() && !programDef.isSource()) {
                     if (!authenticatesDeclarativeViolation(program, failingTrace)) {
                         return SoundnessCheck.failed("Invalid declarative symmetry violation for " + result.bugName()
-                            + " under " + result.strategy() + " (" + result.storeType() + ")");
+                                + " under " + result.strategy() + " (" + result.storeType() + ")");
                     }
                     continue;
                 }
                 TraceReplayer replayer = new TraceReplayer();
                 Invariant invariant = program.invariant().orElse(null);
                 Configuration replayed = replayer.replay(programDef, failingTrace, invariant);
-                if (invariant != null && invariant.holds(replayed.state(), replayed)
-                        && !(programDef.isSource() && failingTrace.failure() != null
-                        && (failingTrace.failure().kind() == dev.samhb.interleave.core.FailureEvidence.Kind.RUNTIME_ERROR
-                        || failingTrace.failure().kind() == dev.samhb.interleave.core.FailureEvidence.Kind.ASSERTION))) {
-                    return SoundnessCheck.failed("Replayed trace for " + result.bugName() +
-                        " under " + result.strategy() + " (" + result.storeType() + ") does not violate invariant");
+                if (invariant != null
+                        && invariant.holds(replayed.state(), replayed)
+                        && !(programDef.isSource()
+                                && failingTrace.failure() != null
+                                && (failingTrace.failure().kind()
+                                                == dev.samhb.interleave.core.FailureEvidence.Kind.RUNTIME_ERROR
+                                        || failingTrace.failure().kind()
+                                                == dev.samhb.interleave.core.FailureEvidence.Kind.ASSERTION))) {
+                    return SoundnessCheck.failed("Replayed trace for " + result.bugName() + " under "
+                            + result.strategy() + " (" + result.storeType() + ") does not violate invariant");
                 }
             }
         }
@@ -208,7 +217,8 @@ if (program != null) {
             SourceSymmetry.groups(model.program(), model.invariant().orElse(null));
             Configuration config = model.program().initialConfiguration();
             Invariant invariant = model.invariant().orElse(null);
-            if (invariant != null && !invariant.holds(config.state(), config)) return trace.threadIds().isEmpty();
+            if (invariant != null && !invariant.holds(config.state(), config))
+                return trace.threadIds().isEmpty();
             // Trace freezes and aligns both lists; consume their corresponding outcomes together.
             var outcomes = trace.outcomes().iterator();
             for (int owner : trace.threadIds()) {
@@ -258,15 +268,22 @@ if (program != null) {
         sb.append("## Soundness Attestation\n\n");
 
         if (sound) {
-            boolean declarativeSymmetry = results.stream().anyMatch(row -> row.symmetryReduction()
-                && programs.containsKey(row.bugName()) && !programs.get(row.bugName()).program().isSource());
+            boolean declarativeSymmetry = results.stream()
+                    .anyMatch(row -> row.symmetryReduction()
+                            && programs.containsKey(row.bugName())
+                            && !programs.get(row.bugName()).program().isSource());
             sb.append("All checked EXACT DFS verdicts matched their supplied expectations. ");
-            sb.append(declarativeSymmetry ? "Source or certified declarative symmetry DFS results that were INCOMPLETE or APPROXIMATE_PASS were accepted as "
-                : "Source DFS results that were INCOMPLETE or APPROXIMATE_PASS were accepted as ");
-            sb.append("inconclusive, not matched verdicts; programs without expectations were not expectation-checked. ");
+            sb.append(
+                    declarativeSymmetry
+                            ? "Source or certified declarative symmetry DFS results that were INCOMPLETE or APPROXIMATE_PASS were accepted as "
+                            : "Source DFS results that were INCOMPLETE or APPROXIMATE_PASS were accepted as ");
+            sb.append(
+                    "inconclusive, not matched verdicts; programs without expectations were not expectation-checked. ");
             sb.append("Reported VIOLATION traces (including bitstate and context-bounded) passed execution replay. ");
-            sb.append(declarativeSymmetry ? "Supplied invariants failed at the observed configuration, or source runtime/assertion failures or actual certified declarative step failures were checked with enabled original choices. "
-                : "Supplied invariants failed at the replayed configuration, or source runtime or assertion failures were authenticated. ");
+            sb.append(
+                    declarativeSymmetry
+                            ? "Supplied invariants failed at the observed configuration, or source runtime/assertion failures or actual certified declarative step failures were checked with enabled original choices. "
+                            : "Supplied invariants failed at the replayed configuration, or source runtime or assertion failures were authenticated. ");
             sb.append("Without an invariant, successful replay does not establish a property violation. ");
             sb.append("Inconclusive results (INCOMPLETE or APPROXIMATE_PASS) are excluded ");
             sb.append("from the cross-strategy verdict agreement above, since they assert nothing about ");
@@ -320,11 +337,15 @@ if (program != null) {
          * Returns sound for this soundness check.
          * @return whether sound
          */
-        boolean sound() { return sound; }
+        boolean sound() {
+            return sound;
+        }
         /**
          * Returns reason for this soundness check.
          * @return diagnostic reason, or null for a successful attestation
          */
-        String reason() { return reason; }
+        String reason() {
+            return reason;
+        }
     }
 }

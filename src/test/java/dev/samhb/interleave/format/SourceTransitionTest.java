@@ -1,11 +1,12 @@
 /** Direct source transition contracts for blocked attempts and noncommitting inner-loop cutoffs. */
 package dev.samhb.interleave.format;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.format.dsl.DynamicState;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
 
 class SourceTransitionTest {
     private final SourceProgramLoader loader = new SourceProgramLoader();
@@ -20,14 +21,16 @@ class SourceTransitionTest {
             }
             """);
         var program = model.program();
-        Configuration parent = TransitionExecutor.execute(program, program.initialConfiguration(), 1).successor();
+        Configuration parent = TransitionExecutor.execute(program, program.initialConfiguration(), 1)
+                .successor();
         assertEquals(List.of(0, 1), parent.programCounters());
         assertEquals(List.of(), parent.enabledThreadIds());
         SourceStep guarded = (SourceStep) program.threads().get(1).steps().get(1);
         assertFalse(guarded.enabled(parent.state()));
 
         // Schedulers skip disabled choices; the direct protocol still promises a defensive BLOCKED edge.
-        StepTransition result = guarded.transition(program.threads(), parent, 1, parent.state().deepCopy());
+        StepTransition result =
+                guarded.transition(program.threads(), parent, 1, parent.state().deepCopy());
         assertEquals(StepOutcome.BLOCKED, result.outcome());
         assertNull(result.failure());
         assertNull(result.cutoff());
@@ -61,14 +64,22 @@ class SourceTransitionTest {
             }
             """);
         var program = model.program();
-        Configuration parent = TransitionExecutor.execute(program, program.initialConfiguration(), 1).successor();
+        Configuration parent = TransitionExecutor.execute(program, program.initialConfiguration(), 1)
+                .successor();
         StepTransition result = TransitionExecutor.execute(program, parent, 1);
         assertNull(result.outcome());
         assertNull(result.successor());
         assertNull(result.failure());
-        assertEquals(new CutoffEvidence(CutoffEvidence.Reason.LOOP_LIMIT, 1, 1, 0, 0,
-            new SourceLocation("<source>", 8, 7, 8, 45),
-            List.of(new ExecutedStep.Expansion(133, 0))), result.cutoff());
+        assertEquals(
+                new CutoffEvidence(
+                        CutoffEvidence.Reason.LOOP_LIMIT,
+                        1,
+                        1,
+                        0,
+                        0,
+                        new SourceLocation("<source>", 8, 7, 8, 45),
+                        List.of(new ExecutedStep.Expansion(133, 0))),
+                result.cutoff());
         assertEquals(List.of(0, 1), parent.programCounters());
         assertEquals(7, ((DynamicState) parent.state()).getInt("counter"));
         assertEquals(List.of(1), parent.enabledThreadIds());

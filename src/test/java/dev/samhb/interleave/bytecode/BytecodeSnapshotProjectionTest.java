@@ -1,16 +1,18 @@
 /** Checks the diagnostic values exposed at bytecode search boundaries. */
 package dev.samhb.interleave.bytecode;
 
+import static dev.samhb.interleave.bytecode.BytecodeState.*;
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.core.BytecodeEvidence;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import static dev.samhb.interleave.bytecode.BytecodeState.*;
-import static org.junit.jupiter.api.Assertions.*;
 
 class BytecodeSnapshotProjectionTest {
     /** A constant array and an actor array with equal sequence numbers must remain distinct. */
-    @Test void arrayOwnershipAndNullElements() {
+    @Test
+    void arrayOwnershipAndNullElements() {
         var state = new BytecodeState();
         var array = new ObjectValue("[Ljava/lang/Throwable;");
         array.elements = new ArrayList<>(List.of(NULL, BytecodeThrowables.EMPTY));
@@ -20,8 +22,9 @@ class BytecodeSnapshotProjectionTest {
         state.heap.put(BytecodeThrowables.EMPTY, empty);
         state.heap.put(new Ref(-2, 0), new ObjectValue("java/lang/Class"));
         var snapshot = assertDoesNotThrow(() -> BytecodeSnapshots.capture(state, state.canonicalBytes()));
-        assertTrue(snapshot.heap().stream().anyMatch(object -> object.identity().equals("class:0")
-            && object.type().equals("java/lang/Class")));
+        assertTrue(snapshot.heap().stream()
+                .anyMatch(object ->
+                        object.identity().equals("class:0") && object.type().equals("java/lang/Class")));
         var fields = snapshot.fields();
         assertEquals(new BytecodeEvidence.Value("INT", "2"), fields.get("actor:1:0.length"));
         assertEquals(new BytecodeEvidence.Value("INT", "0"), fields.get("constant:0.length"));
@@ -30,7 +33,8 @@ class BytecodeSnapshotProjectionTest {
     }
 
     /** Pending calls preserve the receiver, lock, ordered arguments, charge and result separately. */
-    @Test void pendingCallAndDisplay() {
+    @Test
+    void pendingCallAndDisplay() {
         var state = new BytecodeState();
         var call = new Execution();
         var add = new BytecodeMethod.Id("java/lang/Throwable", "addSuppressed", "(Ljava/lang/Throwable;)V");
@@ -41,10 +45,12 @@ class BytecodeSnapshotProjectionTest {
         var returning = new Execution();
         returning.phase = Phase.INTRINSIC_EXIT;
         var get = new BytecodeMethod.Id("java/lang/Throwable", "getSuppressed", "()[Ljava/lang/Throwable;");
-        returning.intrinsic = new BytecodeThrowables.Call(get, FIXTURE, List.of(), 2, 0, FIXTURE, BytecodeThrowables.EMPTY);
+        returning.intrinsic =
+                new BytecodeThrowables.Call(get, FIXTURE, List.of(), 2, 0, FIXTURE, BytecodeThrowables.EMPTY);
         state.executions.put(0, returning);
         var snapshot = assertDoesNotThrow(() -> BytecodeSnapshots.capture(state, state.canonicalBytes()));
-        var locals = assertDoesNotThrow(() -> BytecodeSnapshots.display(snapshot)).locals();
+        var locals =
+                assertDoesNotThrow(() -> BytecodeSnapshots.display(snapshot)).locals();
         var row = locals.get("1");
         assertEquals("reference:actor:1:2", row.get("intrinsic.receiver"));
         assertEquals("reference:actor:1:2", row.get("intrinsic.monitor"));
@@ -54,7 +60,8 @@ class BytecodeSnapshotProjectionTest {
     }
 
     /** A pending fault retains its cause and message alongside the original site and resource bound. */
-    @Test void pendingFaultAndReturn() {
+    @Test
+    void pendingFaultAndReturn() {
         var state = new BytecodeState();
         var site = new BytecodeLocation("Fixture", "run", "()V", 4);
         var fault = new Execution();
@@ -76,6 +83,8 @@ class BytecodeSnapshotProjectionTest {
         assertEquals(new BytecodeEvidence.Value("REFERENCE", "actor:0:5"), row.get("pending.throwable"));
         assertEquals(new BytecodeEvidence.Value("TEXT", fault.fault.toString()), row.get("pending.fault"));
         assertEquals(new BytecodeEvidence.Value("TEXT", fault.cutoff.toString()), row.get("pending.cutoff"));
-        assertEquals(new BytecodeEvidence.Value("LONG", "9007199254740993"), snapshot.locals().get("1").get("pending.return"));
+        assertEquals(
+                new BytecodeEvidence.Value("LONG", "9007199254740993"),
+                snapshot.locals().get("1").get("pending.return"));
     }
 }

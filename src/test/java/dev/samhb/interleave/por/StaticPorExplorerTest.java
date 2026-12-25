@@ -1,18 +1,18 @@
 /** Static reduction comparisons and property-preservation counterexamples. */
 package dev.samhb.interleave.por;
 
-import java.util.stream.Collectors;
+import static org.junit.jupiter.api.Assertions.*;
 
 import dev.samhb.interleave.bugs.*;
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.search.DfsExplorer;
 import dev.samhb.interleave.search.DfsResult;
+import dev.samhb.interleave.search.Invariant;
 import dev.samhb.interleave.search.Trace;
 import dev.samhb.interleave.search.TraceOutcome;
-import dev.samhb.interleave.search.Invariant;
-import org.junit.jupiter.api.Test;
 import java.util.*;
-import static org.junit.jupiter.api.Assertions.*;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
 
 class StaticPorExplorerTest {
 
@@ -21,20 +21,18 @@ class StaticPorExplorerTest {
         PetersonState initial = PetersonState.of(false, false, 0);
 
         List<Step> thread0Steps = List.of(
-            new WriteFlagStep(0, true),
-            new WriteTurnStep(1),
-            new BusyWaitStep(0, 1),
-            new CSEnterStep(0),
-            new WriteFlagStep(0, false)
-        );
+                new WriteFlagStep(0, true),
+                new WriteTurnStep(1),
+                new BusyWaitStep(0, 1),
+                new CSEnterStep(0),
+                new WriteFlagStep(0, false));
 
         List<Step> thread1Steps = List.of(
-            new WriteFlagStep(1, true),
-            new WriteTurnStep(0),
-            new BusyWaitStep(1, 0),
-            new CSEnterStep(1),
-            new WriteFlagStep(1, false)
-        );
+                new WriteFlagStep(1, true),
+                new WriteTurnStep(0),
+                new BusyWaitStep(1, 0),
+                new CSEnterStep(1),
+                new WriteFlagStep(1, false));
 
         ModelThread t0 = new ModelThread(0, thread0Steps);
         ModelThread t1 = new ModelThread(1, thread1Steps);
@@ -47,9 +45,10 @@ class StaticPorExplorerTest {
         StaticPorExplorer porExplorer = new StaticPorExplorer();
         DfsResult porResult = porExplorer.explore(program);
 
-        assertTrue(porResult.statesExplored() <= dfsResult.statesExplored(),
-            "Static POR should explore <= states than DFS. DFS: " +
-            dfsResult.statesExplored() + ", POR: " + porResult.statesExplored());
+        assertTrue(
+                porResult.statesExplored() <= dfsResult.statesExplored(),
+                "Static POR should explore <= states than DFS. DFS: " + dfsResult.statesExplored() + ", POR: "
+                        + porResult.statesExplored());
     }
 
     /** Compare actual outcome categories, anchored to a declared buggy corpus model. */
@@ -72,10 +71,10 @@ class StaticPorExplorerTest {
 
         IndependenceRelation relation = new IndependenceRelation();
 
-        assertTrue(relation.areIndependent(writeFlag0, writeFlag1),
-            "Writes to different flags should be independent");
-        assertFalse(relation.areIndependent(writeFlag0, busyWaitOn0),
-            "Write to flag[0] and busy-wait on flag[0] should be dependent");
+        assertTrue(relation.areIndependent(writeFlag0, writeFlag1), "Writes to different flags should be independent");
+        assertFalse(
+                relation.areIndependent(writeFlag0, busyWaitOn0),
+                "Write to flag[0] and busy-wait on flag[0] should be dependent");
     }
 
     /**
@@ -88,16 +87,17 @@ class StaticPorExplorerTest {
     @Test
     void staticPorReducesStatesWhenNoInvariantIsSupplied() {
         BenchmarkProgram program = BugCorpus.all().stream()
-            .filter(p -> "lost-update".equals(p.name()))
-            .findFirst()
-            .orElseThrow();
+                .filter(p -> "lost-update".equals(p.name()))
+                .findFirst()
+                .orElseThrow();
 
         DfsResult dfsResult = new DfsExplorer().explore(program.program());
         DfsResult porResult = new StaticPorExplorer().explore(program.program());
 
-        assertTrue(porResult.statesExplored() < dfsResult.statesExplored(),
-            "Static POR should reduce states without an invariant. DFS: "
-            + dfsResult.statesExplored() + ", POR: " + porResult.statesExplored());
+        assertTrue(
+                porResult.statesExplored() < dfsResult.statesExplored(),
+                "Static POR should reduce states without an invariant. DFS: " + dfsResult.statesExplored() + ", POR: "
+                        + porResult.statesExplored());
     }
 
     /**
@@ -112,17 +112,20 @@ class StaticPorExplorerTest {
     @Test
     void supplyingAnInvariantDisablesTheReduction() {
         BenchmarkProgram program = BugCorpus.all().stream()
-            .filter(p -> "lost-update".equals(p.name()))
-            .findFirst()
-            .orElseThrow();
+                .filter(p -> "lost-update".equals(p.name()))
+                .findFirst()
+                .orElseThrow();
         Invariant invariant = program.invariant().orElseThrow();
 
         DfsResult dfsResult = new DfsExplorer().explore(program.program(), invariant);
         DfsResult porResult = new StaticPorExplorer().explore(program.program(), invariant);
 
-        assertEquals(dfsResult.statesExplored(), porResult.statesExplored(),
-            "With an invariant the reduction must be disabled, so both explorers explore equally many "
-            + "configurations. DFS: " + dfsResult.statesExplored() + ", POR: " + porResult.statesExplored());
+        assertEquals(
+                dfsResult.statesExplored(),
+                porResult.statesExplored(),
+                "With an invariant the reduction must be disabled, so both explorers explore equally many "
+                        + "configurations. DFS: " + dfsResult.statesExplored() + ", POR: "
+                        + porResult.statesExplored());
     }
 
     /**
@@ -132,10 +135,11 @@ class StaticPorExplorerTest {
      */
     @Test
     void independentWritesStillNeedTheInvariantGuard() {
-        Program program = new Program(PetersonState.of(false, false, 0), List.of(
-            new ModelThread(0, List.of(new WriteFlagStep(0, true))),
-            new ModelThread(1, List.of(new WriteFlagStep(1, true)))
-        ));
+        Program program = new Program(
+                PetersonState.of(false, false, 0),
+                List.of(
+                        new ModelThread(0, List.of(new WriteFlagStep(0, true))),
+                        new ModelThread(1, List.of(new WriteFlagStep(1, true)))));
         Invariant invariant = (state, config) -> {
             PetersonState flags = (PetersonState) state;
             return flags.flag(0) || !flags.flag(1);
@@ -145,12 +149,12 @@ class StaticPorExplorerTest {
         DfsResult reduced = new StaticPorExplorer().explore(program);
         assertEquals(4, exhaustive.statesExplored(), "both orders reach four distinct configurations");
         assertEquals(3, reduced.statesExplored(), "the independent-thread fallback keeps one order");
-        assertTrue(exhaustive.states().values().stream()
-            .anyMatch(config -> !invariant.holds(config.state(), config)),
-            "DFS reaches flags [false, true]");
-        assertTrue(reduced.states().values().stream()
-            .allMatch(config -> invariant.holds(config.state(), config)),
-            "the reduced run omits exactly the state the invariant rejects");
+        assertTrue(
+                exhaustive.states().values().stream().anyMatch(config -> !invariant.holds(config.state(), config)),
+                "DFS reaches flags [false, true]");
+        assertTrue(
+                reduced.states().values().stream().allMatch(config -> invariant.holds(config.state(), config)),
+                "the reduced run omits exactly the state the invariant rejects");
 
         DfsResult checked = new StaticPorExplorer().explore(program, invariant);
         DfsResult oracle = new DfsExplorer().explore(program, invariant);
@@ -183,17 +187,17 @@ class StaticPorExplorerTest {
     @Test
     void anInvariantDisablesTheReductionSoViolationsCannotBeMissed() {
         BenchmarkProgram program = BugCorpus.all().stream()
-            .filter(p -> "broken-peterson-v2".equals(p.name()))
-            .findFirst()
-            .orElseThrow();
+                .filter(p -> "broken-peterson-v2".equals(p.name()))
+                .findFirst()
+                .orElseThrow();
         Invariant invariant = program.invariant().orElseThrow();
 
         DfsResult porResult = new StaticPorExplorer().explore(program.program(), invariant);
 
         assertTrue(
-            porResult.traces().stream()
-                .anyMatch(t -> t.outcome() == dev.samhb.interleave.search.TraceOutcome.VIOLATION),
-            "StaticPorExplorer must report the violation in broken-peterson-v2 that it used to miss");
+                porResult.traces().stream()
+                        .anyMatch(t -> t.outcome() == dev.samhb.interleave.search.TraceOutcome.VIOLATION),
+                "StaticPorExplorer must report the violation in broken-peterson-v2 that it used to miss");
         assertEquals("VIOLATION", program.expectedVerdict());
     }
 
@@ -217,21 +221,21 @@ class StaticPorExplorerTest {
             DfsResult dfs = new DfsExplorer().explore(program.program(), invariant);
             DfsResult por = new StaticPorExplorer().explore(program.program(), invariant);
 
-            assertEquals(verdictOf(dfs), verdictOf(por),
-                "explorer verdicts must match DfsExplorer for " + program.name());
-            assertEquals(verdictOf(dfs), program.expectedVerdict(),
-                "DfsExplorer must agree with the declared expected verdict for " + program.name());
+            assertEquals(
+                    verdictOf(dfs), verdictOf(por), "explorer verdicts must match DfsExplorer for " + program.name());
+            assertEquals(
+                    verdictOf(dfs),
+                    program.expectedVerdict(),
+                    "DfsExplorer must agree with the declared expected verdict for " + program.name());
         }
     }
 
     /** Reduces to the same coarse verdict the existing tests use. */
     private static String verdictOf(DfsResult result) {
-        if (result.traces().stream()
-                .anyMatch(t -> t.outcome() == dev.samhb.interleave.search.TraceOutcome.VIOLATION)) {
+        if (result.traces().stream().anyMatch(t -> t.outcome() == dev.samhb.interleave.search.TraceOutcome.VIOLATION)) {
             return "VIOLATION";
         }
-        if (result.traces().stream()
-                .anyMatch(t -> t.outcome() == dev.samhb.interleave.search.TraceOutcome.DEADLOCK)) {
+        if (result.traces().stream().anyMatch(t -> t.outcome() == dev.samhb.interleave.search.TraceOutcome.DEADLOCK)) {
             return "DEADLOCK";
         }
         return "PASS";

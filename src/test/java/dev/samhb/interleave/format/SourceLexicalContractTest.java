@@ -1,22 +1,23 @@
 /** Independent source-name, comment-boundary and end-of-input diagnostic contracts. */
 package dev.samhb.interleave.format;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.format.registry.RegistryException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class SourceLexicalContractTest {
     private final SourceProgramLoader loader = new SourceProgramLoader();
 
     /** Program names do not pass through the declaration loader's separate identifier check. */
-    @Test void programNameLengthIsInclusive() {
+    @Test
+    void programNameLengthIsInclusive() {
         assertEquals("a", loader.load(model("a")).name());
         String maximum = "a".repeat(64);
         assertEquals(maximum, loader.load(model(maximum)).name());
-        assertRejected(model(maximum + "a"),
-            "<source>:1:9: name: Expected a nonreserved lowercase identifier");
+        assertRejected(model(maximum + "a"), "<source>:1:9: name: Expected a nonreserved lowercase identifier");
     }
 
     /**
@@ -24,8 +25,29 @@ class SourceLexicalContractTest {
      * @param keyword reserved source word from Spec16.01
      */
     @ParameterizedTest
-    @ValueSource(strings = {"program", "shared", "local", "thread", "atomic", "when", "if", "else",
-        "repeat", "while", "limit", "invariant", "always", "final", "expected", "int", "bool", "true", "false", "tid"})
+    @ValueSource(
+            strings = {
+                "program",
+                "shared",
+                "local",
+                "thread",
+                "atomic",
+                "when",
+                "if",
+                "else",
+                "repeat",
+                "while",
+                "limit",
+                "invariant",
+                "always",
+                "final",
+                "expected",
+                "int",
+                "bool",
+                "true",
+                "false",
+                "tid"
+            })
     void rejectsReservedProgramNames(String keyword) {
         assertRejected(model(keyword), "<source>:1:9: name: Expected a nonreserved lowercase identifier");
     }
@@ -47,7 +69,10 @@ class SourceLexicalContractTest {
     @ParameterizedTest
     @ValueSource(strings = {"\n", "\r", "\r\n"})
     void lineCommentsRetainTheNextCommentBoundary(String newline) {
-        assertEquals("lexical", loader.load("// first" + newline + "// second" + newline + model("lexical")).name());
+        assertEquals(
+                "lexical",
+                loader.load("// first" + newline + "// second" + newline + model("lexical"))
+                        .name());
     }
 
     /**
@@ -57,25 +82,27 @@ class SourceLexicalContractTest {
     @ParameterizedTest
     @ValueSource(strings = {"/*", "/* unfinished *"})
     void unterminatedCommentsKeepTheirOpeningLocation(String comment) {
-        assertRejected(model("lexical") + "\n" + comment,
-            "<source>:2:1: syntax: Unterminated block comment");
+        assertRejected(model("lexical") + "\n" + comment, "<source>:2:1: syntax: Unterminated block comment");
     }
 
     /** A final lone slash is a trailing token, without an out-of-bounds comment lookahead. */
-    @Test void trailingPunctuationReportsExpectedEofAtTheToken() {
+    @Test
+    void trailingPunctuationReportsExpectedEofAtTheToken() {
         assertRejected(model("lexical") + "\n/", "<source>:2:1: syntax: Expected 'EOF'");
     }
 
     /** A missing program brace reports the actual EOF after the final newline. */
-    @Test void truncatedProgramRetainsTheEofLocation() {
-        assertRejected("program lexical {\n shared int counter = 0;\n thread 0 {}\n",
-            "<source>:4:1: syntax: Expected '}'");
+    @Test
+    void truncatedProgramRetainsTheEofLocation() {
+        assertRejected(
+                "program lexical {\n shared int counter = 0;\n thread 0 {}\n", "<source>:4:1: syntax: Expected '}'");
     }
 
     /** Equality cannot be split to consume half of an unexpected declaration operator. */
-    @Test void declarationEqualityRemainsOneUnexpectedToken() {
-        assertRejected("program lexical { shared int counter == 0; thread 0 {} }",
-            "<source>:1:38: syntax: Expected '='");
+    @Test
+    void declarationEqualityRemainsOneUnexpectedToken() {
+        assertRejected(
+                "program lexical { shared int counter == 0; thread 0 {} }", "<source>:1:38: syntax: Expected '='");
     }
 
     /**

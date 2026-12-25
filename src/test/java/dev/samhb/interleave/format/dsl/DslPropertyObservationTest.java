@@ -1,15 +1,16 @@
 /** Verifies automatic DSL property observations and reduction through the public JSON loader. */
 package dev.samhb.interleave.format.dsl;
 
+import static org.junit.jupiter.api.Assertions.*;
+
+import dev.samhb.interleave.core.MemoryLocation;
 import dev.samhb.interleave.format.ProgramLoader;
 import dev.samhb.interleave.format.registry.RegistryException;
-import dev.samhb.interleave.core.MemoryLocation;
 import dev.samhb.interleave.por.StaticPorExplorer;
 import dev.samhb.interleave.search.*;
-import org.junit.jupiter.api.Test;
-import java.util.Set;
 import java.util.List;
-import static org.junit.jupiter.api.Assertions.*;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
 
 /** Checks DSL-derived observation metadata and property-preserving reduction. */
 class DslPropertyObservationTest {
@@ -18,9 +19,11 @@ class DslPropertyObservationTest {
     void alwaysPropertiesExposeReadsAndReduceInvisibleWork() {
         var model = new ProgramLoader().load(twoWrites("always", "x >= 0"));
         Invariant property = model.invariant().orElseThrow();
-        assertEquals(Set.of(MemoryLocation.of("x")), property.observedLocations().orElseThrow());
+        assertEquals(
+                Set.of(MemoryLocation.of("x")), property.observedLocations().orElseThrow());
         assertEquals(4, new DfsExplorer().explore(model.program(), property).statesExplored());
-        assertEquals(3, new StaticPorExplorer().explore(model.program(), property).statesExplored());
+        assertEquals(
+                3, new StaticPorExplorer().explore(model.program(), property).statesExplored());
     }
 
     /** Verifies that final properties remain unknown and exhaustive. */
@@ -29,7 +32,8 @@ class DslPropertyObservationTest {
         var model = new ProgramLoader().load(twoWrites("final", "x >= 0"));
         Invariant property = model.invariant().orElseThrow();
         assertTrue(property.observedLocations().isEmpty());
-        assertEquals(4, new StaticPorExplorer().explore(model.program(), property).statesExplored());
+        assertEquals(
+                4, new StaticPorExplorer().explore(model.program(), property).statesExplored());
     }
 
     /** Verifies that constant always property has known empty reads. */
@@ -38,31 +42,41 @@ class DslPropertyObservationTest {
         var model = new ProgramLoader().load(twoWrites("always", "true"));
         Invariant property = model.invariant().orElseThrow();
         assertEquals(Set.of(), property.observedLocations().orElseThrow());
-        assertEquals(3, new StaticPorExplorer().explore(model.program(), property).statesExplored());
+        assertEquals(
+                3, new StaticPorExplorer().explore(model.program(), property).statesExplored());
     }
 
     /** Verifies that conjunctions and dynamic indices include all expression inputs. */
     @Test
     void conjunctionsAndDynamicIndicesIncludeAllExpressionInputs() {
-        var model = new ProgramLoader().load(arrays(
-            "{\"when\":\"always\",\"all\":[\"arr[0] >= 0\",\"arr[idx] >= 0\",\"!(x < 0) || y >= 0\"]}",
-            "x = 1", "y = 1"));
+        var model = new ProgramLoader()
+                .load(arrays(
+                        "{\"when\":\"always\",\"all\":[\"arr[0] >= 0\",\"arr[idx] >= 0\",\"!(x < 0) || y >= 0\"]}",
+                        "x = 1",
+                        "y = 1"));
         Invariant property = model.invariant().orElseThrow();
-        assertEquals(Set.of(MemoryLocation.of("arr[0]"), MemoryLocation.of("arr"),
-            MemoryLocation.of("idx"), MemoryLocation.of("x"), MemoryLocation.of("y")),
-            property.observedLocations().orElseThrow());
+        assertEquals(
+                Set.of(
+                        MemoryLocation.of("arr[0]"),
+                        MemoryLocation.of("arr"),
+                        MemoryLocation.of("idx"),
+                        MemoryLocation.of("x"),
+                        MemoryLocation.of("y")),
+                property.observedLocations().orElseThrow());
     }
 
     /** Verifies that dynamic array writes remain visible to an element property. */
     @Test
     void dynamicArrayWritesRemainVisibleToAnElementProperty() {
-        var model = new ProgramLoader().load(arrays(
-            "{\"when\":\"always\",\"expr\":\"arr[1] == 0\"}", "arr[idx] = 1", "y = 1"));
+        var model = new ProgramLoader()
+                .load(arrays("{\"when\":\"always\",\"expr\":\"arr[1] == 0\"}", "arr[idx] = 1", "y = 1"));
         Invariant property = model.invariant().orElseThrow();
         DfsResult result = new StaticPorExplorer().explore(model.program(), property);
         assertTrue(result.traces().stream().anyMatch(trace -> trace.outcome() == TraceOutcome.VIOLATION));
-        assertEquals(List.of(1, 0), result.traces().getFirst().threadIds(),
-            "the invisible scalar write goes first; the aliased array write must remain visible");
+        assertEquals(
+                List.of(1, 0),
+                result.traces().getFirst().threadIds(),
+                "the invisible scalar write goes first; the aliased array write must remain visible");
     }
 
     /** Verifies that runtime predicate errors remain violations. */
@@ -70,7 +84,8 @@ class DslPropertyObservationTest {
     void runtimePredicateErrorsRemainViolations() {
         var model = new ProgramLoader().load(twoWrites("always", "x % 0 == 0"));
         Invariant property = model.invariant().orElseThrow();
-        assertEquals(Set.of(MemoryLocation.of("x")), property.observedLocations().orElseThrow());
+        assertEquals(
+                Set.of(MemoryLocation.of("x")), property.observedLocations().orElseThrow());
         DfsResult result = new StaticPorExplorer().explore(model.program(), property);
         assertEquals(1, result.statesExplored());
         assertEquals(TraceOutcome.VIOLATION, result.traces().getFirst().outcome());
@@ -79,8 +94,10 @@ class DslPropertyObservationTest {
     /** Verifies that local arrays in invariants are rejected before observation analysis. */
     @Test
     void localArraysInInvariantsAreRejectedBeforeObservationAnalysis() {
-        RegistryException error = assertThrows(RegistryException.class, () -> new ProgramLoader().load(
-            arrays("{\"when\":\"always\",\"expr\":\"local.arr[0] >= 0\"}", "x = 1", "y = 1")));
+        RegistryException error = assertThrows(
+                RegistryException.class,
+                () -> new ProgramLoader()
+                        .load(arrays("{\"when\":\"always\",\"expr\":\"local.arr[0] >= 0\"}", "x = 1", "y = 1")));
         assertTrue(error.getMessage().contains("Invariant must not reference local.*"));
     }
 
@@ -88,9 +105,9 @@ class DslPropertyObservationTest {
     @Test
     void independentWorkReducesAnEightThreadGridToOneSchedule() {
         String threads = java.util.stream.IntStream.range(0, 8)
-            .mapToObj(id -> "{\"id\":" + id + ",\"steps\":[{\"effects\":[\"arr[" + id
-                + "] = 1\"]},{\"effects\":[\"arr[" + id + "] = 2\"]}]}")
-            .collect(java.util.stream.Collectors.joining(","));
+                .mapToObj(id -> "{\"id\":" + id + ",\"steps\":[{\"effects\":[\"arr[" + id
+                        + "] = 1\"]},{\"effects\":[\"arr[" + id + "] = 2\"]}]}")
+                .collect(java.util.stream.Collectors.joining(","));
         var model = new ProgramLoader().load("""
             {"format":"declarative", "name":"grid",
              "state":{"fields":[{"name":"safe","type":"bool","init":true},

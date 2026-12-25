@@ -20,7 +20,6 @@ public final class CorpusGenerator {
     /** Creates corpus generator with its default configuration. */
     public CorpusGenerator() {}
 
-
     /**
      * Generates corpus results with oracle verdicts.
      *
@@ -47,7 +46,8 @@ public final class CorpusGenerator {
                 verdict = "TRUNCATED";
             } else {
                 boolean violation = res.traces().stream()
-                    .anyMatch(tr -> tr.outcome() == TraceOutcome.VIOLATION || tr.outcome() == TraceOutcome.DEADLOCK);
+                        .anyMatch(
+                                tr -> tr.outcome() == TraceOutcome.VIOLATION || tr.outcome() == TraceOutcome.DEADLOCK);
                 verdict = violation ? "VIOLATION" : "SAFE";
             }
             out.add(new CorpusResult(program, verdict, res.statesExplored(), truncated));
@@ -80,12 +80,13 @@ public final class CorpusGenerator {
      */
     private Invariant invariantFor(String templateId, Program program) {
         if (!"lost-update".equals(templateId)) return null;
-        CounterState initial = (CounterState) program.initialConfiguration().state().deepCopy();
+        CounterState initial =
+                (CounterState) program.initialConfiguration().state().deepCopy();
         int initialCounter = initial.counter();
         long writes = program.threads().stream()
-            .flatMap(t -> t.steps().stream())
-            .filter(s -> s instanceof WriteCounterStep)
-            .count();
+                .flatMap(t -> t.steps().stream())
+                .filter(s -> s instanceof WriteCounterStep)
+                .count();
         int expected = initialCounter + (int) writes;
         return (state, cfg) -> {
             if (!cfg.allTerminated()) return true;

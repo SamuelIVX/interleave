@@ -21,7 +21,8 @@ public final class BytecodeProgram {
          * @param other another field
          * @return lexicographic identity ordering
          */
-        @Override public int compareTo(FieldId other) {
+        @Override
+        public int compareTo(FieldId other) {
             int order = owner.compareTo(other.owner);
             if (order == 0) order = name.compareTo(other.name);
             return order != 0 ? order : descriptor.compareTo(other.descriptor);
@@ -81,7 +82,7 @@ public final class BytecodeProgram {
     /** Frozen admitted trusted targets, including inherited interface implementations. */
     final Set<BytecodeMethod.Id> intrinsics;
     /** Sorted deterministic literal identities in the constant namespace. */
-    final Map<String,BytecodeState.Ref> strings;
+    final Map<String, BytecodeState.Ref> strings;
 
     /**
      * Freezes metadata and the optional construction-time snapshot.
@@ -97,28 +98,48 @@ public final class BytecodeProgram {
      * @param hierarchy frozen metadata-only resolution
      * @param setup interpreted setup snapshot, null only during private loading
      */
-    BytecodeProgram(String model, Map<BytecodeMethod.Id,BytecodeMethod> methods,
-                    Map<FieldId,Field> fields, List<BytecodeMethod.Id> actors, List<Check> checks,
-                    List<String> classes, BytecodeLimits limits, String digest, BytecodeState setup,BytecodeHierarchy hierarchy,Set<BytecodeMethod.Id> intrinsics) {
-        this.hierarchy=hierarchy;this.intrinsics=Set.copyOf(intrinsics);
-        this.strings=BytecodeStrings.identities(methods,fields,this.intrinsics);
-        this.model = model; this.methods = Map.copyOf(methods); this.fields = Map.copyOf(fields);
-        this.actors = List.copyOf(actors); this.checks = List.copyOf(checks); this.classes = List.copyOf(classes);
-        this.limits = limits; this.digest = digest; this.setup = setup == null ? null : setup.copy();
+    BytecodeProgram(
+            String model,
+            Map<BytecodeMethod.Id, BytecodeMethod> methods,
+            Map<FieldId, Field> fields,
+            List<BytecodeMethod.Id> actors,
+            List<Check> checks,
+            List<String> classes,
+            BytecodeLimits limits,
+            String digest,
+            BytecodeState setup,
+            BytecodeHierarchy hierarchy,
+            Set<BytecodeMethod.Id> intrinsics) {
+        this.hierarchy = hierarchy;
+        this.intrinsics = Set.copyOf(intrinsics);
+        this.strings = BytecodeStrings.identities(methods, fields, this.intrinsics);
+        this.model = model;
+        this.methods = Map.copyOf(methods);
+        this.fields = Map.copyOf(fields);
+        this.actors = List.copyOf(actors);
+        this.checks = List.copyOf(checks);
+        this.classes = List.copyOf(classes);
+        this.limits = limits;
+        this.digest = digest;
+        this.setup = setup == null ? null : setup.copy();
     }
 
     /**
      * Returns the exact frozen manifest fingerprint.
      * @return exact frozen class-manifest digest
      */
-    public String artifactDigest() { return digest; }
+    public String artifactDigest() {
+        return digest;
+    }
 
     /** Version of the admitted language, intrinsic costs and sequentially consistent execution profile. */
-    static final String PROFILE_VERSION="BYTECODE-SC-5";
+    static final String PROFILE_VERSION = "BYTECODE-SC-5";
 
     /** Returns the frozen execution-profile version used to authenticate evidence.
      * @return bounded sequentially consistent profile identifier */
-    public String profileVersion(){return profileVersion(intrinsics);}
+    public String profileVersion() {
+        return profileVersion(intrinsics);
+    }
 
     /** Selects an additive atomic profile while preserving existing artifact fingerprints.
      * @param intrinsics closed admitted platform operations
@@ -129,11 +150,15 @@ public final class BytecodeProgram {
 
     /** Returns the immutable selected execution allowances.
      * @return validated per-owner limits */
-    public BytecodeLimits limits(){return limits;}
+    public BytecodeLimits limits() {
+        return limits;
+    }
 
     /** Returns the selected model's binary class name, independent of the class-directory path.
      * @return selected fixture binary name */
-    public String modelClass(){return model.replace('/','.');}
+    public String modelClass() {
+        return model.replace('/', '.');
+    }
 
     /**
      * Creates an isolated post-setup state with fresh actor frames.
@@ -141,7 +166,8 @@ public final class BytecodeProgram {
      */
     BytecodeState initialState() {
         var state = Objects.requireNonNull(setup, "Setup is not complete").copy();
-        for (int id = 0; id < actors.size(); id++) state.start(id, methods.get(actors.get(id)), List.of(BytecodeState.FIXTURE));
+        for (int id = 0; id < actors.size(); id++)
+            state.start(id, methods.get(actors.get(id)), List.of(BytecodeState.FIXTURE));
         return state;
     }
 }

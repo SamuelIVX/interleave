@@ -17,9 +17,15 @@ public final class LostUpdateTemplate implements CorpusTemplate {
     public LostUpdateTemplate() {}
 
     /** @return stable registered corpus-template identifier */
-    @Override public String id() { return "lost-update"; }
+    @Override
+    public String id() {
+        return "lost-update";
+    }
     /** @return description */
-    @Override public String description() { return "Each thread reads counter then writes counter+1 (lost update)"; }
+    @Override
+    public String description() {
+        return "Each thread reads counter then writes counter+1 (lost update)";
+    }
 
     /**
      * Generates complete read/write pairs; requires {@code maxStepsPerThread >= 2}.
@@ -27,7 +33,8 @@ public final class LostUpdateTemplate implements CorpusTemplate {
     @Override
     public Program generate(Random rng, GeneratorConfig cfg) {
         if (cfg.maxStepsPerThread() < 2) {
-            throw new IllegalArgumentException("lost-update requires maxStepsPerThread >= 2, got " + cfg.maxStepsPerThread());
+            throw new IllegalArgumentException(
+                    "lost-update requires maxStepsPerThread >= 2, got " + cfg.maxStepsPerThread());
         }
         int threads = cfg.threadCount();
         List<ModelThread> modelThreads = new ArrayList<>();

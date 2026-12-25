@@ -2,8 +2,8 @@
 package dev.samhb.interleave.state;
 
 import dev.samhb.interleave.core.Configuration;
-import dev.samhb.interleave.search.StateStore;
 import dev.samhb.interleave.search.ApproximateStateStore;
+import dev.samhb.interleave.search.StateStore;
 import java.util.Arrays;
 
 /**
@@ -146,7 +146,7 @@ public final class BitstateStore implements ApproximateStateStore {
         for (int level = 0; level <= preemptions; level++) {
             BitstateFilter target = preemptionBitsets[level];
             if (target == null) {
-                continue;   // never marked at this level
+                continue; // never marked at this level
             }
             if (target.containsIndices(indices)) {
                 return true;
@@ -170,8 +170,8 @@ public final class BitstateStore implements ApproximateStateStore {
     private void requirePreemptionInRange(int preemptions) {
         if (preemptions < 0 || preemptions > maxPreemptions) {
             throw new IllegalArgumentException(
-                "preemption count " + preemptions + " is outside this store's capacity [0, "
-                + maxPreemptions + "]; construct the store as new BitstateStore(size, k, maxPreemptions)");
+                    "preemption count " + preemptions + " is outside this store's capacity [0, " + maxPreemptions
+                            + "]; construct the store as new BitstateStore(size, k, maxPreemptions)");
         }
     }
 

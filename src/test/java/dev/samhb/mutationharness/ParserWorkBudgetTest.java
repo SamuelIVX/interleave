@@ -1,6 +1,8 @@
 /** Verifier and isolated-process checks for PIT-only parser progress assertions. */
 package dev.samhb.mutationharness;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.lang.classfile.*;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.classfile.instruction.ReturnInstruction;
@@ -13,19 +15,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class ParserWorkBudgetTest {
     /** Resource name of the real production parser. */
     private static final String PARSER = "dev/samhb/interleave/format/dsl/Parser.class";
     /** Isolated replacement classes and process logs. */
-    @TempDir Path directory;
+    @TempDir
+    Path directory;
 
     /**
      * Both agent and no-agent processes preserve real grammar and boundary behavior.
      * @throws Exception if the child JVM cannot be prepared or reaped
      */
-    @Test void preservesParserBoundaries() throws Exception {
+    @Test
+    void preservesParserBoundaries() throws Exception {
         assertEquals("PARSER_BOUNDARIES", run(null, false, "boundaries").trim());
         assertEquals("PARSER_BOUNDARIES", run(null, true, "boundaries").trim());
     }
@@ -35,20 +38,27 @@ class ParserWorkBudgetTest {
      * @param method lexical method whose last consume call belongs to its loop
      * @throws Exception if actual class bytes or the child cannot be prepared
      */
-    @ParameterizedTest @ValueSource(strings = {"parseIdent", "parseIntLit", "parseWord"})
+    @ParameterizedTest
+    @ValueSource(strings = {"parseIdent", "parseIntLit", "parseWord"})
     void catchesRemovedLoopConsume(String method) throws Exception {
         ClassFile file = classFile();
         int expected = method.equals("parseWord") ? 1 : 2;
         int[] calls = {0};
-        byte[] changed = file.transformClass(file.parse(parser()), ClassTransform.transformingMethodBodies(
-            candidate -> candidate.methodName().equalsString(method), (code, element) -> {
-                if (element instanceof InvokeInstruction invoke && invoke.name().equalsString("consume")
-                        && ++calls[0] == expected) code.pop().iconst_0();
-                else code.with(element);
-            }));
+        byte[] changed = file.transformClass(
+                file.parse(parser()),
+                ClassTransform.transformingMethodBodies(
+                        candidate -> candidate.methodName().equalsString(method), (code, element) -> {
+                            if (element instanceof InvokeInstruction invoke
+                                    && invoke.name().equalsString("consume")
+                                    && ++calls[0] == expected) code.pop().iconst_0();
+                            else code.with(element);
+                        }));
         assertEquals(expected, calls[0]);
         assertEquals(List.of(), file.verify(changed));
-        assertEquals(List.of(), file.verify(ParserWorkBudget.instrument(changed, true, getClass().getClassLoader())));
+        assertEquals(
+                List.of(),
+                file.verify(
+                        ParserWorkBudget.instrument(changed, true, getClass().getClassLoader())));
         assertEquals("BOUND_EXCEEDED", run(changed, true, method).trim());
     }
 
@@ -56,19 +66,25 @@ class ParserWorkBudgetTest {
      * The actual match cursor-addition mutant must fail a per-call monotonicity assertion.
      * @throws Exception if bytecode or the child cannot be prepared
      */
-    @Test void catchesBackwardOperatorMatch() throws Exception {
+    @Test
+    void catchesBackwardOperatorMatch() throws Exception {
         ClassFile file = classFile();
         int[] changedSites = {0};
-        byte[] changed = file.transformClass(file.parse(parser()), ClassTransform.transformingMethodBodies(
-            method -> method.methodName().equalsString("match"), (code, element) -> {
-                if (element instanceof Instruction instruction && instruction.opcode() == Opcode.IADD) {
-                    changedSites[0]++;
-                    code.isub();
-                } else code.with(element);
-            }));
+        byte[] changed = file.transformClass(
+                file.parse(parser()),
+                ClassTransform.transformingMethodBodies(
+                        method -> method.methodName().equalsString("match"), (code, element) -> {
+                            if (element instanceof Instruction instruction && instruction.opcode() == Opcode.IADD) {
+                                changedSites[0]++;
+                                code.isub();
+                            } else code.with(element);
+                        }));
         assertEquals(1, changedSites[0]);
         assertEquals(List.of(), file.verify(changed));
-        assertEquals(List.of(), file.verify(ParserWorkBudget.instrument(changed, true, getClass().getClassLoader())));
+        assertEquals(
+                List.of(),
+                file.verify(
+                        ParserWorkBudget.instrument(changed, true, getClass().getClassLoader())));
         assertEquals("BOUND_EXCEEDED", run(changed, true, "match").trim());
     }
 
@@ -77,22 +93,31 @@ class ParserWorkBudgetTest {
      * @param method lexical method losing its first static peek checkpoint
      * @throws Exception if actual bytes or the child cannot be prepared
      */
-    @ParameterizedTest @ValueSource(strings = {"parseIdent", "parseIntLit", "parseWord"})
+    @ParameterizedTest
+    @ValueSource(strings = {"parseIdent", "parseIntLit", "parseWord"})
     void allowsOneRemovedCheckpointOnlyOnRedefinition(String method) throws Exception {
         ClassFile file = classFile();
         int[] removed = {0};
-        byte[] changed = file.transformClass(file.parse(parser()), ClassTransform.transformingMethodBodies(
-            candidate -> candidate.methodName().equalsString(method), (code, element) -> {
-                if (removed[0] == 0 && element instanceof InvokeInstruction invoke && invoke.name().equalsString("peek")) {
-                    removed[0]++;
-                    code.pop().iconst_0();
-                } else code.with(element);
-            }));
+        byte[] changed = file.transformClass(
+                file.parse(parser()),
+                ClassTransform.transformingMethodBodies(
+                        candidate -> candidate.methodName().equalsString(method), (code, element) -> {
+                            if (removed[0] == 0
+                                    && element instanceof InvokeInstruction invoke
+                                    && invoke.name().equalsString("peek")) {
+                                removed[0]++;
+                                code.pop().iconst_0();
+                            } else code.with(element);
+                        }));
         assertEquals(1, removed[0]);
         assertEquals(List.of(), file.verify(changed));
-        assertThrows(IllegalArgumentException.class,
-            () -> ParserWorkBudget.instrument(changed, false, getClass().getClassLoader()));
-        assertEquals(List.of(), file.verify(ParserWorkBudget.instrument(changed, true, getClass().getClassLoader())));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ParserWorkBudget.instrument(changed, false, getClass().getClassLoader()));
+        assertEquals(
+                List.of(),
+                file.verify(
+                        ParserWorkBudget.instrument(changed, true, getClass().getClassLoader())));
         AssertionError rejected = assertThrows(AssertionError.class, () -> run(changed, true, "boundaries"));
         assertTrue(rejected.getMessage().contains("ClassFormatError"), rejected.getMessage());
     }
@@ -101,27 +126,34 @@ class ParserWorkBudgetTest {
      * Two omitted checkpoints exceed the single-call-mutant allowance even across lexical methods.
      * @throws Exception if actual parser bytes cannot be read
      */
-    @Test void rejectsMultipleRemovedCheckpoints() throws Exception {
+    @Test
+    void rejectsMultipleRemovedCheckpoints() throws Exception {
         ClassFile file = classFile();
         int[] removed = {0};
-        byte[] changed = file.transformClass(file.parse(parser()), ClassTransform.transformingMethodBodies(
-            method -> method.methodName().equalsString("parseIdent") || method.methodName().equalsString("parseWord"),
-            CodeTransform.ofStateful(() -> new CodeTransform() {
-                /** One omitted checkpoint in each selected method. */
-                private boolean omitted;
-                /**
-                 * Removes only the first real peek from this method.
-                 * @param code destination body
-                 * @param element original bytecode element
-                 */
-                @Override public void accept(CodeBuilder code, CodeElement element) {
-                    if (!omitted && element instanceof InvokeInstruction invoke && invoke.name().equalsString("peek")) {
-                        omitted = true;
-                        removed[0]++;
-                        code.pop().iconst_0();
-                    } else code.with(element);
-                }
-            })));
+        byte[] changed = file.transformClass(
+                file.parse(parser()),
+                ClassTransform.transformingMethodBodies(
+                        method -> method.methodName().equalsString("parseIdent")
+                                || method.methodName().equalsString("parseWord"),
+                        CodeTransform.ofStateful(() -> new CodeTransform() {
+                            /** One omitted checkpoint in each selected method. */
+                            private boolean omitted;
+                            /**
+                             * Removes only the first real peek from this method.
+                             * @param code destination body
+                             * @param element original bytecode element
+                             */
+                            @Override
+                            public void accept(CodeBuilder code, CodeElement element) {
+                                if (!omitted
+                                        && element instanceof InvokeInstruction invoke
+                                        && invoke.name().equalsString("peek")) {
+                                    omitted = true;
+                                    removed[0]++;
+                                    code.pop().iconst_0();
+                                } else code.with(element);
+                            }
+                        })));
         assertEquals(2, removed[0]);
         assertEquals(List.of(), file.verify(changed));
         rejects(changed);
@@ -132,11 +164,14 @@ class ParserWorkBudgetTest {
      * @param method required method to remove independently
      * @throws Exception if actual parser bytes cannot be read
      */
-    @ParameterizedTest @ValueSource(strings = {"parseIdent", "parseIntLit", "parseWord", "match"})
+    @ParameterizedTest
+    @ValueSource(strings = {"parseIdent", "parseIntLit", "parseWord", "match"})
     void rejectsMissingMethod(String method) throws Exception {
         ClassFile file = classFile();
-        byte[] changed = file.transformClass(file.parse(parser()), ClassTransform.dropping(
-            element -> element instanceof MethodModel candidate && candidate.methodName().equalsString(method)));
+        byte[] changed = file.transformClass(
+                file.parse(parser()),
+                ClassTransform.dropping(element -> element instanceof MethodModel candidate
+                        && candidate.methodName().equalsString(method)));
         rejects(changed);
     }
 
@@ -145,7 +180,8 @@ class ParserWorkBudgetTest {
      * @param field input mutability drift or missing pos field
      * @throws Exception if actual parser bytes cannot be read
      */
-    @ParameterizedTest @ValueSource(strings = {"input", "pos"})
+    @ParameterizedTest
+    @ValueSource(strings = {"input", "pos"})
     void rejectsFieldDrift(String field) throws Exception {
         ClassFile file = classFile();
         byte[] changed = file.transformClass(file.parse(parser()), (builder, element) -> {
@@ -167,17 +203,21 @@ class ParserWorkBudgetTest {
      * Removing one match return checkpoint is not an allowed single-call mutation.
      * @throws Exception if actual parser bytes cannot be read
      */
-    @Test void rejectsMissingMatchReturn() throws Exception {
+    @Test
+    void rejectsMissingMatchReturn() throws Exception {
         ClassFile file = classFile();
         int[] removed = {0};
-        byte[] changed = file.transformClass(file.parse(parser()), ClassTransform.transformingMethodBodies(
-            method -> method.methodName().equalsString("match"), (code, element) -> {
-                if (removed[0] == 0 && element instanceof ReturnInstruction instruction
-                        && instruction.opcode() == Opcode.IRETURN) {
-                    removed[0]++;
-                    code.pop().aconst_null().athrow();
-                } else code.with(element);
-            }));
+        byte[] changed = file.transformClass(
+                file.parse(parser()),
+                ClassTransform.transformingMethodBodies(
+                        method -> method.methodName().equalsString("match"), (code, element) -> {
+                            if (removed[0] == 0
+                                    && element instanceof ReturnInstruction instruction
+                                    && instruction.opcode() == Opcode.IRETURN) {
+                                removed[0]++;
+                                code.pop().aconst_null().athrow();
+                            } else code.with(element);
+                        }));
         assertEquals(1, removed[0]);
         assertEquals(List.of(), file.verify(changed));
         rejects(changed);
@@ -188,10 +228,12 @@ class ParserWorkBudgetTest {
      * @param bytes verifier-independent shape mutation
      */
     private void rejects(byte[] bytes) {
-        assertThrows(IllegalArgumentException.class,
-            () -> ParserWorkBudget.instrument(bytes, false, getClass().getClassLoader()));
-        assertThrows(IllegalArgumentException.class,
-            () -> ParserWorkBudget.instrument(bytes, true, getClass().getClassLoader()));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ParserWorkBudget.instrument(bytes, false, getClass().getClassLoader()));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ParserWorkBudget.instrument(bytes, true, getClass().getClassLoader()));
     }
 
     /**
@@ -200,7 +242,7 @@ class ParserWorkBudgetTest {
      */
     private static ClassFile classFile() {
         return ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
-            ClassHierarchyResolver.ofClassLoading(ParserWorkBudgetTest.class.getClassLoader())));
+                ClassHierarchyResolver.ofClassLoading(ParserWorkBudgetTest.class.getClassLoader())));
     }
 
     /**
@@ -238,7 +280,10 @@ class ParserWorkBudgetTest {
         command.add("dev.samhb.mutationharness.ParserWorkProbe");
         command.add(mode);
         Path output = Files.createTempFile(directory, "parser", ".log");
-        Process child = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(output.toFile()).start();
+        Process child = new ProcessBuilder(command)
+                .redirectErrorStream(true)
+                .redirectOutput(output.toFile())
+                .start();
         try {
             // Startup safety only: these harness tests remain outside PIT's application-test filter.
             assertTrue(child.waitFor(15, TimeUnit.SECONDS), "Parser probe did not terminate");

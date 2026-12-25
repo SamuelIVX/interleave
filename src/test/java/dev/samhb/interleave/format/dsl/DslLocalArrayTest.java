@@ -1,6 +1,13 @@
 /** Tests for declarative DSL local array support. */
 package dev.samhb.interleave.format.dsl;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.core.MemoryLocation;
 import dev.samhb.interleave.core.StepOutcome;
@@ -9,17 +16,9 @@ import dev.samhb.interleave.format.registry.RegistryException;
 import dev.samhb.interleave.search.DfsExplorer;
 import dev.samhb.interleave.search.DfsResult;
 import dev.samhb.interleave.state.HashingStateStore;
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Set;
-
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 
 /**
  * Tests parsing, type checking, runtime execution, and POR memory footprints for DSL local arrays.
@@ -75,7 +74,7 @@ class DslLocalArrayTest {
         assertEquals(2, result.statesExplored());
         assertFalse(visited.isEmpty());
         DynamicState terminal = visited.getLast();
-        assertArrayEquals(new int[]{10, 99, 30}, terminal.getLocalArray(0, "items"));
+        assertArrayEquals(new int[] {10, 99, 30}, terminal.getLocalArray(0, "items"));
     }
 
     /** Verifies that a null local-array initializer normalizes to an empty array without throwing in DynamicState. */
@@ -85,10 +84,7 @@ class DslLocalArrayTest {
         assertNotNull(declNull.arrayInit());
         assertEquals(0, declNull.arrayInit().length);
 
-        StateDecl stateDecl = new StateDecl(
-            List.of(FieldDecl.ofInt("x", 0)),
-            List.of(declNull)
-        );
+        StateDecl stateDecl = new StateDecl(List.of(FieldDecl.ofInt("x", 0)), List.of(declNull));
         DynamicState state = new DynamicState(stateDecl, 2);
         assertNotNull(state.getLocalArray(0, "buf"));
         assertEquals(0, state.getLocalArray(0, "buf").length);
@@ -100,9 +96,7 @@ class DslLocalArrayTest {
     @Test
     void localArray_threadIsolation() {
         StateDecl decl = new StateDecl(
-            List.of(FieldDecl.ofInt("shared", 0)),
-            List.of(LocalDecl.ofArray("buf", new int[]{1, 2, 3}))
-        );
+                List.of(FieldDecl.ofInt("shared", 0)), List.of(LocalDecl.ofArray("buf", new int[] {1, 2, 3})));
         DynamicState state = new DynamicState(decl, 2);
 
         // Thread 0 modifies buf[0]
@@ -111,17 +105,16 @@ class DslLocalArrayTest {
         // Thread 1 buf must remain unchanged
         assertEquals(100, state.getLocalArray(0, "buf")[0]);
         assertEquals(1, state.getLocalArray(1, "buf")[0]);
-        assertArrayEquals(new int[]{100, 2, 3}, state.getLocalArray(0, "buf"));
-        assertArrayEquals(new int[]{1, 2, 3}, state.getLocalArray(1, "buf"));
+        assertArrayEquals(new int[] {100, 2, 3}, state.getLocalArray(0, "buf"));
+        assertArrayEquals(new int[] {1, 2, 3}, state.getLocalArray(1, "buf"));
     }
 
     /** Verifies memory footprint derivation for static and dynamic local array accesses. */
     @Test
     void stepFootprint_localArrayReadsAndWrites() {
         StateDecl decl = new StateDecl(
-            List.of(FieldDecl.ofInt("x", 0)),
-            List.of(LocalDecl.ofArray("buf", new int[]{0, 0}), LocalDecl.ofInt("i", 0))
-        );
+                List.of(FieldDecl.ofInt("x", 0)),
+                List.of(LocalDecl.ofArray("buf", new int[] {0, 0}), LocalDecl.ofInt("i", 0)));
 
         // Static index write: local.buf[1] = 5
         Effect effStatic = new Effect(new Lhs.LocalArrayLhs("buf", new Expr.IntLit(1)), new Expr.IntLit(5));
@@ -136,7 +129,8 @@ class DslLocalArrayTest {
         assertEquals(Set.of(MemoryLocation.of("t0.i")), stepDyn.reads());
 
         // Dynamic index read in guard: local.buf[local.i] > 0
-        Expr guard = new Expr.BinaryOp(new Expr.ArrayAccess("local.buf", new Expr.LocalRef("i")), ">", new Expr.IntLit(0));
+        Expr guard =
+                new Expr.BinaryOp(new Expr.ArrayAccess("local.buf", new Expr.LocalRef("i")), ">", new Expr.IntLit(0));
         DynamicStep stepGuard = new DynamicStep(0, guard, List.of(effStatic), decl, "guard-step");
         assertEquals(Set.of(MemoryLocation.of("t0.buf"), MemoryLocation.of("t0.i")), stepGuard.reads());
     }
@@ -144,14 +138,13 @@ class DslLocalArrayTest {
     /** Verifies runtime out-of-bounds error handling in guards and effects evaluating to ASSERTION_FAILED. */
     @Test
     void outOfBounds_evaluatesToAssertionFailed() {
-        StateDecl decl = new StateDecl(
-            List.of(FieldDecl.ofInt("x", 0)),
-            List.of(LocalDecl.ofArray("buf", new int[]{10, 20}))
-        );
+        StateDecl decl =
+                new StateDecl(List.of(FieldDecl.ofInt("x", 0)), List.of(LocalDecl.ofArray("buf", new int[] {10, 20})));
         DynamicState state = new DynamicState(decl, 1);
 
         // Guard OOB: enabled() returns true so execute() reports ASSERTION_FAILED
-        Expr oobGuard = new Expr.BinaryOp(new Expr.ArrayAccess("local.buf", new Expr.IntLit(5)), "==", new Expr.IntLit(10));
+        Expr oobGuard =
+                new Expr.BinaryOp(new Expr.ArrayAccess("local.buf", new Expr.IntLit(5)), "==", new Expr.IntLit(10));
         Effect dummyEff = new Effect(new Lhs.FieldLhs("x"), new Expr.IntLit(1));
         DynamicStep stepGuard = new DynamicStep(0, oobGuard, List.of(dummyEff), decl, "oob-guard");
         assertTrue(stepGuard.enabled(state));

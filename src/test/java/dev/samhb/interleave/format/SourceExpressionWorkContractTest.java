@@ -1,13 +1,14 @@
 /** Aggregate expression occurrences across properties, guards, branches and bounded repetition. */
 package dev.samhb.interleave.format;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.format.registry.RegistryException;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class SourceExpressionWorkContractTest {
     private final SourceProgramLoader loader = new SourceProgramLoader();
@@ -44,13 +45,12 @@ class SourceExpressionWorkContractTest {
      */
     private static Stream<Arguments> bodyBudgets() {
         return Stream.of(
-            Arguments.of("atomic { counter = 0; }", 4998, 4999),
-            Arguments.of("atomic when (true) { counter = 0; }", 4997, 4998),
-            Arguments.of("if (true) { atomic { counter = 0; } } else { atomic { counter = 1; } }", 4995, 4996),
-            Arguments.of("while (true) limit 0 {}", 4999, 5000),
-            Arguments.of("while (true) limit 1 { atomic { counter = 0; } }", 4996, 4997),
-            Arguments.of("repeat 64 { if (true) {} }", 4936, 4937)
-        );
+                Arguments.of("atomic { counter = 0; }", 4998, 4999),
+                Arguments.of("atomic when (true) { counter = 0; }", 4997, 4998),
+                Arguments.of("if (true) { atomic { counter = 0; } } else { atomic { counter = 1; } }", 4995, 4996),
+                Arguments.of("while (true) limit 0 {}", 4999, 5000),
+                Arguments.of("while (true) limit 1 { atomic { counter = 0; } }", 4996, 4997),
+                Arguments.of("repeat 64 { if (true) {} }", 4936, 4937));
     }
 
     /**
@@ -84,7 +84,7 @@ class SourceExpressionWorkContractTest {
      */
     private static String source(String body, String property) {
         return "program work {\nshared int counter = 0;\nthread 0 {\n" + body + "\n}\n"
-            + (property == null ? "" : "invariant always (" + property + ");\n") + "}";
+                + (property == null ? "" : "invariant always (" + property + ");\n") + "}";
     }
 
     /**

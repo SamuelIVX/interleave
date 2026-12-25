@@ -1,6 +1,9 @@
 /** Public source coverage contracts for incomparable contexts and empty-enabled boundaries. */
 package dev.samhb.interleave.dpor;
 
+import static dev.samhb.interleave.core.StepOutcome.ADVANCED;
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.format.SourceProgramLoader;
 import dev.samhb.interleave.format.dsl.DynamicState;
@@ -14,8 +17,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import static dev.samhb.interleave.core.StepOutcome.ADVANCED;
-import static org.junit.jupiter.api.Assertions.*;
 
 class DporCoverageCompactionTest {
     /** A later incomparable context must not erase coverage needed by a third arrival.
@@ -36,29 +37,39 @@ class DporCoverageCompactionTest {
         var observer = new RecordingVisitor();
         DfsResult result = new DporExplorer().explore(model.program(), property, null, observer);
         Set<Position> expected = Set.of(
-            new Position(List.of(0, 0, 0), 0, 0), new Position(List.of(0, 0, 1), 0, 1),
-            new Position(List.of(0, 1, 0), 0, 1), new Position(List.of(0, 1, 1), 0, 1),
-            new Position(List.of(0, 2, 0), 0, 1), new Position(List.of(0, 2, 1), 0, 1),
-            new Position(List.of(1, 0, 0), 0, 1), new Position(List.of(1, 0, 1), 0, 1),
-            new Position(List.of(1, 1, 0), 0, 1), new Position(List.of(1, 1, 1), 0, 1),
-            new Position(List.of(1, 2, 0), 0, 1), new Position(List.of(1, 2, 1), 0, 1),
-            new Position(List.of(2, 0, 0), 1, 1), new Position(List.of(2, 0, 1), 1, 1),
-            new Position(List.of(2, 1, 0), 1, 1), new Position(List.of(2, 1, 1), 1, 1),
-            new Position(List.of(2, 2, 0), 1, 1), new Position(List.of(2, 2, 1), 1, 1));
+                new Position(List.of(0, 0, 0), 0, 0), new Position(List.of(0, 0, 1), 0, 1),
+                new Position(List.of(0, 1, 0), 0, 1), new Position(List.of(0, 1, 1), 0, 1),
+                new Position(List.of(0, 2, 0), 0, 1), new Position(List.of(0, 2, 1), 0, 1),
+                new Position(List.of(1, 0, 0), 0, 1), new Position(List.of(1, 0, 1), 0, 1),
+                new Position(List.of(1, 1, 0), 0, 1), new Position(List.of(1, 1, 1), 0, 1),
+                new Position(List.of(1, 2, 0), 0, 1), new Position(List.of(1, 2, 1), 0, 1),
+                new Position(List.of(2, 0, 0), 1, 1), new Position(List.of(2, 0, 1), 1, 1),
+                new Position(List.of(2, 1, 0), 1, 1), new Position(List.of(2, 1, 1), 1, 1),
+                new Position(List.of(2, 2, 0), 1, 1), new Position(List.of(2, 2, 1), 1, 1));
         assertEquals(21, result.statesExplored());
         assertEquals(18, result.states().size());
         assertEquals(21, observer.positions.size());
         assertEquals(expected, Set.copyOf(observer.positions));
-        assertEquals(expected, result.states().values().stream().map(DporCoverageCompactionTest::position)
-            .collect(Collectors.toSet()));
-        var counts = observer.positions.stream().collect(Collectors.groupingBy(Position::counters, Collectors.counting()));
-        assertEquals(Set.of(List.of(1, 1, 0), List.of(1, 1, 1), List.of(0, 1, 1)), counts.entrySet().stream()
-            .filter(entry -> entry.getValue() > 1).map(java.util.Map.Entry::getKey).collect(Collectors.toSet()));
+        assertEquals(
+                expected,
+                result.states().values().stream()
+                        .map(DporCoverageCompactionTest::position)
+                        .collect(Collectors.toSet()));
+        var counts =
+                observer.positions.stream().collect(Collectors.groupingBy(Position::counters, Collectors.counting()));
+        assertEquals(
+                Set.of(List.of(1, 1, 0), List.of(1, 1, 1), List.of(0, 1, 1)),
+                counts.entrySet().stream()
+                        .filter(entry -> entry.getValue() > 1)
+                        .map(java.util.Map.Entry::getKey)
+                        .collect(Collectors.toSet()));
         assertEquals(2L, counts.get(List.of(1, 1, 0)));
         assertEquals(2L, counts.get(List.of(1, 1, 1)));
         assertEquals(2L, counts.get(List.of(0, 1, 1)));
-        Witness completed = new Witness(List.of(0, 0, 2, 1, 1),
-            List.of(ADVANCED, ADVANCED, ADVANCED, ADVANCED, ADVANCED), TraceOutcome.COMPLETED);
+        Witness completed = new Witness(
+                List.of(0, 0, 2, 1, 1),
+                List.of(ADVANCED, ADVANCED, ADVANCED, ADVANCED, ADVANCED),
+                TraceOutcome.COMPLETED);
         assertEquals(List.of(completed), observer.witnesses);
         assertEquals(List.of(completed), witnesses(result));
         replay(model.program(), result, property);
@@ -72,8 +83,8 @@ class DporCoverageCompactionTest {
      */
     @ParameterizedTest
     @MethodSource("terminalCases")
-    void emptyEnabledBoundaryRetainsEvidence(boolean observed, String source,
-            List<Position> positions, TraceOutcome outcome) {
+    void emptyEnabledBoundaryRetainsEvidence(
+            boolean observed, String source, List<Position> positions, TraceOutcome outcome) {
         var model = new SourceProgramLoader().load(source);
         Invariant property = property(observed, model.invariant().orElseThrow());
         var observer = new RecordingVisitor();
@@ -81,8 +92,11 @@ class DporCoverageCompactionTest {
         assertEquals(2, result.statesExplored());
         assertEquals(2, result.states().size());
         assertEquals(positions, observer.positions);
-        assertEquals(Set.copyOf(positions), result.states().values().stream().map(DporCoverageCompactionTest::position)
-            .collect(Collectors.toSet()));
+        assertEquals(
+                Set.copyOf(positions),
+                result.states().values().stream()
+                        .map(DporCoverageCompactionTest::position)
+                        .collect(Collectors.toSet()));
         Witness expected = new Witness(List.of(0), List.of(ADVANCED), outcome);
         assertEquals(List.of(expected), observer.witnesses);
         assertEquals(List.of(expected), witnesses(result));
@@ -93,11 +107,18 @@ class DporCoverageCompactionTest {
      * @return four source cases with literal committed positions and terminal outcomes
      */
     private static Stream<Arguments> terminalCases() {
-        return Stream.of(false, true).flatMap(observed -> Stream.of(
-            Arguments.of(observed, "program complete { shared int y = 0; shared int z = 0; thread 0 { atomic { y = 1; } } invariant always (true); }",
-                List.of(new Position(List.of(0), 0, 0), new Position(List.of(1), 1, 0)), TraceOutcome.COMPLETED),
-            Arguments.of(observed, "program blocked { shared int y = 0; shared int z = 0; thread 0 { atomic { y = 1; } } thread 1 { atomic when (false) { z = 1; } } invariant always (true); }",
-                List.of(new Position(List.of(0, 0), 0, 0), new Position(List.of(1, 0), 1, 0)), TraceOutcome.DEADLOCK)));
+        return Stream.of(false, true)
+                .flatMap(observed -> Stream.of(
+                        Arguments.of(
+                                observed,
+                                "program complete { shared int y = 0; shared int z = 0; thread 0 { atomic { y = 1; } } invariant always (true); }",
+                                List.of(new Position(List.of(0), 0, 0), new Position(List.of(1), 1, 0)),
+                                TraceOutcome.COMPLETED),
+                        Arguments.of(
+                                observed,
+                                "program blocked { shared int y = 0; shared int z = 0; thread 0 { atomic { y = 1; } } thread 1 { atomic when (false) { z = 1; } } invariant always (true); }",
+                                List.of(new Position(List.of(0, 0), 0, 0), new Position(List.of(1, 0), 1, 0)),
+                                TraceOutcome.DEADLOCK)));
     }
 
     /** Selects reduced exploration with honest absence or known-empty metadata.
@@ -124,7 +145,9 @@ class DporCoverageCompactionTest {
      * @return recorded schedules, outcomes and classifications
      */
     private static List<Witness> witnesses(DfsResult result) {
-        return result.traces().stream().map(trace -> new Witness(trace.threadIds(), trace.outcomes(), trace.outcome())).toList();
+        return result.traces().stream()
+                .map(trace -> new Witness(trace.threadIds(), trace.outcomes(), trace.outcome()))
+                .toList();
     }
 
     /** Replays original source evidence without reconstructing or repairing its metadata.
@@ -162,12 +185,16 @@ class DporCoverageCompactionTest {
         /** Captures the modeled position without mutating it.
          * @param config newly visited configuration
          */
-        @Override public void onStateVisited(Configuration config) { positions.add(position(config)); }
+        @Override
+        public void onStateVisited(Configuration config) {
+            positions.add(position(config));
+        }
 
         /** Captures the emitted execution evidence without rebuilding it.
          * @param trace actual terminal witness
          */
-        @Override public void onTraceCreated(Trace trace) {
+        @Override
+        public void onTraceCreated(Trace trace) {
             witnesses.add(new Witness(trace.threadIds(), trace.outcomes(), trace.outcome()));
         }
     }

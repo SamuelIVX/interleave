@@ -1,6 +1,8 @@
 /** Public forward-control contracts for empty arms, nested joins and thread-end continuations. */
 package dev.samhb.interleave.format;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.format.dsl.DynamicState;
 import dev.samhb.interleave.search.*;
@@ -8,7 +10,6 @@ import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class SourceLoweringContractTest {
     /**
@@ -45,8 +46,14 @@ class SourceLoweringContractTest {
         nested | false | true  | true  | 6 | 0:1:4:5:6   | 0:1:1:30:130
         nested | false | false | true  | 6 | 0:1:4:5:6   | 0:1:1:30:130
         """)
-    void branchesAdvanceDirectlyToTheirContinuation(String shape, boolean outer, boolean inner,
-            boolean following, int size, String positions, String counters) {
+    void branchesAdvanceDirectlyToTheirContinuation(
+            String shape,
+            boolean outer,
+            boolean inner,
+            boolean following,
+            int size,
+            String positions,
+            String counters) {
         List<Integer> pcs = integers(positions), values = integers(counters);
         var model = new SourceProgramLoader().load(source(shape, outer, inner, following));
         var program = model.program();
@@ -76,8 +83,11 @@ class SourceLoweringContractTest {
         assertEquals(TraceOutcome.COMPLETED, trace.outcome());
         assertEquals(Collections.nCopies(pcs.size() - 1, 0), trace.threadIds());
         assertEquals(Collections.nCopies(pcs.size() - 1, StepOutcome.ADVANCED), trace.outcomes());
-        assertEquals(pcs.subList(0, pcs.size() - 1), trace.evidence().executedSteps().stream()
-            .map(ExecutedStep::instructionIndex).toList());
+        assertEquals(
+                pcs.subList(0, pcs.size() - 1),
+                trace.evidence().executedSteps().stream()
+                        .map(ExecutedStep::instructionIndex)
+                        .toList());
         Configuration replay = new TraceReplayer().replay(program, trace);
         assertEquals(List.of(size), replay.programCounters());
         assertEquals(values.getLast().intValue(), ((DynamicState) replay.state()).getInt("counter"));
@@ -85,7 +95,8 @@ class SourceLoweringContractTest {
     }
 
     /** Empty root fragments start terminated and do not require a dummy instruction or transition. */
-    @Test void emptyThreadStartsAtItsEndSentinel() {
+    @Test
+    void emptyThreadStartsAtItsEndSentinel() {
         var model = new SourceProgramLoader().load("program empty_join { shared int counter = 0; thread 0 {} }");
         var program = model.program();
         assertEquals(0, program.threads().getFirst().steps().size());
@@ -127,7 +138,7 @@ class SourceLoweringContractTest {
             default -> throw new IllegalArgumentException("Unknown arm shape: " + shape);
         };
         return "program joins { shared int counter = 0; thread 0 { atomic { counter = 1; } if ("
-            + outer + ") { " + yes + " } else { " + no + " } "
-            + (following ? "atomic { counter = counter + 100; }" : "") + " } }";
+                + outer + ") { " + yes + " } else { " + no + " } "
+                + (following ? "atomic { counter = counter + 100; }" : "") + " } }";
     }
 }

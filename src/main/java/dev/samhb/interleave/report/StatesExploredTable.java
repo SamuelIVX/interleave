@@ -33,18 +33,21 @@ public final class StatesExploredTable {
      */
     public String formatMarkdown() {
         StringBuilder sb = new StringBuilder();
-        sb.append("| Bug | Strategy | Store Type | States Explored | Wall Time (ms) | Heap Delta (bytes) | Verdict |\n");
-        sb.append("|-----|----------|------------|-----------------|----------------|---------------------|---------|\n");
+        sb.append(
+                "| Bug | Strategy | Store Type | States Explored | Wall Time (ms) | Heap Delta (bytes) | Verdict |\n");
+        sb.append(
+                "|-----|----------|------------|-----------------|----------------|---------------------|---------|\n");
 
         for (BenchmarkResult result : results) {
-            sb.append(String.format("| %s | %s | %s | %d | %d | %d | %s |\n",
-                result.bugName(),
-                strategyLabel(result),
-                result.storeType().name(),
-                result.statesExplored(),
-                result.wallTimeMs(),
-                result.heapDeltaBytes(),
-                result.verdict()));
+            sb.append(String.format(
+                    "| %s | %s | %s | %d | %d | %d | %s |\n",
+                    result.bugName(),
+                    strategyLabel(result),
+                    result.storeType().name(),
+                    result.statesExplored(),
+                    result.wallTimeMs(),
+                    result.heapDeltaBytes(),
+                    result.verdict()));
         }
 
         return sb.toString();
@@ -66,8 +69,8 @@ public final class StatesExploredTable {
 
         for (BenchmarkResult result : results) {
             grouped.computeIfAbsent(result.bugName(), k -> new LinkedHashMap<>())
-                   .computeIfAbsent(strategyLabel(result), k -> new EnumMap<>(StoreType.class))
-                   .put(result.storeType(), result);
+                    .computeIfAbsent(strategyLabel(result), k -> new EnumMap<>(StoreType.class))
+                    .put(result.storeType(), result);
         }
 
         for (Map.Entry<String, Map<String, Map<StoreType, BenchmarkResult>>> bugEntry : grouped.entrySet()) {
@@ -79,11 +82,24 @@ public final class StatesExploredTable {
             // All reduction percentages, including symmetry rows, use the ordinary same-store DFS
             // baseline; a missing baseline omits percentages.
             Map<StoreType, BenchmarkResult> dfsResults = strategyMap.getOrDefault("DFS", Map.of());
-            long dfsExact = dfsResults.containsKey(StoreType.EXACT) ? dfsResults.get(StoreType.EXACT).statesExplored() : 0;
-            long dfsBitstate = dfsResults.containsKey(StoreType.BITSTATE) ? dfsResults.get(StoreType.BITSTATE).statesExplored() : 0;
+            long dfsExact = dfsResults.containsKey(StoreType.EXACT)
+                    ? dfsResults.get(StoreType.EXACT).statesExplored()
+                    : 0;
+            long dfsBitstate = dfsResults.containsKey(StoreType.BITSTATE)
+                    ? dfsResults.get(StoreType.BITSTATE).statesExplored()
+                    : 0;
 
             // Ordinary DFS baseline first, symmetry variants next, then other ordinary strategies.
-            String[] strategyOrder = {"DFS", "DFS + symmetry", "STATIC_POR + symmetry", "DPOR + symmetry", "CONTEXT_BOUNDED + symmetry", "STATIC_POR", "DPOR", "CONTEXT_BOUNDED"};
+            String[] strategyOrder = {
+                "DFS",
+                "DFS + symmetry",
+                "STATIC_POR + symmetry",
+                "DPOR + symmetry",
+                "CONTEXT_BOUNDED + symmetry",
+                "STATIC_POR",
+                "DPOR",
+                "CONTEXT_BOUNDED"
+            };
             for (String strategy : strategyOrder) {
                 Map<StoreType, BenchmarkResult> storeMap = strategyMap.get(strategy);
                 if (storeMap == null) continue;
@@ -93,11 +109,13 @@ public final class StatesExploredTable {
 
                 if (exactResult != null) {
                     String pct = reductionPct(exactResult.statesExplored(), dfsExact);
-                    sb.append(String.format("- %s (exact): %,d states%s\n", strategy, exactResult.statesExplored(), pct));
+                    sb.append(
+                            String.format("- %s (exact): %,d states%s\n", strategy, exactResult.statesExplored(), pct));
                 }
                 if (bitstateResult != null) {
                     String pct = reductionPct(bitstateResult.statesExplored(), dfsBitstate);
-                    sb.append(String.format("- %s (bitstate): %,d states%s\n", strategy, bitstateResult.statesExplored(), pct));
+                    sb.append(String.format(
+                            "- %s (bitstate): %,d states%s\n", strategy, bitstateResult.statesExplored(), pct));
                 }
             }
             sb.append("\n");
@@ -114,8 +132,8 @@ public final class StatesExploredTable {
      */
     public String formatBitstateSummary() {
         List<BenchmarkResult> bitstateResults = results.stream()
-            .filter(r -> r.storeType() == StoreType.BITSTATE)
-            .toList();
+                .filter(r -> r.storeType() == StoreType.BITSTATE)
+                .toList();
 
         if (bitstateResults.isEmpty()) {
             return "";
@@ -127,12 +145,13 @@ public final class StatesExploredTable {
         sb.append("|-----|----------|-----|-----------|-------------|\n");
 
         for (BenchmarkResult result : bitstateResults) {
-            sb.append(String.format("| %s | %s | %s | %,d | %s |\n",
-                result.bugName(),
-                strategyLabel(result),
-                formatSmallDouble(result.estimatedFalsePositiveRate()),
-                result.bitstateBitCount(),
-                formatSmallDouble(result.bitstateBitDensity())));
+            sb.append(String.format(
+                    "| %s | %s | %s | %,d | %s |\n",
+                    result.bugName(),
+                    strategyLabel(result),
+                    formatSmallDouble(result.estimatedFalsePositiveRate()),
+                    result.bitstateBitCount(),
+                    formatSmallDouble(result.bitstateBitDensity())));
         }
 
         sb.append("\n");

@@ -2,15 +2,14 @@
 package dev.samhb.interleave.format.dsl;
 
 import dev.samhb.interleave.core.Configuration;
+import dev.samhb.interleave.core.MemoryLocation;
 import dev.samhb.interleave.core.SharedState;
 import dev.samhb.interleave.search.Invariant;
-
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.HashSet;
-import dev.samhb.interleave.core.MemoryLocation;
 
 /**
  * Declarative invariant for {@code format: "declarative"} programs.
@@ -124,7 +123,8 @@ public final class DslInvariant implements Invariant {
      */
     int symmetryNodes(StateDecl expectedDecl) {
         if (!certified || decl != expectedDecl) {
-            throw new IllegalArgumentException("Symmetry requires a loader-certified shared declarative property for this declaration");
+            throw new IllegalArgumentException(
+                    "Symmetry requires a loader-certified shared declarative property for this declaration");
         }
         return predicates.stream().mapToInt(Expr::nodeCount).sum();
     }
@@ -177,26 +177,34 @@ public final class DslInvariant implements Invariant {
      *
      * @return first predicate
      */
-    public Expr predicate() { return predicates.get(0); }
+    public Expr predicate() {
+        return predicates.get(0);
+    }
 
     /**
      * Returns all predicates (conjunction).
      *
      * @return predicate list (1..16)
      */
-    public List<Expr> predicates() { return predicates; }
+    public List<Expr> predicates() {
+        return predicates;
+    }
 
     /**
      * Returns timing.
      *
      * @return when
      */
-    public When when() { return when; }
+    public When when() {
+        return when;
+    }
 
     /**
      * Returns the state declaration.
      *
      * @return state declaration
      */
-    public StateDecl decl() { return decl; }
+    public StateDecl decl() {
+        return decl;
+    }
 }

@@ -26,8 +26,8 @@ public final class TraceReplayer {
      * @throws IllegalScheduleException for foreign, disabled or terminated actor choices
      * @throws java.util.concurrent.CancellationException for caller interruption
      * @throws NullPointerException for null arguments */
-    public TraceRecord replayBytecode(dev.samhb.interleave.bytecode.BytecodeProgram program,TraceRecord record) {
-        return dev.samhb.interleave.bytecode.BytecodeRuntime.replay(program,record);
+    public TraceRecord replayBytecode(dev.samhb.interleave.bytecode.BytecodeProgram program, TraceRecord record) {
+        return dev.samhb.interleave.bytecode.BytecodeRuntime.replay(program, record);
     }
 
     /**
@@ -67,10 +67,8 @@ public final class TraceReplayer {
 
             StepOutcome actualOutcome = step.execute(config.state());
             if (actualOutcome != outcome) {
-                throw new CorruptedTraceException(
-                    "Trace outcome mismatch at step " + i + " (thread " + threadId + "): "
-                    + "recorded " + outcome + " but execution produced " + actualOutcome
-                );
+                throw new CorruptedTraceException("Trace outcome mismatch at step " + i + " (thread " + threadId + "): "
+                        + "recorded " + outcome + " but execution produced " + actualOutcome);
             }
             config = config.successor(threadId, outcome, program.threads(), config.state());
         }
@@ -109,10 +107,8 @@ public final class TraceReplayer {
 
             StepOutcome actualOutcome = step.execute(config.state());
             if (actualOutcome != outcome) {
-                throw new CorruptedTraceException(
-                    "Trace outcome mismatch at step " + i + " (thread " + threadId + "): "
-                    + "recorded " + outcome + " but execution produced " + actualOutcome
-                );
+                throw new CorruptedTraceException("Trace outcome mismatch at step " + i + " (thread " + threadId + "): "
+                        + "recorded " + outcome + " but execution produced " + actualOutcome);
             }
             config = config.successor(threadId, outcome, program.threads(), config.state());
             snapshots.add(StateSnapshotExtractor.extract(config.state()));
@@ -169,7 +165,8 @@ public final class TraceReplayer {
      * @return enriched trace record containing captured state snapshots
      */
     public TraceRecord enrich(Program program, TraceRecord record) {
-        if(record.bytecodeEvidence()!=null)throw new CorruptedTraceException("Use replayBytecode for BYTECODE evidence");
+        if (record.bytecodeEvidence() != null)
+            throw new CorruptedTraceException("Use replayBytecode for BYTECODE evidence");
         Trace trace = new Trace(record.threadIds(), record.outcomes(), record.outcome(), record.evidence());
         List<StateSnapshot> snapshots = captureSnapshots(program, trace);
         return record.withStates(snapshots);
@@ -201,13 +198,17 @@ public final class TraceReplayer {
      *        or an invariant-validated terminal verdict do not reproduce
      */
     private ScheduleExecution sourceExecution(Program program, Trace trace, Invariant invariant) {
-        ScheduleExecution result = new ExecutionDriver().runDetailed(program, new Schedule(trace.threadIds()), invariant);
+        ScheduleExecution result =
+                new ExecutionDriver().runDetailed(program, new Schedule(trace.threadIds()), invariant);
         if (!result.threadIds().equals(trace.threadIds()) || !result.outcomes().equals(trace.outcomes())) {
             throw new CorruptedTraceException("Source execution outcomes do not match trace");
         }
         Trace actual = Trace.create(program, result.threadIds(), result.outcomes(), trace.outcome(), invariant);
-        if (trace.evidence() != null && (!program.sourceDigest().equals(trace.evidence().sourceDigest())
-                || !actual.evidence().executedSteps().equals(trace.evidence().executedSteps()))) {
+        if (trace.evidence() != null
+                && (!program.sourceDigest().equals(trace.evidence().sourceDigest())
+                        || !actual.evidence()
+                                .executedSteps()
+                                .equals(trace.evidence().executedSteps()))) {
             throw new CorruptedTraceException("Source digest or executed instruction metadata mismatch");
         }
         if (trace.failure() != null && (trace.failure().phase() == FailureEvidence.Phase.STEP || invariant != null)) {
@@ -246,25 +247,29 @@ public final class TraceReplayer {
             throw new CorruptedTraceException("Cutoff does not identify an enabled choice");
         }
         if (cutoff.reason() == CutoffEvidence.Reason.LOOP_LIMIT) {
-            if (!cutoff.equals(TransitionExecutor.execute(program, end, cutoff.threadId()).cutoff())) {
+            if (!cutoff.equals(
+                    TransitionExecutor.execute(program, end, cutoff.threadId()).cutoff())) {
                 throw new CorruptedTraceException("Loop cutoff does not reproduce");
             }
             return;
         }
-        ExecutedStep expected = ((SourceStep) program.threads().get(cutoff.threadId()).steps()
-            .get(cutoff.instructionIndex())).metadata(cutoff.instructionIndex());
-        if (cutoff.iterations() != null || !Objects.equals(cutoff.source(), expected.source())
+        ExecutedStep expected = ((SourceStep)
+                        program.threads().get(cutoff.threadId()).steps().get(cutoff.instructionIndex()))
+                .metadata(cutoff.instructionIndex());
+        if (cutoff.iterations() != null
+                || !Objects.equals(cutoff.source(), expected.source())
                 || !cutoff.expansionPath().equals(expected.expansionPath())) {
             throw new CorruptedTraceException("Preemption cutoff source identity does not match");
         }
-        Configuration config = program.initialConfiguration(); int last = -1, cost = 0;
+        Configuration config = program.initialConfiguration();
+        int last = -1, cost = 0;
         for (int id : trace.threadIds()) {
             if (last != -1 && last != id && config.enabledThreadIds().contains(last)) cost++;
             if (cost > cutoff.limit()) throw new CorruptedTraceException("Cutoff prefix already exceeds its bound");
-            config = TransitionExecutor.execute(program, config, id).successor(); last = id;
+            config = TransitionExecutor.execute(program, config, id).successor();
+            last = id;
         }
         if (last != -1 && last != cutoff.threadId() && end.enabledThreadIds().contains(last)) cost++;
         if (cost <= cutoff.limit()) throw new CorruptedTraceException("Preemption cutoff does not exceed its bound");
     }
 }
-

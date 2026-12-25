@@ -1,6 +1,8 @@
 /** Entry point for PIT-only selector, compiler, parser and CLI logical-work assertions. */
 package dev.samhb.mutationharness;
 
+import static java.lang.constant.ConstantDescs.*;
+
 import java.lang.classfile.*;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
@@ -8,7 +10,6 @@ import java.lang.constant.MethodTypeDesc;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
 import java.security.ProtectionDomain;
-import static java.lang.constant.ConstantDescs.*;
 
 /** Stable agent entry point; no wall-clock limit, production hook or configurable budget. */
 public final class SelectorBudgetAgent {
@@ -44,43 +45,56 @@ public final class SelectorBudgetAgent {
     static byte[] instrument(byte[] bytes, boolean redefinition) {
         ClassFile file = ClassFile.of();
         ClassModel model = file.parse(bytes);
-        long methods = model.methods().stream().filter(SelectorBudgetAgent::component).count();
+        long methods =
+                model.methods().stream().filter(SelectorBudgetAgent::component).count();
         if (!model.thisClass().asInternalName().equals(TARGET) || methods != 1) {
             throw new IllegalArgumentException("Unexpected selector method shape");
         }
         int[] checkpoints = {0};
-        byte[] result = file.transformClass(model, ClassTransform.transformingMethodBodies(
-            SelectorBudgetAgent::component, CodeTransform.ofStateful(() -> new CodeTransform() {
-                /** Fresh local slot for this component invocation's remaining owner count. */
-                private int remaining;
+        byte[] result = file.transformClass(
+                model,
+                ClassTransform.transformingMethodBodies(
+                        SelectorBudgetAgent::component, CodeTransform.ofStateful(() -> new CodeTransform() {
+                            /** Fresh local slot for this component invocation's remaining owner count. */
+                            private int remaining;
 
-                /** Initializes the bound from the existing owner-membership array.
-                 * @param code destination method body
-                 */
-                @Override public void atStart(CodeBuilder code) {
-                    remaining = code.allocateLocal(TypeKind.INT);
-                    code.aload(3).arraylength().istore(remaining);
-                }
+                            /** Initializes the bound from the existing owner-membership array.
+                             * @param code destination method body
+                             */
+                            @Override
+                            public void atStart(CodeBuilder code) {
+                                remaining = code.allocateLocal(TypeKind.INT);
+                                code.aload(3).arraylength().istore(remaining);
+                            }
 
-                /** Asserts the bound immediately before recording an expanded owner.
-                 * @param code destination method body
-                 * @param element original bytecode element
-                 */
-                @Override public void accept(CodeBuilder code, CodeElement element) {
-                    if (element instanceof InvokeInstruction invoke
-                            && invoke.owner().asInternalName().equals("java/util/List")
-                            && invoke.name().equalsString("add")
-                            && invoke.type().equalsString("(Ljava/lang/Object;)Z")) {
-                        checkpoints[0]++;
-                        code.iinc(remaining, -1).iload(remaining).ifThen(Opcode.IFLT, bad ->
-                            bad.new_(ASSERTION).dup()
-                                .ldc("Selector expanded more owners than the finite program contains")
-                                .invokespecial(ASSERTION, INIT_NAME,
-                                    MethodTypeDesc.of(CD_void, CD_Object)).athrow());
-                    }
-                    code.with(element);
-                }
-            })));
+                            /** Asserts the bound immediately before recording an expanded owner.
+                             * @param code destination method body
+                             * @param element original bytecode element
+                             */
+                            @Override
+                            public void accept(CodeBuilder code, CodeElement element) {
+                                if (element instanceof InvokeInstruction invoke
+                                        && invoke.owner().asInternalName().equals("java/util/List")
+                                        && invoke.name().equalsString("add")
+                                        && invoke.type().equalsString("(Ljava/lang/Object;)Z")) {
+                                    checkpoints[0]++;
+                                    code.iinc(remaining, -1)
+                                            .iload(remaining)
+                                            .ifThen(
+                                                    Opcode.IFLT,
+                                                    bad -> bad.new_(ASSERTION)
+                                                            .dup()
+                                                            .ldc(
+                                                                    "Selector expanded more owners than the finite program contains")
+                                                            .invokespecial(
+                                                                    ASSERTION,
+                                                                    INIT_NAME,
+                                                                    MethodTypeDesc.of(CD_void, CD_Object))
+                                                            .athrow());
+                                }
+                                code.with(element);
+                            }
+                        })));
         // A single call-removal mutant can omit List.add. Its original seen/queue guards remain intact.
         if (checkpoints[0] != 1 && !(redefinition && checkpoints[0] == 0)) {
             throw new IllegalArgumentException("Unexpected selector expansion shape");
@@ -93,8 +107,9 @@ public final class SelectorBudgetAgent {
      * @return whether its name, descriptor and instance-method local layout match
      */
     private static boolean component(MethodModel method) {
-        return method.methodName().equalsString("component") && method.methodType().equalsString(COMPONENT)
-            && !method.flags().has(java.lang.reflect.AccessFlag.STATIC);
+        return method.methodName().equalsString("component")
+                && method.methodType().equalsString(COMPONENT)
+                && !method.flags().has(java.lang.reflect.AccessFlag.STATIC);
     }
 
     /** Keeps unrelated classes untouched and rejects selector shape drift instead of omitting the check. */
@@ -110,8 +125,14 @@ public final class SelectorBudgetAgent {
          * @param bytes incoming class definition
          * @return null for unrelated classes, instrumented bytes, or invalid bytes to reject drift
          */
-        @Override public byte[] transform(Module module, ClassLoader loader, String name,
-                Class<?> redefining, ProtectionDomain domain, byte[] bytes) {
+        @Override
+        public byte[] transform(
+                Module module,
+                ClassLoader loader,
+                String name,
+                Class<?> redefining,
+                ProtectionDomain domain,
+                byte[] bytes) {
             if (!TARGET.equals(name)) return null;
             try {
                 return instrument(bytes, redefining != null);

@@ -1,17 +1,18 @@
 /** Exercises property-aware dynamic partial order reduction and sleep-set visibility contracts. */
 package dev.samhb.interleave.dpor;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.bugs.BugCorpus;
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.format.ProgramLoader;
-import dev.samhb.interleave.search.*;
 import dev.samhb.interleave.por.StaticPorExplorer;
-import org.junit.jupiter.api.Test;
+import dev.samhb.interleave.search.*;
 import java.io.DataOutput;
 import java.io.IOException;
 import java.util.*;
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 /** Exercises property-aware dynamic partial order reduction and sleep-set visibility contracts. */
 class DporPropertyAwarenessTest {
@@ -24,29 +25,24 @@ class DporPropertyAwarenessTest {
         // Thread 1: 2 invisible steps on cell 1
         // Thread 2: 1 step on cell 2 (the only observed location)
         Cells initial = new Cells(0, 0, 0);
-        Program program = new Program(initial, List.of(
-            new ModelThread(0, List.of(
-                new CellStep(-1, 0, 1, -1, false),
-                new CellStep(-1, 0, 2, -1, false)
-            )),
-            new ModelThread(1, List.of(
-                new CellStep(-1, 1, 1, -1, false),
-                new CellStep(-1, 1, 2, -1, false)
-            )),
-            new ModelThread(2, List.of(
-                new CellStep(-1, 2, 1, -1, false)
-            ))
-        ));
+        Program program = new Program(
+                initial,
+                List.of(
+                        new ModelThread(
+                                0, List.of(new CellStep(-1, 0, 1, -1, false), new CellStep(-1, 0, 2, -1, false))),
+                        new ModelThread(
+                                1, List.of(new CellStep(-1, 1, 1, -1, false), new CellStep(-1, 1, 2, -1, false))),
+                        new ModelThread(2, List.of(new CellStep(-1, 2, 1, -1, false)))));
 
-        Invariant property = Invariant.observing(locations("cell[2]"),
-            state -> ((Cells) state).values[2] >= 0);
+        Invariant property = Invariant.observing(locations("cell[2]"), state -> ((Cells) state).values[2] >= 0);
 
         DfsResult dfs = new DfsExplorer().explore(program, property);
         DfsResult dpor = new DporExplorer().explore(program, property);
 
-        assertTrue(dpor.statesExplored() < dfs.statesExplored(),
-            "DPOR with property awareness should explore fewer states than DFS. DFS: "
-            + dfs.statesExplored() + ", DPOR: " + dpor.statesExplored());
+        assertTrue(
+                dpor.statesExplored() < dfs.statesExplored(),
+                "DPOR with property awareness should explore fewer states than DFS. DFS: " + dfs.statesExplored()
+                        + ", DPOR: " + dpor.statesExplored());
         assertEquals(outcomes(dfs), outcomes(dpor), "Outcomes must match");
         assertTrue(outcomes(dpor).contains(TraceOutcome.COMPLETED));
     }
@@ -54,10 +50,11 @@ class DporPropertyAwarenessTest {
     /** Verifies that visible independent writes cannot hide intermediate violations. */
     @Test
     void visibleIndependentWritesCannotHideIntermediateViolations() {
-        Program program = new Program(PetersonState.of(false, false, 0), List.of(
-            new ModelThread(0, List.of(new WriteFlagStep(0, true))),
-            new ModelThread(1, List.of(new WriteFlagStep(1, true)))
-        ));
+        Program program = new Program(
+                PetersonState.of(false, false, 0),
+                List.of(
+                        new ModelThread(0, List.of(new WriteFlagStep(0, true))),
+                        new ModelThread(1, List.of(new WriteFlagStep(1, true)))));
 
         // Invariant holds initially (flag(0)=false, flag(1)=false => !flag(1) is true).
         // If thread 1 executes first: flag(0)=false, flag(1)=true => VIOLATION!
@@ -71,8 +68,9 @@ class DporPropertyAwarenessTest {
         DfsResult dfs = new DfsExplorer().explore(program, property);
         DfsResult dpor = new DporExplorer().explore(program, property);
 
-        assertTrue(outcomes(dpor).contains(TraceOutcome.VIOLATION),
-            "DPOR must not prune the violating intermediate interleaving when writes are visible");
+        assertTrue(
+                outcomes(dpor).contains(TraceOutcome.VIOLATION),
+                "DPOR must not prune the violating intermediate interleaving when writes are visible");
         assertEquals(outcomes(dfs), outcomes(dpor));
     }
 
@@ -88,20 +86,26 @@ class DporPropertyAwarenessTest {
              * Returns read locations for the conditional step.
              * @return set containing cell[1]
              */
-            public Set<MemoryLocation> reads() { return locations("cell[1]"); }
+            public Set<MemoryLocation> reads() {
+                return locations("cell[1]");
+            }
 
             /**
              * Returns write locations for the conditional step.
              * @return set containing cell[2]
              */
-            public Set<MemoryLocation> writes() { return locations("cell[2]"); }
+            public Set<MemoryLocation> writes() {
+                return locations("cell[2]");
+            }
 
             /**
              * Reports whether the conditional step is enabled.
              * @param state modeled state to inspect
              * @return true always
              */
-            public boolean enabled(SharedState state) { return true; }
+            public boolean enabled(SharedState state) {
+                return true;
+            }
 
             /**
              * Executes the conditional violation when cell[1] == 1.
@@ -117,26 +121,23 @@ class DporPropertyAwarenessTest {
             }
         };
 
-        Program program = new Program(initial, List.of(
-            new ModelThread(0, List.of(
-                new CellStep(-1, 0, 1, -1, false),
-                conditionalViolate
-            )),
-            new ModelThread(1, List.of(
-                new CellStep(-1, 1, 1, -1, false)
-            ))
-        ));
+        Program program = new Program(
+                initial,
+                List.of(
+                        new ModelThread(0, List.of(new CellStep(-1, 0, 1, -1, false), conditionalViolate)),
+                        new ModelThread(1, List.of(new CellStep(-1, 1, 1, -1, false)))));
 
         // Invariant observes cell[1] and cell[2]
-        Invariant property = Invariant.observing(locations("cell[1]", "cell[2]"),
-            state -> ((Cells) state).values[2] != 2);
+        Invariant property =
+                Invariant.observing(locations("cell[1]", "cell[2]"), state -> ((Cells) state).values[2] != 2);
 
         DfsResult dfs = new DfsExplorer().explore(program, property);
         DfsResult dpor = new DporExplorer().explore(program, property);
 
         assertTrue(outcomes(dfs).contains(TraceOutcome.VIOLATION));
-        assertTrue(outcomes(dpor).contains(TraceOutcome.VIOLATION),
-            "Executing a visible step must refresh sleep sets so Thread 0 can observe the updated cell[1]");
+        assertTrue(
+                outcomes(dpor).contains(TraceOutcome.VIOLATION),
+                "Executing a visible step must refresh sleep sets so Thread 0 can observe the updated cell[1]");
         assertEquals(outcomes(dfs), outcomes(dpor));
     }
 
@@ -144,18 +145,22 @@ class DporPropertyAwarenessTest {
     @Test
     void invisibleStepsCommuteSafelyWithoutHidingViolation() {
         Cells initial = new Cells(0, 0, 0);
-        Program program = new Program(initial, List.of(
-            new ModelThread(0, List.of(
-                new CellStep(-1, 0, 1, -1, false), // cell[0] = 1 (invisible)
-                new CellStep(-1, 2, 5, -1, false)  // cell[2] = 5 (visible, violates cell[2] < 5)
-            )),
-            new ModelThread(1, List.of(
-                new CellStep(-1, 1, 1, -1, false)  // cell[1] = 1 (invisible)
-            ))
-        ));
+        Program program = new Program(
+                initial,
+                List.of(
+                        new ModelThread(
+                                0,
+                                List.of(
+                                        new CellStep(-1, 0, 1, -1, false), // cell[0] = 1 (invisible)
+                                        new CellStep(-1, 2, 5, -1, false) // cell[2] = 5 (visible, violates cell[2] < 5)
+                                        )),
+                        new ModelThread(
+                                1,
+                                List.of(
+                                        new CellStep(-1, 1, 1, -1, false) // cell[1] = 1 (invisible)
+                                        ))));
 
-        Invariant property = Invariant.observing(locations("cell[2]"),
-            state -> ((Cells) state).values[2] < 5);
+        Invariant property = Invariant.observing(locations("cell[2]"), state -> ((Cells) state).values[2] < 5);
 
         DfsResult dfs = new DfsExplorer().explore(program, property);
         DfsResult dpor = new DporExplorer().explore(program, property);
@@ -168,10 +173,11 @@ class DporPropertyAwarenessTest {
     @Test
     void unknownObservationsFallBackToExhaustiveDfs() {
         Cells initial = new Cells(0, 0, 0);
-        Program program = new Program(initial, List.of(
-            new ModelThread(0, List.of(new CellStep(-1, 0, 1, -1, false))),
-            new ModelThread(1, List.of(new CellStep(-1, 1, 1, -1, false)))
-        ));
+        Program program = new Program(
+                initial,
+                List.of(
+                        new ModelThread(0, List.of(new CellStep(-1, 0, 1, -1, false))),
+                        new ModelThread(1, List.of(new CellStep(-1, 1, 1, -1, false)))));
 
         // Unannotated lambda without observedLocations()
         Invariant unannotated = (state, config) -> true;
@@ -180,8 +186,10 @@ class DporPropertyAwarenessTest {
         DfsResult dfs = new DfsExplorer().explore(program, unannotated);
         DfsResult dpor = new DporExplorer().explore(program, unannotated);
 
-        assertEquals(dfs.statesExplored(), dpor.statesExplored(),
-            "Unknown observations must fall back to exhaustive DFS, exploring identical state count");
+        assertEquals(
+                dfs.statesExplored(),
+                dpor.statesExplored(),
+                "Unknown observations must fall back to exhaustive DFS, exploring identical state count");
         assertEquals(outcomes(dfs), outcomes(dpor));
     }
 
@@ -189,16 +197,13 @@ class DporPropertyAwarenessTest {
     @Test
     void emptyObservationsReducesCompletely() {
         Cells initial = new Cells(0, 0, 0);
-        Program program = new Program(initial, List.of(
-            new ModelThread(0, List.of(
-                new CellStep(-1, 0, 1, -1, false),
-                new CellStep(-1, 0, 2, -1, false)
-            )),
-            new ModelThread(1, List.of(
-                new CellStep(-1, 1, 1, -1, false),
-                new CellStep(-1, 1, 2, -1, false)
-            ))
-        ));
+        Program program = new Program(
+                initial,
+                List.of(
+                        new ModelThread(
+                                0, List.of(new CellStep(-1, 0, 1, -1, false), new CellStep(-1, 0, 2, -1, false))),
+                        new ModelThread(
+                                1, List.of(new CellStep(-1, 1, 1, -1, false), new CellStep(-1, 1, 2, -1, false)))));
 
         Invariant emptyProperty = Invariant.observing(Set.of(), state -> true);
         assertTrue(emptyProperty.observedLocations().isPresent());
@@ -207,9 +212,10 @@ class DporPropertyAwarenessTest {
         DfsResult dfs = new DfsExplorer().explore(program, emptyProperty);
         DfsResult dpor = new DporExplorer().explore(program, emptyProperty);
 
-        assertTrue(dpor.statesExplored() < dfs.statesExplored(),
-            "Empty observation set must strictly reduce independent work compared to DFS. DFS: "
-            + dfs.statesExplored() + ", DPOR: " + dpor.statesExplored());
+        assertTrue(
+                dpor.statesExplored() < dfs.statesExplored(),
+                "Empty observation set must strictly reduce independent work compared to DFS. DFS: "
+                        + dfs.statesExplored() + ", DPOR: " + dpor.statesExplored());
         assertEquals(outcomes(dfs), outcomes(dpor));
     }
 
@@ -218,14 +224,15 @@ class DporPropertyAwarenessTest {
     void dslFinalPropertyFallsBackToExhaustiveDfs() {
         BenchmarkProgram benchmark = BugCorpus.lostUpdate();
         Invariant invariant = benchmark.invariant().orElseThrow();
-        assertTrue(invariant.observedLocations().isEmpty(),
-            "LostUpdate uses a termination-checked property with unknown state observations");
+        assertTrue(
+                invariant.observedLocations().isEmpty(),
+                "LostUpdate uses a termination-checked property with unknown state observations");
 
         DfsResult dfs = new DfsExplorer().explore(benchmark.program(), invariant);
         DfsResult dpor = new DporExplorer().explore(benchmark.program(), invariant);
 
-        assertEquals(dfs.statesExplored(), dpor.statesExplored(),
-            "DSL final property must use exhaustive DFS fallback");
+        assertEquals(
+                dfs.statesExplored(), dpor.statesExplored(), "DSL final property must use exhaustive DFS fallback");
         assertTrue(outcomes(dpor).contains(TraceOutcome.VIOLATION));
         assertEquals(outcomes(dfs), outcomes(dpor));
     }
@@ -256,9 +263,10 @@ class DporPropertyAwarenessTest {
         DfsResult dfs = new DfsExplorer().explore(prog.program(), invariant);
         DfsResult dpor = new DporExplorer().explore(prog.program(), invariant);
 
-        assertTrue(dpor.statesExplored() < dfs.statesExplored(),
-            "DPOR must explore fewer states than DFS on DSL always property with independent work. DFS: "
-            + dfs.statesExplored() + ", DPOR: " + dpor.statesExplored());
+        assertTrue(
+                dpor.statesExplored() < dfs.statesExplored(),
+                "DPOR must explore fewer states than DFS on DSL always property with independent work. DFS: "
+                        + dfs.statesExplored() + ", DPOR: " + dpor.statesExplored());
         assertEquals(outcomes(dfs), outcomes(dpor));
         assertTrue(outcomes(dpor).contains(TraceOutcome.COMPLETED));
     }
@@ -274,30 +282,33 @@ class DporPropertyAwarenessTest {
             Set<TraceOutcome> dporOutcomes = outcomes(dporResult);
             Set<TraceOutcome> dfsOutcomes = outcomes(dfsResult);
 
-            assertEquals(dfsOutcomes, dporOutcomes,
-                "Outcomes must match for corpus program: " + benchmark.name());
-            assertTrue(dporResult.statesExplored() <= dfsResult.statesExplored(),
-                "DPOR states explored must be <= DFS states explored for benchmark " + benchmark.name());
+            assertEquals(dfsOutcomes, dporOutcomes, "Outcomes must match for corpus program: " + benchmark.name());
+            assertTrue(
+                    dporResult.statesExplored() <= dfsResult.statesExplored(),
+                    "DPOR states explored must be <= DFS states explored for benchmark " + benchmark.name());
 
             TraceOutcome expectedOutcome = switch (benchmark.expectedVerdict()) {
                 case "VIOLATION" -> TraceOutcome.VIOLATION;
                 case "DEADLOCK" -> TraceOutcome.DEADLOCK;
                 case "PASS", "COMPLETED" -> TraceOutcome.COMPLETED;
-                default -> throw new IllegalArgumentException("Unknown expected verdict: " + benchmark.expectedVerdict());
+                default ->
+                    throw new IllegalArgumentException("Unknown expected verdict: " + benchmark.expectedVerdict());
             };
 
-            assertTrue(dporOutcomes.contains(expectedOutcome),
-                "Benchmark " + benchmark.name() + " expected " + expectedOutcome + " but got " + dporOutcomes);
+            assertTrue(
+                    dporOutcomes.contains(expectedOutcome),
+                    "Benchmark " + benchmark.name() + " expected " + expectedOutcome + " but got " + dporOutcomes);
         }
     }
 
     /** Verifies differential equivalence against StaticPorExplorer for observed properties. */
     @Test
     void differentialCheckAgainstStaticPor() {
-        Program program = new Program(PetersonState.of(false, false, 0), List.of(
-            new ModelThread(0, List.of(new WriteFlagStep(0, true))),
-            new ModelThread(1, List.of(new WriteFlagStep(1, true)))
-        ));
+        Program program = new Program(
+                PetersonState.of(false, false, 0),
+                List.of(
+                        new ModelThread(0, List.of(new WriteFlagStep(0, true))),
+                        new ModelThread(1, List.of(new WriteFlagStep(1, true)))));
         Invariant property = Invariant.observing(locations("flag[0]", "flag[1]"), state -> {
             PetersonState flags = (PetersonState) state;
             return flags.flag(0) || !flags.flag(1);
@@ -339,13 +350,17 @@ class DporPropertyAwarenessTest {
          * Creates a three-cell shared state with the specified initial values.
          * @param values initial cell values to store
          */
-        Cells(int... values) { this.values = values.clone(); }
+        Cells(int... values) {
+            this.values = values.clone();
+        }
 
         /**
          * Returns an isolated deep copy preserving modeled cell values.
          * @return new Cells instance with duplicated values
          */
-        public SharedState deepCopy() { return new Cells(values); }
+        public SharedState deepCopy() {
+            return new Cells(values);
+        }
 
         /**
          * Writes the cell values in deterministic canonical order.

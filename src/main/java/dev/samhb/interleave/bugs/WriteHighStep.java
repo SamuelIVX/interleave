@@ -31,10 +31,7 @@ public final class WriteHighStep implements Step {
     /** {@inheritDoc} */
     @Override
     public Set<MemoryLocation> writes() {
-        return Set.of(
-            MemoryLocation.of("high"),
-            MemoryLocation.of("control")
-        );
+        return Set.of(MemoryLocation.of("high"), MemoryLocation.of("control"));
     }
 
     /** {@inheritDoc} */

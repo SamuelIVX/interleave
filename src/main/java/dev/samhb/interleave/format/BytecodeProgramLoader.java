@@ -28,7 +28,9 @@ public final class BytecodeProgramLoader {
      * @param modelClass selected binary fixture name
      * @return immutable initialized program, safe to reuse independently
      * @throws BytecodeLoadException for invalid input/metadata, unsupported behavior or interpreted setup failure */
-    public static BytecodeProgram load(Path classDirectory,String modelClass){return load(classDirectory,modelClass,BytecodeLimits.defaults());}
+    public static BytecodeProgram load(Path classDirectory, String modelClass) {
+        return load(classDirectory, modelClass, BytecodeLimits.defaults());
+    }
 
     /** Loads one model with immutable per-owner allowances and bounded metadata-only resolution.
      * See the class example for a complete compiled-example execution and replay.
@@ -37,5 +39,7 @@ public final class BytecodeProgramLoader {
      * @param limits validated execution limits
      * @return frozen initialized program
      * @throws BytecodeLoadException for null/invalid input, unsupported behavior, bounds or setup faults */
-    public static BytecodeProgram load(Path classDirectory,String modelClass,BytecodeLimits limits){return BytecodeRuntime.load(classDirectory,modelClass,limits);}
+    public static BytecodeProgram load(Path classDirectory, String modelClass, BytecodeLimits limits) {
+        return BytecodeRuntime.load(classDirectory, modelClass, limits);
+    }
 }

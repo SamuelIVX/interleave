@@ -10,7 +10,6 @@ public final class DeltaDebugger {
     /** Creates delta debugger with its default configuration. */
     public DeltaDebugger() {}
 
-
     /**
      * Minimizes a failing trace using delta debugging (ddmin).
      *
@@ -32,8 +31,8 @@ public final class DeltaDebugger {
         // Bound evidence describes unexplored work, rather than a failure schedule to minimize.
         if (expectedOutcome == TraceOutcome.INCOMPLETE) {
             throw new IllegalArgumentException(
-                "Cannot minimize an INCOMPLETE trace: it records exhausted loop or scheduling bounds, "
-                + "rather than a reproducible failure");
+                    "Cannot minimize an INCOMPLETE trace: it records exhausted loop or scheduling bounds, "
+                            + "rather than a reproducible failure");
         }
 
         if (program.isSource()) return minimizeSource(program, failingTrace, expectedOutcome, invariant);
@@ -83,8 +82,8 @@ public final class DeltaDebugger {
      * @throws IllegalArgumentException if the original schedule does not reproduce the outcome
      */
     private Trace minimizeSource(Program program, Trace trace, TraceOutcome expected, Invariant invariant) {
-        dev.samhb.interleave.core.ScheduleExecution initial = new ExecutionDriver().runDetailed(
-            program, new Schedule(trace.threadIds()), invariant);
+        dev.samhb.interleave.core.ScheduleExecution initial =
+                new ExecutionDriver().runDetailed(program, new Schedule(trace.threadIds()), invariant);
         if (initial.trace() == null || initial.trace().outcome() != expected) {
             throw new IllegalArgumentException("Source trace does not reproduce requested outcome");
         }
@@ -141,9 +140,10 @@ public final class DeltaDebugger {
             return switch (expectedOutcome) {
                 case COMPLETED -> config.allTerminated();
                 case DEADLOCK -> config.isDeadlockCandidate();
-                case VIOLATION -> invariant != null
-                    ? !invariant.holds(config.state(), config)
-                    : !config.allTerminated() && !config.isDeadlockCandidate();
+                case VIOLATION ->
+                    invariant != null
+                            ? !invariant.holds(config.state(), config)
+                            : !config.allTerminated() && !config.isDeadlockCandidate();
                 // INCOMPLETE describes the search, not a schedule: it means the preemption bound
                 // was reached. No replay of a prefix can reproduce that, so reporting true here
                 // would let the minimizer shrink a trace into a shorter one that also claims to be

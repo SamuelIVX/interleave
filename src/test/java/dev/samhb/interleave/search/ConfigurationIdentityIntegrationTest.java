@@ -1,6 +1,11 @@
 /** Verifies explorer result maps retain value-distinct positions despite identical diagnostics. */
 package dev.samhb.interleave.search;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.samhb.interleave.bugs.BugCorpus;
+import dev.samhb.interleave.cb.ContextBoundedExplorer;
 import dev.samhb.interleave.core.Configuration;
 import dev.samhb.interleave.core.MemoryLocation;
 import dev.samhb.interleave.core.ModelThread;
@@ -8,22 +13,16 @@ import dev.samhb.interleave.core.Program;
 import dev.samhb.interleave.core.SharedState;
 import dev.samhb.interleave.core.Step;
 import dev.samhb.interleave.core.StepOutcome;
-import dev.samhb.interleave.cb.ContextBoundedExplorer;
 import dev.samhb.interleave.dpor.DporExplorer;
 import dev.samhb.interleave.por.StaticPorExplorer;
-import dev.samhb.interleave.bugs.BugCorpus;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
-
 import java.io.DataOutput;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class ConfigurationIdentityIntegrationTest {
     private static final MemoryLocation VALUE = MemoryLocation.of("value");
@@ -36,14 +35,16 @@ class ConfigurationIdentityIntegrationTest {
     @Test
     void dfsRetainsDistinctValuesWithIdenticalDiagnostics() {
         Set<Position> reached = new HashSet<>();
-        DfsResult result = new DfsExplorer().explore(program(), null, null,
-            config -> reached.add(position(config)));
+        DfsResult result = new DfsExplorer().explore(program(), null, null, config -> reached.add(position(config)));
 
         assertEquals(10, reached.size(), "independent value identities observed through the visitor");
         assertEquals(10, result.statesExplored());
         assertEquals(10, result.states().size(), "diagnostic collisions must not overwrite visited values");
-        assertEquals(reached, result.states().values().stream()
-            .map(ConfigurationIdentityIntegrationTest::position).collect(java.util.stream.Collectors.toSet()));
+        assertEquals(
+                reached,
+                result.states().values().stream()
+                        .map(ConfigurationIdentityIntegrationTest::position)
+                        .collect(java.util.stream.Collectors.toSet()));
     }
 
     /** Both reduced and invariant-guarded paths must retain every value they actually visit. */
@@ -54,13 +55,16 @@ class ConfigurationIdentityIntegrationTest {
         StateVisitor visitor = config -> reached.add(position(config));
         Invariant invariant = checked ? (state, config) -> true : null;
         DfsResult result = strategy.equals("STATIC_POR")
-            ? new StaticPorExplorer().explore(program(), invariant, null, visitor)
-            : new DporExplorer().explore(program(), invariant, null, visitor);
+                ? new StaticPorExplorer().explore(program(), invariant, null, visitor)
+                : new DporExplorer().explore(program(), invariant, null, visitor);
 
         assertEquals(10, reached.size(), "the conflicting steps prevent reduction of this fixture");
         assertEquals(reached.size(), result.states().size(), "the result map must not overwrite values");
-        assertEquals(reached, result.states().values().stream()
-            .map(ConfigurationIdentityIntegrationTest::position).collect(java.util.stream.Collectors.toSet()));
+        assertEquals(
+                reached,
+                result.states().values().stream()
+                        .map(ConfigurationIdentityIntegrationTest::position)
+                        .collect(java.util.stream.Collectors.toSet()));
     }
 
     /**
@@ -100,26 +104,29 @@ class ConfigurationIdentityIntegrationTest {
 
             @Override
             public void onStateVisited(Configuration config, int lastThreadId, int preemptions) {
-                reached.add(new ValuePosition(config.state().deepCopy(),
-                    config.programCounters(), lastThreadId));
+                reached.add(new ValuePosition(config.state().deepCopy(), config.programCounters(), lastThreadId));
             }
         };
-        DfsResult result = new ContextBoundedExplorer().explore(
-            BugCorpus.doubleCheckedLocking().program(), null, null, visitor, 2);
+        DfsResult result = new ContextBoundedExplorer()
+                .explore(BugCorpus.doubleCheckedLocking().program(), null, null, visitor, 2);
 
-        assertEquals(reached.size(), result.states().size(),
-            "object-reference diagnostics must not split value-equal scheduling positions");
-        assertTrue(result.statesExplored() > reached.size(),
-            "the fixture must exercise repeated visits, not only unique positions");
+        assertEquals(
+                reached.size(),
+                result.states().size(),
+                "object-reference diagnostics must not split value-equal scheduling positions");
+        assertTrue(
+                result.statesExplored() > reached.size(),
+                "the fixture must exercise repeated visits, not only unique positions");
     }
 
     /** Creates two conflicting writes plus a read-only step whose ordering adds no value. */
     private static Program program() {
-        return new Program(new DiagnosticState(0), List.of(
-            new ModelThread(0, List.of(new ValueStep(1))),
-            new ModelThread(1, List.of(new ValueStep(2))),
-            new ModelThread(2, List.of(new ValueStep(null)))
-        ));
+        return new Program(
+                new DiagnosticState(0),
+                List.of(
+                        new ModelThread(0, List.of(new ValueStep(1))),
+                        new ModelThread(1, List.of(new ValueStep(2))),
+                        new ModelThread(2, List.of(new ValueStep(null)))));
     }
 
     /** Value identity independent of the encoder/key under test. */
@@ -128,7 +135,9 @@ class ConfigurationIdentityIntegrationTest {
     }
 
     private record Position(int value, List<Integer> counters) {}
+
     private record SchedulingPosition(Position position, int lastThreadId) {}
+
     private record ValuePosition(SharedState state, List<Integer> counters, int lastThreadId) {}
 
     /** A legitimate state whose diagnostic rendering deliberately omits its value. */

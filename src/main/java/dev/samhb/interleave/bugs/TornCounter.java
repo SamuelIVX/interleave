@@ -18,15 +18,10 @@ public final class TornCounter {
         PairState initial = PairState.of(0, 0);
 
         // T0 writes high then low
-        List<Step> thread0Steps = List.of(
-            new WriteHighStep(0, 2),
-            new WriteLowStep(0, 2)
-        );
+        List<Step> thread0Steps = List.of(new WriteHighStep(0, 2), new WriteLowStep(0, 2));
 
         // T1 reads both fields (torn read if interleaved between T0's writes)
-        List<Step> thread1Steps = List.of(
-            new ReadSnapshotStep(1)
-        );
+        List<Step> thread1Steps = List.of(new ReadSnapshotStep(1));
 
         ModelThread t0 = new ModelThread(0, thread0Steps);
         ModelThread t1 = new ModelThread(1, thread1Steps);

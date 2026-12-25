@@ -1,18 +1,29 @@
 /** Checks isolated execution and forward successor validation through the shared executor. */
 package dev.samhb.interleave.core;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
 
 class TransitionExecutorTest {
     /** A successful action commits only its returned copy, never its parent configuration. */
-    @Test void isolatesLegacyExecution() {
+    @Test
+    void isolatesLegacyExecution() {
         Step write = new Step() {
-            public Set<MemoryLocation> reads() { return Set.of(); }
-            public Set<MemoryLocation> writes() { return Set.of(MemoryLocation.of("counter")); }
-            public boolean enabled(SharedState state) { return true; }
+            public Set<MemoryLocation> reads() {
+                return Set.of();
+            }
+
+            public Set<MemoryLocation> writes() {
+                return Set.of(MemoryLocation.of("counter"));
+            }
+
+            public boolean enabled(SharedState state) {
+                return true;
+            }
+
             public StepOutcome execute(SharedState state) {
                 ((CounterState) state).setCounter(7);
                 return StepOutcome.ADVANCED;

@@ -33,8 +33,9 @@ public final class ParserWorkProbe {
             case "match" -> "1==2";
             default -> throw new IllegalArgumentException("Unknown parser probe mode");
         };
-        String expected = args[0].equals("match") ? "Parser operator matching moved cursor backwards"
-            : "Parser lexical scan exceeded twice input units plus three";
+        String expected = args[0].equals("match")
+                ? "Parser operator matching moved cursor backwards"
+                : "Parser lexical scan exceeded twice input units plus three";
         try {
             new Parser(input).parseExpr();
             throw new IllegalStateException("Expected logical parser assertion");
@@ -60,8 +61,10 @@ public final class ParserWorkProbe {
         expect("false", new Expr.BoolLit(false));
         expect("1==2", new Expr.BinaryOp(new Expr.IntLit(1), "==", new Expr.IntLit(2)));
         expect("true&&false", new Expr.BinaryOp(new Expr.BoolLit(true), "&&", new Expr.BoolLit(false)));
-        expect("1+2*3", new Expr.BinaryOp(new Expr.IntLit(1), "+",
-            new Expr.BinaryOp(new Expr.IntLit(2), "*", new Expr.IntLit(3))));
+        expect(
+                "1+2*3",
+                new Expr.BinaryOp(
+                        new Expr.IntLit(1), "+", new Expr.BinaryOp(new Expr.IntLit(2), "*", new Expr.IntLit(3))));
         Effect actual = new Parser("values[\0 0 \0] = \0 1 \0").parseEffect();
         Effect expected = new Effect(new Lhs.ArrayLhs("values", new Expr.IntLit(0)), new Expr.IntLit(1));
         if (!expected.equals(actual)) throw new AssertionError("Wrong boundary-control effect");
@@ -69,7 +72,9 @@ public final class ParserWorkProbe {
             try {
                 new Parser(invalid).parseExpr();
                 throw new AssertionError("Invalid parser input was accepted");
-            } catch (RegistryException expectedFailure) { /* Original validation remains in charge. */ }
+            } catch (RegistryException expectedFailure) {
+                /* Original validation remains in charge. */
+            }
         }
     }
 

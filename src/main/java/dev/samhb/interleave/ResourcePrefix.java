@@ -1,6 +1,8 @@
 /** Immutable source execution captured at an external resource interruption, with explicit replay. */
 package dev.samhb.interleave;
 
+import static dev.samhb.interleave.ResultJson.GSON;
+
 import com.google.gson.JsonObject;
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.search.*;
@@ -9,7 +11,6 @@ import java.io.Serializable;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import static dev.samhb.interleave.ResultJson.GSON;
 
 /**
  * Actual committed source path at a runner resource stop, distinct from an omitted-action witness.
@@ -40,10 +41,14 @@ public final class ResourcePrefix implements Serializable {
         this.prefix = Objects.requireNonNull(prefix, "prefix");
         this.reason = Objects.requireNonNull(reason, "reason");
         Objects.requireNonNull(terminal, "terminal");
-        if (prefix.outcome() != TraceOutcome.INCOMPLETE || prefix.evidence() == null
-                || prefix.evidence().sourceDigest() == null || prefix.failure() != null || prefix.cutoff() != null
+        if (prefix.outcome() != TraceOutcome.INCOMPLETE
+                || prefix.evidence() == null
+                || prefix.evidence().sourceDigest() == null
+                || prefix.failure() != null
+                || prefix.cutoff() != null
                 || prefix.outcomes().contains(StepOutcome.ASSERTION_FAILED)) {
-            throw new IllegalArgumentException("Resource prefix requires committed source evidence without a cutoff or failure");
+            throw new IllegalArgumentException(
+                    "Resource prefix requires committed source evidence without a cutoff or failure");
         }
         terminalState = StateSnapshotExtractor.extract(terminal.state());
         programCounters = List.copyOf(terminal.programCounters());
@@ -53,38 +58,52 @@ public final class ResourcePrefix implements Serializable {
     /** Returns the resource check that interrupted the original run.
      * @return resource cause from the original interrupted run, not a replayed event
      */
-    public ResourceLimitReason reason() { return reason; }
+    public ResourceLimitReason reason() {
+        return reason;
+    }
 
     /** Returns the actual committed owner choices in execution order.
      * @return immutable actual committed owner choices
      */
-    public List<Integer> threadIds() { return prefix.threadIds(); }
+    public List<Integer> threadIds() {
+        return prefix.threadIds();
+    }
 
     /** Returns the outcomes observed for those committed choices.
      * @return immutable outcomes aligned with the owner choices
      */
-    public List<StepOutcome> outcomes() { return prefix.outcomes(); }
+    public List<StepOutcome> outcomes() {
+        return prefix.outcomes();
+    }
 
     /** Returns the captured source identity without assigning modeled terminal evidence.
      * @return immutable source identity/steps, with no failure or omitted cutoff
      */
-    public TraceEvidence evidence() { return prefix.evidence(); }
+    public TraceEvidence evidence() {
+        return prefix.evidence();
+    }
 
     /** Returns every owner’s captured continuation counter.
      * @return immutable actual counters for every owner at interruption
      */
-    public List<Integer> programCounters() { return programCounters; }
+    public List<Integer> programCounters() {
+        return programCounters;
+    }
 
     /** Returns the final shared and owner-local values frozen at interruption.
      * @return deeply immutable final shared/local values captured without replay
      */
-    public StateSnapshot terminalState() { return terminalState; }
+    public StateSnapshot terminalState() {
+        return terminalState;
+    }
 
     /** Exports captured source choices, final values and original resource provenance only.
      * No replay or property evaluation occurs, and no modeled cutoff is invented.
      * @return standalone resource-prefix JSON with INCOMPLETE original-run classification
      */
-    public String toJson() { return GSON.toJson(json()); }
+    public String toJson() {
+        return GSON.toJson(json());
+    }
 
     /** Builds the shared raw-prefix payload without exposing private search identities.
      * @return fresh JSON object containing captured values only
@@ -121,7 +140,7 @@ public final class ResourcePrefix implements Serializable {
      * @throws CorruptedTraceException if identity, outcomes, consumed choices or final position differ
      * @throws IllegalScheduleException if a recorded choice is impossible or disabled
      * @throws IndexOutOfBoundsException if a recorded owner/counter is invalid
-
+     *
      */
     public Replay replay(Program program, Invariant invariant) {
         Objects.requireNonNull(program, "program");
@@ -131,9 +150,11 @@ public final class ResourcePrefix implements Serializable {
         // The driver consumes the supplied choices in order; equal outcomes also require full consumption.
         if (!execution.outcomes().equals(outcomes())
                 || !terminalKey.equals(new CanonicalEncoder().configurationKey(execution.configuration()))) {
-            throw new CorruptedTraceException("Resource prefix execution does not match the captured committed position");
+            throw new CorruptedTraceException(
+                    "Resource prefix execution does not match the captured committed position");
         }
-        FailureEvidence failure = execution.trace() == null ? null : execution.trace().failure();
+        FailureEvidence failure =
+                execution.trace() == null ? null : execution.trace().failure();
         return new Replay(this, execution.kind(), invariant != null, execution.states(), failure);
     }
 
@@ -158,8 +179,12 @@ public final class ResourcePrefix implements Serializable {
          * @param states actual committed snapshots, initial through final
          * @param failure classified terminal failure, or null
          */
-        private Replay(ResourcePrefix prefix, ScheduleExecution.Kind kind, boolean propertyChecked,
-                       List<StateSnapshot> states, FailureEvidence failure) {
+        private Replay(
+                ResourcePrefix prefix,
+                ScheduleExecution.Kind kind,
+                boolean propertyChecked,
+                List<StateSnapshot> states,
+                FailureEvidence failure) {
             this.prefix = prefix;
             this.kind = kind;
             this.propertyChecked = propertyChecked;
@@ -170,22 +195,30 @@ public final class ResourcePrefix implements Serializable {
         /** Returns the observed execution classification for this one prefix.
          * @return actual path observation, never exhaustive PASS or a resource reproduction
          */
-        public ScheduleExecution.Kind kind() { return kind; }
+        public ScheduleExecution.Kind kind() {
+            return kind;
+        }
 
         /** Reports whether this replay evaluated a supplied property.
          * @return true only when the caller supplied a property to this replay
          */
-        public boolean propertyChecked() { return propertyChecked; }
+        public boolean propertyChecked() {
+            return propertyChecked;
+        }
 
         /** Returns the fresh initial-through-final snapshots from explicit replay.
          * @return immutable snapshots aligned with the captured choices, including the initial state
          */
-        public List<StateSnapshot> states() { return states; }
+        public List<StateSnapshot> states() {
+            return states;
+        }
 
         /** Returns a failure discovered at the final captured position.
          * @return actual classified failure at the final position, or empty
          */
-        public Optional<FailureEvidence> failure() { return Optional.ofNullable(failure); }
+        public Optional<FailureEvidence> failure() {
+            return Optional.ofNullable(failure);
+        }
 
         /** Exports this already-computed observation together with its own captured prefix.
          * Serialization performs no execution. The outer INCOMPLETE describes the original run;

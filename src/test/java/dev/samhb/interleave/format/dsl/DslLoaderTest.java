@@ -1,9 +1,7 @@
 /** Declarative loading, validation, and executable model contracts. */
 package dev.samhb.interleave.format.dsl;
 
-import java.util.Set;
-import java.util.List;
-import java.util.stream.Collectors;
+import static org.junit.jupiter.api.Assertions.*;
 
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.format.ProgramLoader;
@@ -11,9 +9,10 @@ import dev.samhb.interleave.format.registry.RegistryException;
 import dev.samhb.interleave.search.DfsExplorer;
 import dev.samhb.interleave.search.DfsResult;
 import dev.samhb.interleave.search.TraceOutcome;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Tests for declarative DSL loader (Spec 09).
@@ -79,11 +78,18 @@ class DslLoaderTest {
         BenchmarkProgram dslProg = loader.load(json);
         BenchmarkProgram typedProg = loader.loadFromResource("programs/lost-update.json");
         DfsExplorer explorer = new DfsExplorer();
-        DfsResult dslRes = explorer.explore(dslProg.program(), dslProg.invariant().orElse(null));
-        DfsResult typedRes = explorer.explore(typedProg.program(), typedProg.invariant().orElse(null));
+        DfsResult dslRes =
+                explorer.explore(dslProg.program(), dslProg.invariant().orElse(null));
+        DfsResult typedRes =
+                explorer.explore(typedProg.program(), typedProg.invariant().orElse(null));
         assertTrue(dslRes.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION));
-        assertEquals(typedRes.traces().stream().filter(t -> t.outcome() == TraceOutcome.VIOLATION).count(),
-                     dslRes.traces().stream().filter(t -> t.outcome() == TraceOutcome.VIOLATION).count());
+        assertEquals(
+                typedRes.traces().stream()
+                        .filter(t -> t.outcome() == TraceOutcome.VIOLATION)
+                        .count(),
+                dslRes.traces().stream()
+                        .filter(t -> t.outcome() == TraceOutcome.VIOLATION)
+                        .count());
         assertEquals(typedRes.statesExplored(), dslRes.statesExplored());
     }
 
@@ -112,11 +118,14 @@ class DslLoaderTest {
             }
             """;
         BenchmarkProgram prog = loader.load(json);
-        DfsResult res = new DfsExplorer().explore(prog.program(), prog.invariant().orElse(null));
+        DfsResult res =
+                new DfsExplorer().explore(prog.program(), prog.invariant().orElse(null));
         assertFalse(res.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION));
         assertEquals(List.of(1), prog.program().initialConfiguration().enabledThreadIds());
         assertEquals(3, res.statesExplored());
-        var completed = res.traces().stream().filter(t -> t.outcome() == TraceOutcome.COMPLETED).toList();
+        var completed = res.traces().stream()
+                .filter(t -> t.outcome() == TraceOutcome.COMPLETED)
+                .toList();
         assertEquals(1, completed.size());
         assertEquals(List.of(1, 0), completed.get(0).threadIds());
         var terminal = new dev.samhb.interleave.search.TraceReplayer().replay(prog.program(), completed.get(0));
@@ -285,7 +294,9 @@ class DslLoaderTest {
             """;
         BenchmarkProgram prog = loader.load(json);
         // Check derived reads/writes are not empty and are distinct per thread
-        var steps = prog.program().threads().stream().flatMap(t -> t.steps().stream()).toList();
+        var steps = prog.program().threads().stream()
+                .flatMap(t -> t.steps().stream())
+                .toList();
         // a and b steps should be independent (different locations) - check writes distinct
         assertNotEquals(steps.get(0).writes(), steps.get(1).writes());
         // arr[0] vs arr[1] should be distinct locations per spec (constant index)
@@ -465,9 +476,8 @@ class DslLoaderTest {
     @Test
     /** Tests dynamicStateToString_distinctForDifferentLocals. */
     void dynamicStateToString_distinctForDifferentLocals() {
-        StateDecl decl = new StateDecl(
-                java.util.List.of(FieldDecl.ofInt("x", 0)),
-                java.util.List.of(LocalDecl.ofInt("r", 0)));
+        StateDecl decl =
+                new StateDecl(java.util.List.of(FieldDecl.ofInt("x", 0)), java.util.List.of(LocalDecl.ofInt("r", 0)));
         DynamicState s1 = new DynamicState(decl, 2);
         DynamicState s2 = new DynamicState(decl, 2);
         s1.setLocalInt(0, "r", 1);
@@ -497,9 +507,9 @@ class DslLoaderTest {
     @Test
     /** Tests fieldDecl_defensiveCopyAndEquals. */
     void fieldDecl_defensiveCopyAndEquals() {
-        int[] src = new int[]{1, 2, 3};
+        int[] src = new int[] {1, 2, 3};
         FieldDecl a = FieldDecl.ofArray("arr", src);
-        FieldDecl b = FieldDecl.ofArray("arr", new int[]{1, 2, 3});
+        FieldDecl b = FieldDecl.ofArray("arr", new int[] {1, 2, 3});
         assertEquals(a, b);
         assertEquals(a.hashCode(), b.hashCode());
         src[0] = 99;
@@ -569,17 +579,19 @@ class DslLoaderTest {
                         {"id":2,"steps":[{"effects":["a = 1"]}]}]}
             """);
         var program = model.program();
-        var results = List.of(new DfsExplorer().explore(program),
-            new dev.samhb.interleave.por.StaticPorExplorer().explore(program),
-            new dev.samhb.interleave.dpor.DporExplorer().explore(program));
+        var results = List.of(
+                new DfsExplorer().explore(program),
+                new dev.samhb.interleave.por.StaticPorExplorer().explore(program),
+                new dev.samhb.interleave.dpor.DporExplorer().explore(program));
         for (var result : results) {
             Set<List<Integer>> values = result.states().values().stream()
-                .filter(dev.samhb.interleave.core.Configuration::allTerminated)
-                .map(config -> {
-                    DynamicState state = (DynamicState) config.state();
-                    int[] arr = state.getArray("arr");
-                    return List.of(arr[0], arr[1], state.getInt("a"));
-                }).collect(Collectors.toSet());
+                    .filter(dev.samhb.interleave.core.Configuration::allTerminated)
+                    .map(config -> {
+                        DynamicState state = (DynamicState) config.state();
+                        int[] arr = state.getArray("arr");
+                        return List.of(arr[0], arr[1], state.getInt("a"));
+                    })
+                    .collect(Collectors.toSet());
             assertEquals(Set.of(List.of(1, 0, 1), List.of(2, 0, 1), List.of(2, 1, 1)), values);
         }
     }

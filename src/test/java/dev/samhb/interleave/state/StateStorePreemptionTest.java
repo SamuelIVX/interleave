@@ -1,22 +1,17 @@
 package dev.samhb.interleave.state;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.search.StateStore;
-import org.junit.jupiter.api.Test;
-
 import java.util.*;
-
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 class StateStorePreemptionTest {
 
     private static Program twoThreadProgram() {
-        ModelThread t0 = new ModelThread(0, List.of(
-            new WriteFlagStep(0, true),
-            new WriteTurnStep(1)));
-        ModelThread t1 = new ModelThread(1, List.of(
-            new WriteFlagStep(1, true),
-            new WriteTurnStep(0)));
+        ModelThread t0 = new ModelThread(0, List.of(new WriteFlagStep(0, true), new WriteTurnStep(1)));
+        ModelThread t1 = new ModelThread(1, List.of(new WriteFlagStep(1, true), new WriteTurnStep(0)));
         return new Program(PetersonState.of(false, false, 0), List.of(t0, t1));
     }
 
@@ -38,19 +33,24 @@ class StateStorePreemptionTest {
     @Test
     void legacyStore_preemptionAwareCalls_failFast() {
         StateStore legacy = new StateStore() {
-            @Override public boolean isVisited(Configuration config) { return false; }
-            @Override public void markVisited(Configuration config) { }
-            @Override public void clear() { }
+            @Override
+            public boolean isVisited(Configuration config) {
+                return false;
+            }
+
+            @Override
+            public void markVisited(Configuration config) {}
+
+            @Override
+            public void clear() {}
         };
         Program program = twoThreadProgram();
         Configuration config = program.initialConfiguration();
 
         // Delegating to the single-argument form would prune states reached at a different budget,
         // so a store that cannot represent preemption counts must fail loudly instead.
-        assertThrows(UnsupportedOperationException.class,
-            () -> legacy.isVisited(config, 0, 1));
-        assertThrows(UnsupportedOperationException.class,
-            () -> legacy.markVisited(config, 0, 1));
+        assertThrows(UnsupportedOperationException.class, () -> legacy.isVisited(config, 0, 1));
+        assertThrows(UnsupportedOperationException.class, () -> legacy.markVisited(config, 0, 1));
     }
 
     @Test
@@ -68,8 +68,9 @@ class StateStorePreemptionTest {
         Configuration config = distinctConfigs(twoThreadProgram()).get(1);
 
         store.markVisited(config, 0, 1);
-        assertFalse(store.isVisited(config, 1, 1),
-            "Same configuration reached by a different last thread must not be pruned");
+        assertFalse(
+                store.isVisited(config, 1, 1),
+                "Same configuration reached by a different last thread must not be pruned");
     }
 
     @Test
@@ -166,11 +167,13 @@ class StateStorePreemptionTest {
 
                 for (int probeP = 0; probeP < 4; probeP++) {
                     final int budget = probeP;
-                    boolean expected = reference.stream()
-                        .anyMatch(e -> e.get(0) == ci && e.get(1) == tid && e.get(2) <= budget);
-                    assertEquals(expected, store.isVisited(config, tid, budget),
-                        "trial " + trial + ": config=" + ci + " lastThread=" + tid
-                        + " probeBudget=" + budget + " recorded=" + reference);
+                    boolean expected =
+                            reference.stream().anyMatch(e -> e.get(0) == ci && e.get(1) == tid && e.get(2) <= budget);
+                    assertEquals(
+                            expected,
+                            store.isVisited(config, tid, budget),
+                            "trial " + trial + ": config=" + ci + " lastThread=" + tid + " probeBudget=" + budget
+                                    + " recorded=" + reference);
                 }
             }
         }
@@ -181,8 +184,6 @@ class StateStorePreemptionTest {
         BitstateStore store = new BitstateStore(1_000, 4, 3);
         assertEquals(3, store.maxPreemptions());
     }
-
-
 
     @Test
     void bitstateStore_keepsPreemptionLevelsIndependent() {
@@ -195,15 +196,13 @@ class StateStorePreemptionTest {
         // Reached using 1 preemption, so it was explored with more budget remaining than a query
         // at 2 has. That search already covered everything reachable from here, so prune -- the
         // same min<=p rule HashingStateStore implements with a stored minimum.
-        assertTrue(store.isVisited(config, 0, 2),
-            "a mark at a lower level must be visible at a higher budget");
+        assertTrue(store.isVisited(config, 0, 2), "a mark at a lower level must be visible at a higher budget");
 
         // The reverse must not hold: a state only seen at 2 says nothing about a query at 1,
         // which has less budget than the earlier search had remaining.
         BitstateStore other = new BitstateStore(1_000_003, 4, 3);
         other.markVisited(config, 0, 2);
-        assertFalse(other.isVisited(config, 0, 1),
-            "a mark at a higher level must not be visible at a lower budget");
+        assertFalse(other.isVisited(config, 0, 1), "a mark at a higher level must not be visible at a lower budget");
     }
 
     @Test
@@ -219,8 +218,10 @@ class StateStorePreemptionTest {
             hashing.markVisited(config, mark[1], mark[0]);
         }
         for (int probe = 0; probe <= 3; probe++) {
-            assertEquals(hashing.isVisited(config, 0, probe), bitstate.isVisited(config, 0, probe),
-                "stores disagree at budget " + probe);
+            assertEquals(
+                    hashing.isVisited(config, 0, probe),
+                    bitstate.isVisited(config, 0, probe),
+                    "stores disagree at budget " + probe);
         }
     }
 
@@ -238,10 +239,11 @@ class StateStorePreemptionTest {
         BitstateStore store = new BitstateStore(1_000, 4, 2);
         Configuration config = distinctConfigs(twoThreadProgram()).get(1);
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-            () -> store.markVisited(config, 0, 3));
-        assertTrue(e.getMessage().contains("maxPreemptions"),
-            "message should point at the constructor that fixes this: " + e.getMessage());
+        IllegalArgumentException e =
+                assertThrows(IllegalArgumentException.class, () -> store.markVisited(config, 0, 3));
+        assertTrue(
+                e.getMessage().contains("maxPreemptions"),
+                "message should point at the constructor that fixes this: " + e.getMessage());
     }
 
     /**
@@ -267,10 +269,16 @@ class StateStorePreemptionTest {
         assertEquals(configs.size(), bounded.preemptionStatesMarked(), "marks go to the preemption vector");
 
         // Same marks, same vectors occupied, so both stores must report the same density.
-        assertEquals(plain.bitDensity(), bounded.bitDensity(), 1e-12,
-            "a K=0 bounded run occupies one vector; charging it for the unused main vector halves density");
-        assertEquals(plain.estimatedFalsePositiveRate(), bounded.estimatedFalsePositiveRate(), 1e-12,
-            "false-positive estimate must use the same modelled load factor as the equivalent plain store");
+        assertEquals(
+                plain.bitDensity(),
+                bounded.bitDensity(),
+                1e-12,
+                "a K=0 bounded run occupies one vector; charging it for the unused main vector halves density");
+        assertEquals(
+                plain.estimatedFalsePositiveRate(),
+                bounded.estimatedFalsePositiveRate(),
+                1e-12,
+                "false-positive estimate must use the same modelled load factor as the equivalent plain store");
         assertTrue(bounded.bitDensity() > 0.0, "sanity: the bounded store really did mark bits");
     }
 

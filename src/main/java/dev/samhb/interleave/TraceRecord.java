@@ -1,13 +1,14 @@
 /** Immutable public trace containing thread choices, step outcomes, and terminal verdict. */
 package dev.samhb.interleave;
 
+import static dev.samhb.interleave.ResultJson.GSON;
+
 import dev.samhb.interleave.core.StateSnapshot;
 import dev.samhb.interleave.core.StepOutcome;
 import dev.samhb.interleave.core.TraceEvidence;
 import dev.samhb.interleave.search.TraceOutcome;
 import java.io.Serializable;
 import java.util.List;
-import static dev.samhb.interleave.ResultJson.GSON;
 
 /** Immutable public trace containing thread choices, step outcomes, and terminal verdict. */
 public final class TraceRecord implements Serializable {
@@ -47,7 +48,12 @@ public final class TraceRecord implements Serializable {
      * @param states ordered state snapshots along the execution path
      * @throws IllegalArgumentException if thread choices and outcomes differ in length
      */
-    public TraceRecord(List<Integer> threadIds, List<StepOutcome> outcomes, TraceOutcome outcome, String programHash, List<StateSnapshot> states) {
+    public TraceRecord(
+            List<Integer> threadIds,
+            List<StepOutcome> outcomes,
+            TraceOutcome outcome,
+            String programHash,
+            List<StateSnapshot> states) {
         this(threadIds, outcomes, outcome, programHash, states, null);
     }
 
@@ -62,9 +68,14 @@ public final class TraceRecord implements Serializable {
      * @throws IllegalArgumentException if thread choices and outcomes differ in length, or
      *        evidence has a source digest but its executed steps do not align with the choices
      */
-    public TraceRecord(List<Integer> threadIds, List<StepOutcome> outcomes, TraceOutcome outcome, String programHash,
-                       List<StateSnapshot> states, TraceEvidence evidence) {
-        this(threadIds,outcomes,outcome,programHash,states,evidence,null);
+    public TraceRecord(
+            List<Integer> threadIds,
+            List<StepOutcome> outcomes,
+            TraceOutcome outcome,
+            String programHash,
+            List<StateSnapshot> states,
+            TraceEvidence evidence) {
+        this(threadIds, outcomes, outcome, programHash, states, evidence, null);
     }
 
     /** Creates an aligned record with explicitly separate source or bytecode payloads.
@@ -77,28 +88,47 @@ public final class TraceRecord implements Serializable {
      * @param evidence optional source diagnostics
      * @param bytecodeEvidence optional artifact-bound bytecode diagnostics
      * @throws IllegalArgumentException for conflicting profiles or misaligned bytecode data */
-    public TraceRecord(List<Integer> threadIds,List<StepOutcome> outcomes,TraceOutcome outcome,String programHash,
-                       List<StateSnapshot> states,TraceEvidence evidence,dev.samhb.interleave.core.BytecodeEvidence bytecodeEvidence) {
+    public TraceRecord(
+            List<Integer> threadIds,
+            List<StepOutcome> outcomes,
+            TraceOutcome outcome,
+            String programHash,
+            List<StateSnapshot> states,
+            TraceEvidence evidence,
+            dev.samhb.interleave.core.BytecodeEvidence bytecodeEvidence) {
         this.threadIds = List.copyOf(threadIds);
         this.outcomes = List.copyOf(outcomes);
         this.outcome = outcome;
         this.programHash = programHash;
         this.states = states == null ? List.of() : List.copyOf(states);
-        if (threadIds.size() != outcomes.size() || (evidence != null && evidence.sourceDigest() != null
-                && evidence.executedSteps().size() != threadIds.size())) throw new IllegalArgumentException("Misaligned trace");
-        this.evidence = evidence;this.bytecodeEvidence=bytecodeEvidence;
-        if(bytecodeEvidence!=null && (evidence!=null || !java.util.Objects.equals(programHash,bytecodeEvidence.identity().artifactDigest())
-            || bytecodeEvidence.transitions().size()!=threadIds.size() || this.states.size()!=threadIds.size()+1))throw new IllegalArgumentException("Conflicting or misaligned BYTECODE record");
+        if (threadIds.size() != outcomes.size()
+                || (evidence != null
+                        && evidence.sourceDigest() != null
+                        && evidence.executedSteps().size() != threadIds.size()))
+            throw new IllegalArgumentException("Misaligned trace");
+        this.evidence = evidence;
+        this.bytecodeEvidence = bytecodeEvidence;
+        if (bytecodeEvidence != null
+                && (evidence != null
+                        || !java.util.Objects.equals(
+                                programHash, bytecodeEvidence.identity().artifactDigest())
+                        || bytecodeEvidence.transitions().size() != threadIds.size()
+                        || this.states.size() != threadIds.size() + 1))
+            throw new IllegalArgumentException("Conflicting or misaligned BYTECODE record");
     }
 
     /** Returns distinct artifact-bound bytecode diagnostics, otherwise null.
      * @return immutable BYTECODE payload, never source spans */
-    public dev.samhb.interleave.core.BytecodeEvidence bytecodeEvidence(){return bytecodeEvidence;}
+    public dev.samhb.interleave.core.BytecodeEvidence bytecodeEvidence() {
+        return bytecodeEvidence;
+    }
 
     /** Returns source diagnostics, or null for legacy records.
      * @return source diagnostics, or null for legacy records
      */
-    public TraceEvidence evidence() { return evidence; }
+    public TraceEvidence evidence() {
+        return evidence;
+    }
 
     /**
      * Returns thread ids for this trace record.
@@ -146,7 +176,8 @@ public final class TraceRecord implements Serializable {
      * @return enriched trace record
      */
     public TraceRecord withStates(List<StateSnapshot> states) {
-        return new TraceRecord(this.threadIds, this.outcomes, this.outcome, this.programHash, states, evidence,bytecodeEvidence);
+        return new TraceRecord(
+                this.threadIds, this.outcomes, this.outcome, this.programHash, states, evidence, bytecodeEvidence);
     }
 
     /** Imports a bounded BYTECODE witness without executing model code.
@@ -156,7 +187,9 @@ public final class TraceRecord implements Serializable {
      * @return immutable typed trace
      * @throws IllegalArgumentException for malformed, oversized or conflicting evidence
      */
-    public static TraceRecord fromJson(String json) { return BytecodeTraceJson.read(json); }
+    public static TraceRecord fromJson(String json) {
+        return BytecodeTraceJson.read(json);
+    }
 
     /**
      * Serializes thread choices, step outcomes, terminal verdict, the optional program fingerprint,
@@ -166,7 +199,10 @@ public final class TraceRecord implements Serializable {
     public String toJson() {
         StringBuilder sb = new StringBuilder();
         sb.append("{\n");
-        if(bytecodeEvidence!=null)sb.append("  \"programKind\": \"BYTECODE\",\n  \"bytecodeEvidence\": ").append(GSON.toJson(bytecodeEvidence)).append(",\n");
+        if (bytecodeEvidence != null)
+            sb.append("  \"programKind\": \"BYTECODE\",\n  \"bytecodeEvidence\": ")
+                    .append(GSON.toJson(bytecodeEvidence))
+                    .append(",\n");
         sb.append("  \"threads\": [");
         for (int i = 0; i < threadIds.size(); i++) {
             if (i > 0) sb.append(", ");

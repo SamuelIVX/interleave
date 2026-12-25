@@ -1,6 +1,8 @@
 /** Replay obligations and exact diagnostics for reported violations across storage modes. */
 package dev.samhb.interleave.report;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.bugs.WriteCounterStep;
 import dev.samhb.interleave.core.CounterState;
@@ -8,23 +10,22 @@ import dev.samhb.interleave.core.FailureEvidence;
 import dev.samhb.interleave.core.ModelThread;
 import dev.samhb.interleave.core.Program;
 import dev.samhb.interleave.core.StepOutcome;
+import dev.samhb.interleave.core.TraceEvidence;
 import dev.samhb.interleave.format.SourceProgramLoader;
 import dev.samhb.interleave.format.dsl.DynamicState;
 import dev.samhb.interleave.search.CorruptedTraceException;
 import dev.samhb.interleave.search.DfsExplorer;
 import dev.samhb.interleave.search.Invariant;
 import dev.samhb.interleave.search.Trace;
-import dev.samhb.interleave.core.TraceEvidence;
 import dev.samhb.interleave.search.TraceOutcome;
 import dev.samhb.interleave.search.TraceReplayer;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class SoundnessReplayTest {
     /** After verdict validation succeeds, every strategy/store pair must supply a trace and retain both fields.
@@ -37,8 +38,9 @@ class SoundnessReplayTest {
         var model = legacy((state, config) -> ((CounterState) state).counter() == 0);
         var attestation = new SoundnessAttestation(List.of(row(strategy, store, null)), List.of(model));
         assertFalse(attestation.isSound());
-        assertEquals("Missing failing trace for subject under " + strategy + " (" + store + ")",
-            attestation.failureReason());
+        assertEquals(
+                "Missing failing trace for subject under " + strategy + " (" + store + ")",
+                attestation.failureReason());
     }
 
     /** Exact DFS expectation mismatches precede replay diagnostics; bitstate skips verdict matching.
@@ -46,8 +48,10 @@ class SoundnessReplayTest {
      * @param expectedReason literal diagnostic for a missing-trace violation with a PASS expectation
      */
     @ParameterizedTest
-    @CsvSource({"EXACT, DFS verdict mismatch for subject: expected PASS but got VIOLATION",
-        "BITSTATE, Missing failing trace for subject under DFS (BITSTATE)"})
+    @CsvSource({
+        "EXACT, DFS verdict mismatch for subject: expected PASS but got VIOLATION",
+        "BITSTATE, Missing failing trace for subject under DFS (BITSTATE)"
+    })
     void missingTraceDiagnosticRespectsVerdictPrecedence(StoreType store, String expectedReason) {
         var model = new BenchmarkProgram("subject", legacy(null).program(), "PASS");
         var attestation = new SoundnessAttestation(List.of(row("DFS", store, null)), List.of(model));
@@ -89,8 +93,9 @@ class SoundnessReplayTest {
         var model = legacy((state, config) -> ((CounterState) state).counter() == 1);
         var attestation = new SoundnessAttestation(List.of(row(strategy, store, counterTrace())), List.of(model));
         assertFalse(attestation.isSound());
-        assertEquals("Replayed trace for subject under " + strategy + " (" + store + ") does not violate invariant",
-            attestation.failureReason());
+        assertEquals(
+                "Replayed trace for subject under " + strategy + " (" + store + ") does not violate invariant",
+                attestation.failureReason());
     }
 
     /** A successful first replay must not hide a later counterfeit violation in the same report.
@@ -101,12 +106,13 @@ class SoundnessReplayTest {
     void laterCounterfeitViolationStillFails(StoreType store) {
         var model = legacy((state, config) -> ((CounterState) state).counter() == 0);
         Trace counterfeit = Trace.of(List.of(), List.of(), TraceOutcome.VIOLATION);
-        var attestation = new SoundnessAttestation(List.of(
-            row("CONTEXT_BOUNDED", StoreType.EXACT, counterTrace()),
-            row("DPOR", store, counterfeit)), List.of(model));
+        var attestation = new SoundnessAttestation(
+                List.of(row("CONTEXT_BOUNDED", StoreType.EXACT, counterTrace()), row("DPOR", store, counterfeit)),
+                List.of(model));
         assertFalse(attestation.isSound());
-        assertEquals("Replayed trace for subject under DPOR (" + store + ") does not violate invariant",
-            attestation.failureReason());
+        assertEquals(
+                "Replayed trace for subject under DPOR (" + store + ") does not violate invariant",
+                attestation.failureReason());
     }
 
     /** Replay corruption propagates instead of being converted into a successful attestation.
@@ -117,10 +123,12 @@ class SoundnessReplayTest {
     void corruptLegacyOutcomePropagates(StoreType store) {
         var model = legacy((state, config) -> ((CounterState) state).counter() == 0);
         Trace corrupt = Trace.of(List.of(0), List.of(StepOutcome.BLOCKED), TraceOutcome.VIOLATION);
-        var error = assertThrows(CorruptedTraceException.class, () -> new SoundnessAttestation(
-            List.of(row("CONTEXT_BOUNDED", store, corrupt)), List.of(model)));
-        assertEquals("Trace outcome mismatch at step 0 (thread 0): recorded BLOCKED but execution produced ADVANCED",
-            error.getMessage());
+        var error = assertThrows(
+                CorruptedTraceException.class,
+                () -> new SoundnessAttestation(List.of(row("CONTEXT_BOUNDED", store, corrupt)), List.of(model)));
+        assertEquals(
+                "Trace outcome mismatch at step 0 (thread 0): recorded BLOCKED but execution produced ADVANCED",
+                error.getMessage());
     }
 
     /** Legacy replay without a property validates execution only; success does not prove a violation.
@@ -130,7 +138,8 @@ class SoundnessReplayTest {
     @EnumSource(StoreType.class)
     void absentInvariantRetainsExecutionOnlyCompatibility(StoreType store) {
         var model = legacy(null);
-        var attestation = new SoundnessAttestation(List.of(row("CONTEXT_BOUNDED", store, counterTrace())), List.of(model));
+        var attestation =
+                new SoundnessAttestation(List.of(row("CONTEXT_BOUNDED", store, counterTrace())), List.of(model));
         assertTrue(attestation.isSound(), attestation.failureReason());
         assertNull(attestation.failureReason());
     }
@@ -143,7 +152,8 @@ class SoundnessReplayTest {
     void authenticSourceRuntimeFailurePassesWithTrueInvariant(StoreType store) {
         var model = sourceRuntimeFailure();
         Invariant invariant = model.invariant().orElseThrow();
-        Trace trace = new DfsExplorer().explore(model.program(), invariant).traces().getFirst();
+        Trace trace =
+                new DfsExplorer().explore(model.program(), invariant).traces().getFirst();
         assertEquals(TraceOutcome.VIOLATION, trace.outcome());
         assertEquals(FailureEvidence.Kind.RUNTIME_ERROR, trace.failure().kind());
         assertEquals(FailureEvidence.Category.MODULO_BY_ZERO, trace.failure().category());
@@ -161,8 +171,13 @@ class SoundnessReplayTest {
     @ParameterizedTest
     @EnumSource(StoreType.class)
     void authenticSourcePropertyFailurePasses(StoreType store) {
-        var model = new SourceProgramLoader().load("program subject { shared int x = 0; thread 0 { atomic { x = 1; } } invariant always (x == 0); expected VIOLATION; }");
-        Trace trace = new DfsExplorer().explore(model.program(), model.invariant().orElseThrow()).traces().getFirst();
+        var model = new SourceProgramLoader()
+                .load(
+                        "program subject { shared int x = 0; thread 0 { atomic { x = 1; } } invariant always (x == 0); expected VIOLATION; }");
+        Trace trace = new DfsExplorer()
+                .explore(model.program(), model.invariant().orElseThrow())
+                .traces()
+                .getFirst();
         assertEquals(TraceOutcome.VIOLATION, trace.outcome());
         assertEquals(FailureEvidence.Kind.INVARIANT, trace.failure().kind());
         var attestation = new SoundnessAttestation(List.of(row("CONTEXT_BOUNDED", store, trace)), List.of(model));
@@ -176,12 +191,18 @@ class SoundnessReplayTest {
     @ParameterizedTest
     @EnumSource(StoreType.class)
     void forgedSourceTerminalVerdictPropagates(StoreType store) {
-        var model = new SourceProgramLoader().load("program subject { shared int x = 0; thread 0 { atomic { x = 1; } } invariant final (x == 1); }");
-        Trace complete = new DfsExplorer().explore(model.program(), model.invariant().orElseThrow()).traces().getFirst();
+        var model = new SourceProgramLoader()
+                .load("program subject { shared int x = 0; thread 0 { atomic { x = 1; } } invariant final (x == 1); }");
+        Trace complete = new DfsExplorer()
+                .explore(model.program(), model.invariant().orElseThrow())
+                .traces()
+                .getFirst();
         assertEquals(TraceOutcome.COMPLETED, complete.outcome());
-        Trace forged = new Trace(complete.threadIds(), complete.outcomes(), TraceOutcome.VIOLATION, complete.evidence());
-        var error = assertThrows(CorruptedTraceException.class, () -> new SoundnessAttestation(
-            List.of(row("CONTEXT_BOUNDED", store, forged)), List.of(model)));
+        Trace forged =
+                new Trace(complete.threadIds(), complete.outcomes(), TraceOutcome.VIOLATION, complete.evidence());
+        var error = assertThrows(
+                CorruptedTraceException.class,
+                () -> new SoundnessAttestation(List.of(row("CONTEXT_BOUNDED", store, forged)), List.of(model)));
         assertEquals("Source terminal verdict does not reproduce", error.getMessage());
     }
 
@@ -192,14 +213,22 @@ class SoundnessReplayTest {
     @EnumSource(StoreType.class)
     void forgedSourceRuntimeEvidencePropagates(StoreType store) {
         var model = sourceRuntimeFailure();
-        Trace trace = new DfsExplorer().explore(model.program(), model.invariant().orElseThrow()).traces().getFirst();
+        Trace trace = new DfsExplorer()
+                .explore(model.program(), model.invariant().orElseThrow())
+                .traces()
+                .getFirst();
         FailureEvidence actual = trace.failure();
-        FailureEvidence forged = new FailureEvidence(actual.kind(), actual.phase(), actual.source(),
-            FailureEvidence.Category.ARRAY_BOUNDS);
-        Trace wrong = new Trace(trace.threadIds(), trace.outcomes(), trace.outcome(),
-            new TraceEvidence(trace.evidence().sourceDigest(), trace.evidence().executedSteps(), forged, null));
-        var error = assertThrows(CorruptedTraceException.class, () -> new SoundnessAttestation(
-            List.of(row("CONTEXT_BOUNDED", store, wrong)), List.of(model)));
+        FailureEvidence forged = new FailureEvidence(
+                actual.kind(), actual.phase(), actual.source(), FailureEvidence.Category.ARRAY_BOUNDS);
+        Trace wrong = new Trace(
+                trace.threadIds(),
+                trace.outcomes(),
+                trace.outcome(),
+                new TraceEvidence(
+                        trace.evidence().sourceDigest(), trace.evidence().executedSteps(), forged, null));
+        var error = assertThrows(
+                CorruptedTraceException.class,
+                () -> new SoundnessAttestation(List.of(row("CONTEXT_BOUNDED", store, wrong)), List.of(model)));
         assertEquals("Source failure classification mismatch", error.getMessage());
     }
 
@@ -208,7 +237,7 @@ class SoundnessReplayTest {
      */
     private static Stream<Arguments> strategiesAndStores() {
         return Stream.of("DFS", "STATIC_POR", "DPOR", "CONTEXT_BOUNDED")
-            .flatMap(strategy -> Stream.of(StoreType.values()).map(store -> Arguments.of(strategy, store)));
+                .flatMap(strategy -> Stream.of(StoreType.values()).map(store -> Arguments.of(strategy, store)));
     }
 
     /** Supplies an executable legacy model with an optional property and a violation expectation.
@@ -224,7 +253,9 @@ class SoundnessReplayTest {
      * @return model whose true property remains true when modulo-by-zero aborts the second atomic block
      */
     private static BenchmarkProgram sourceRuntimeFailure() {
-        return new SourceProgramLoader().load("program subject { shared int x = 0; thread 0 { atomic { x = 7; } atomic { x = 9; x = 1 % 0; } } invariant always (true); expected VIOLATION; }");
+        return new SourceProgramLoader()
+                .load(
+                        "program subject { shared int x = 0; thread 0 { atomic { x = 7; } atomic { x = 9; x = 1 % 0; } } invariant always (true); expected VIOLATION; }");
     }
 
     /** Supplies the concrete legacy witness whose recorded write advances counter zero to one.

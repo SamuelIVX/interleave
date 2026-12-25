@@ -1,5 +1,10 @@
 package dev.samhb.interleave.cb;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.bugs.BugCorpus;
 import dev.samhb.interleave.core.Program;
@@ -7,14 +12,8 @@ import dev.samhb.interleave.search.DfsExplorer;
 import dev.samhb.interleave.search.DfsResult;
 import dev.samhb.interleave.search.Invariant;
 import dev.samhb.interleave.search.TraceOutcome;
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 
 /**
  * Differential test: the bounded search must agree with the exhaustive one.
@@ -41,9 +40,7 @@ class CbsDifferentialTest {
      * the first instinct is to relax the assertion.
      */
     private static int nonBindingBound(Program program) {
-        return program.threads().stream()
-            .mapToInt(t -> t.steps().size())
-            .sum();
+        return program.threads().stream().mapToInt(t -> t.steps().size()).sum();
     }
 
     /**
@@ -78,8 +75,7 @@ class CbsDifferentialTest {
 
     private static DfsResult runCbs(BenchmarkProgram p, int bound) {
         Invariant invariant = p.invariant().orElse(null);
-        return new ContextBoundedExplorer()
-            .explore(p.program(), invariant, null, null, bound);
+        return new ContextBoundedExplorer().explore(p.program(), invariant, null, null, bound);
     }
 
     // --- B.1: verdict equality at a provably non-binding bound -----------------------
@@ -106,12 +102,11 @@ class CbsDifferentialTest {
             int bound = nonBindingBound(p.program());
             DfsResult result = runCbs(p, bound);
 
-            assertTrue(result.statesExplored() > 0,
-                p.name() + ": a non-binding bound must still explore states");
+            assertTrue(result.statesExplored() > 0, p.name() + ": a non-binding bound must still explore states");
             assertTrue(
-                result.traces().stream().noneMatch(t -> t.outcome() == TraceOutcome.INCOMPLETE),
-                p.name() + ": K=" + bound + " is provably non-binding, so INCOMPLETE means the "
-                    + "derivation is wrong and the equality test above proves nothing");
+                    result.traces().stream().noneMatch(t -> t.outcome() == TraceOutcome.INCOMPLETE),
+                    p.name() + ": K=" + bound + " is provably non-binding, so INCOMPLETE means the "
+                            + "derivation is wrong and the equality test above proves nothing");
         }
     }
 
@@ -126,10 +121,8 @@ class CbsDifferentialTest {
         // exhaustive: K=2 is where it is still prunable, K=3 is the first bound that proves
         // anything. A bound below the band would make the comparison vacuous (both sides
         // INCOMPLETE), and one above it would stop exercising the INCOMPLETE branch at all.
-        assertEquals("INCOMPLETE", verdictOf(runCbs(peterson, 2)),
-            "peterson should still be INCOMPLETE at K=2");
-        assertEquals("PASS", verdictOf(runCbs(peterson, 3)),
-            "and become a genuine pass at K=3");
+        assertEquals("INCOMPLETE", verdictOf(runCbs(peterson, 2)), "peterson should still be INCOMPLETE at K=2");
+        assertEquals("PASS", verdictOf(runCbs(peterson, 3)), "and become a genuine pass at K=3");
         assertEquals("PASS", verdictOf(runDfs(peterson)), "DFS should also report a pass");
     }
 
@@ -141,12 +134,10 @@ class CbsDifferentialTest {
         for (BenchmarkProgram p : BugCorpus.all()) {
             String expected = p.expectedVerdict();
             String dfs = verdictOf(runDfs(p));
-            assertEquals(expected, dfs,
-                p.name() + ": DFS verdict does not match the corpus declaration");
+            assertEquals(expected, dfs, p.name() + ": DFS verdict does not match the corpus declaration");
 
             String cbs = verdictOf(runCbs(p, nonBindingBound(p.program())));
-            assertEquals(expected, cbs,
-                p.name() + ": CBS verdict does not match the corpus declaration");
+            assertEquals(expected, cbs, p.name() + ": CBS verdict does not match the corpus declaration");
         }
     }
 
@@ -169,25 +160,29 @@ class CbsDifferentialTest {
         // had been deleted.
         for (BenchmarkProgram p : List.of(byName("lost-update"), byName("torn-counter"))) {
             String exhaustive = verdictOf(runDfs(p));
-            assertEquals("VIOLATION", exhaustive,
-                p.name() + ": fixture precondition, this program is buggy");
+            assertEquals("VIOLATION", exhaustive, p.name() + ": fixture precondition, this program is buggy");
 
             for (String wrongVerdict : List.of("PASS", "DEADLOCK", "INCOMPLETE", "NO_TRACES")) {
-                AssertionError thrown = assertThrows(AssertionError.class,
-                    () -> assertVerdictsAgree(p.name(), 99, exhaustive, wrongVerdict),
-                    p.name() + ": the comparison accepted a CBS verdict of " + wrongVerdict
-                        + " against a DFS verdict of " + exhaustive
-                        + ". B.1 could no longer detect a wrong bounded-search result.");
-                assertTrue(thrown.getMessage().contains(p.name()),
-                    "the failure should name the program so a real regression is diagnosable");
+                AssertionError thrown = assertThrows(
+                        AssertionError.class,
+                        () -> assertVerdictsAgree(p.name(), 99, exhaustive, wrongVerdict),
+                        p.name() + ": the comparison accepted a CBS verdict of " + wrongVerdict
+                                + " against a DFS verdict of " + exhaustive
+                                + ". B.1 could no longer detect a wrong bounded-search result.");
+                assertTrue(
+                        thrown.getMessage().contains(p.name()),
+                        "the failure should name the program so a real regression is diagnosable");
             }
         }
 
         // And the control: the comparison must still ACCEPT the correct verdict, or the throws
         // above would only prove that assertEquals rejects strings.
         BenchmarkProgram lostUpdate = byName("lost-update");
-        assertVerdictsAgree(lostUpdate.name(), 99, verdictOf(runDfs(lostUpdate)),
-            verdictOf(runCbs(lostUpdate, nonBindingBound(lostUpdate.program()))));
+        assertVerdictsAgree(
+                lostUpdate.name(),
+                99,
+                verdictOf(runDfs(lostUpdate)),
+                verdictOf(runCbs(lostUpdate, nonBindingBound(lostUpdate.program()))));
     }
 
     @Test
@@ -204,9 +199,11 @@ class CbsDifferentialTest {
             String expected = p.expectedVerdict();
             if ("VIOLATION".equals(expected)) {
                 assertEquals("VIOLATION", verdictOf(withInvariant), p.name() + ": precondition");
-                assertNotEquals(verdictOf(withInvariant), verdictOf(withoutInvariant),
-                    p.name() + ": the invariant must change the verdict, otherwise B.1's "
-                        + "comparison is not testing anything on this program");
+                assertNotEquals(
+                        verdictOf(withInvariant),
+                        verdictOf(withoutInvariant),
+                        p.name() + ": the invariant must change the verdict, otherwise B.1's "
+                                + "comparison is not testing anything on this program");
             }
         }
     }
@@ -221,8 +218,7 @@ class CbsDifferentialTest {
      * feed it a deliberately wrong verdict and require it to fail.
      */
     private static void assertVerdictsAgree(String name, int bound, String exhaustive, String bounded) {
-        assertEquals(exhaustive, bounded,
-            name + ": CBS and DFS disagree at a non-binding bound K=" + bound);
+        assertEquals(exhaustive, bounded, name + ": CBS and DFS disagree at a non-binding bound K=" + bound);
     }
 
     private static BenchmarkProgram byName(String name) {

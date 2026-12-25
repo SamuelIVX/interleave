@@ -2,15 +2,14 @@
 package dev.samhb.interleave.format.registry;
 
 import com.google.gson.JsonObject;
-import dev.samhb.interleave.core.SharedState;
-import dev.samhb.interleave.core.PetersonState;
 import dev.samhb.interleave.core.CounterState;
 import dev.samhb.interleave.core.DclState;
 import dev.samhb.interleave.core.DeadlockState;
 import dev.samhb.interleave.core.PairState;
-
-import java.util.Map;
+import dev.samhb.interleave.core.PetersonState;
+import dev.samhb.interleave.core.SharedState;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -88,8 +87,8 @@ public final class StateRegistry {
             throw new RegistryException(type + " requires at least 2 threads, got " + threadCount);
         }
         if (flags != threadCount) {
-            throw new RegistryException(type + " state 'flags' must have one element per thread: got "
-                    + flags + " for " + threadCount + " threads");
+            throw new RegistryException(type + " state 'flags' must have one element per thread: got " + flags + " for "
+                    + threadCount + " threads");
         }
     }
 

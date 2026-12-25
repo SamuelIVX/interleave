@@ -1,18 +1,19 @@
 /** Property-admission and source-span contracts for shared-state-only source predicates. */
 package dev.samhb.interleave.format;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.core.FailureEvidence;
 import dev.samhb.interleave.core.SourceLocation;
 import dev.samhb.interleave.format.registry.RegistryException;
-import dev.samhb.interleave.search.DiagnosticInvariant;
 import dev.samhb.interleave.search.DfsExplorer;
+import dev.samhb.interleave.search.DiagnosticInvariant;
 import dev.samhb.interleave.search.TraceOutcome;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class SourcePropertyContractTest {
     private final SourceProgramLoader loader = new SourceProgramLoader();
@@ -25,8 +26,7 @@ class SourcePropertyContractTest {
     @ParameterizedTest
     @MethodSource("privateProperties")
     void rejectsPrivateReadsAtThePropertyKeyword(String timing, String expression) {
-        RegistryException failure = assertThrows(RegistryException.class,
-            () -> loader.load(model(timing, expression)));
+        RegistryException failure = assertThrows(RegistryException.class, () -> loader.load(model(timing, expression)));
         assertEquals("<source>:7:1: name: Properties cannot reference locals or tid", failure.getMessage());
     }
 
@@ -64,14 +64,16 @@ class SourcePropertyContractTest {
         var model = loader.load(source);
         var initial = model.program().initialConfiguration();
         assertTrue(initial.allTerminated());
-        DiagnosticInvariant property = assertInstanceOf(DiagnosticInvariant.class, model.invariant().orElseThrow());
+        DiagnosticInvariant property =
+                assertInstanceOf(DiagnosticInvariant.class, model.invariant().orElseThrow());
         FailureEvidence failure = property.failure(initial.state(), initial);
         assertNotNull(failure);
         assertEquals(FailureEvidence.Kind.INVARIANT, failure.kind());
         assertEquals(FailureEvidence.Phase.PROPERTY, failure.phase());
         SourceLocation expected = new SourceLocation("<source>", 7, startColumn, 7, endColumn);
         assertEquals(expected, failure.source());
-        var trace = new DfsExplorer().explore(model.program(), property).traces().getFirst();
+        var trace =
+                new DfsExplorer().explore(model.program(), property).traces().getFirst();
         assertEquals(TraceOutcome.VIOLATION, trace.outcome());
         assertNotNull(trace.failure());
         assertEquals(expected, trace.failure().source());
@@ -82,10 +84,17 @@ class SourcePropertyContractTest {
      * @return otherwise valid predicates whose private dependencies forbid global properties
      */
     private static Stream<Arguments> privateProperties() {
-        return Stream.of("always", "final").flatMap(timing -> Stream.of(
-            "local.ready", "tid == 0", "!local.ready", "local.ready && true", "true && local.ready",
-            "local.items[0] == 0", "values[local.index] == 0", "values[tid] == 0"
-        ).map(expression -> Arguments.of(timing, expression)));
+        return Stream.of("always", "final")
+                .flatMap(timing -> Stream.of(
+                                "local.ready",
+                                "tid == 0",
+                                "!local.ready",
+                                "local.ready && true",
+                                "true && local.ready",
+                                "local.items[0] == 0",
+                                "values[local.index] == 0",
+                                "values[tid] == 0")
+                        .map(expression -> Arguments.of(timing, expression)));
     }
 
     /**
@@ -96,7 +105,7 @@ class SourcePropertyContractTest {
      */
     private static String model(String timing, String expression) {
         return "program properties {\nshared int[] values = [0];\nlocal int[] items = [0];\n"
-            + "local int index = 0;\nlocal bool ready = false;\nthread 0 {}\ninvariant "
-            + timing + " (" + expression + ");\n}";
+                + "local int index = 0;\nlocal bool ready = false;\nthread 0 {}\ninvariant "
+                + timing + " (" + expression + ");\n}";
     }
 }

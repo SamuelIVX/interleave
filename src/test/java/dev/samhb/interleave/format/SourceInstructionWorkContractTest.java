@@ -1,10 +1,11 @@
 /** Conservative global/private instruction counts at the inclusive 64-action boundary. */
 package dev.samhb.interleave.format;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.format.registry.RegistryException;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class SourceInstructionWorkContractTest {
     private final SourceProgramLoader loader = new SourceProgramLoader();
@@ -23,12 +24,14 @@ class SourceInstructionWorkContractTest {
         private | if    | 1  | <source>:4:1: limit: Atomic internal instructions exceed 64
         private | while | 1  | <source>:4:1: limit: Atomic internal instructions exceed 64
         """)
-    void bothConsumersEnforceTheCompleteInstructionBudget(String scope, String control, int globalSteps, String diagnostic) {
+    void bothConsumersEnforceTheCompleteInstructionBudget(
+            String scope, String control, int globalSteps, String diagnostic) {
         boolean privateBody = scope.equals("private");
         var accepted = assertDoesNotThrow(() -> loader.load(source(privateBody, control, 0)));
-        assertEquals(globalSteps, accepted.program().threads().getFirst().steps().size());
-        RegistryException failure = assertThrows(RegistryException.class,
-            () -> loader.load(source(privateBody, control, 1)));
+        assertEquals(
+                globalSteps, accepted.program().threads().getFirst().steps().size());
+        RegistryException failure =
+                assertThrows(RegistryException.class, () -> loader.load(source(privateBody, control, 1)));
         assertEquals(diagnostic, failure.getMessage());
     }
 
@@ -46,7 +49,7 @@ class SourceInstructionWorkContractTest {
             case "while" -> "while (true) limit 1 { " + statement.repeat(62 + extra) + "}";
             default -> throw new IllegalArgumentException("Unknown fixture control: " + control);
         };
-        return "program steps {\nshared int counter = 0;\nthread 0 {\n"
-            + (privateBody ? "atomic {\n" : "") + body + "\n" + (privateBody ? "}\n" : "") + "}\n}";
+        return "program steps {\nshared int counter = 0;\nthread 0 {\n" + (privateBody ? "atomic {\n" : "") + body
+                + "\n" + (privateBody ? "}\n" : "") + "}\n}";
     }
 }

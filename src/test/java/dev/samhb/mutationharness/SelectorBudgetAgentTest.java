@@ -1,6 +1,9 @@
 /** Process checks of real selector instrumentation; kept outside PIT's application test filter. */
 package dev.samhb.mutationharness;
 
+import static java.lang.constant.ConstantDescs.*;
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.lang.classfile.*;
 import java.lang.classfile.instruction.BranchInstruction;
 import java.lang.classfile.instruction.InvokeInstruction;
@@ -13,8 +16,6 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import static java.lang.constant.ConstantDescs.*;
-import static org.junit.jupiter.api.Assertions.*;
 
 class SelectorBudgetAgentTest {
     /** Classpath-relative name of the actual selector definition used by the application. */
@@ -22,12 +23,14 @@ class SelectorBudgetAgentTest {
     /** Independent process output for a supported source selection. */
     private static final String SELECTION = "SELECTION [2]";
     /** Isolated class definitions and child-process output. */
-    @TempDir Path directory;
+    @TempDir
+    Path directory;
 
     /** The original selector returns the same literal selection with and without the agent.
      * @throws Exception if the child process cannot execute
      */
-    @Test void preservesRealSelection() throws Exception {
+    @Test
+    void preservesRealSelection() throws Exception {
         assertEquals(SELECTION, run(null, false, "selection").trim());
         assertEquals(SELECTION, run(null, true, "selection").trim());
     }
@@ -35,32 +38,37 @@ class SelectorBudgetAgentTest {
     /** The actual seen-skip negation fails its finite work assertion, without a time-based oracle.
      * @throws Exception if the class definition or child process cannot be prepared
      */
-    @Test void detectsActualNegatedSeenSkip() throws Exception {
+    @Test
+    void detectsActualNegatedSeenSkip() throws Exception {
         int[] changed = {0};
         ClassFile file = ClassFile.of();
-        byte[] mutated = file.transformClass(file.parse(selector()), ClassTransform.transformingMethodBodies(
-            method -> method.methodName().equalsString("component"),
-            CodeTransform.ofStateful(() -> new CodeTransform() {
-                /** Whether the next branch consumes the seen-owner membership read. */
-                private boolean seenRead;
-                /** Negates only the branch immediately following the boolean-array read.
-                 * @param code destination body
-                 * @param element original element
-                 */
-                @Override public void accept(CodeBuilder code, CodeElement element) {
-                    if (seenRead && element instanceof BranchInstruction branch) {
-                        assertEquals(Opcode.IFNE, branch.opcode());
-                        code.branch(Opcode.IFEQ, branch.target());
-                        seenRead = false;
-                        changed[0]++;
-                    } else {
-                        code.with(element);
-                        if (element instanceof Instruction instruction && instruction.opcode() == Opcode.BALOAD) {
-                            seenRead = true;
-                        }
-                    }
-                }
-            })));
+        byte[] mutated = file.transformClass(
+                file.parse(selector()),
+                ClassTransform.transformingMethodBodies(
+                        method -> method.methodName().equalsString("component"),
+                        CodeTransform.ofStateful(() -> new CodeTransform() {
+                            /** Whether the next branch consumes the seen-owner membership read. */
+                            private boolean seenRead;
+                            /** Negates only the branch immediately following the boolean-array read.
+                             * @param code destination body
+                             * @param element original element
+                             */
+                            @Override
+                            public void accept(CodeBuilder code, CodeElement element) {
+                                if (seenRead && element instanceof BranchInstruction branch) {
+                                    assertEquals(Opcode.IFNE, branch.opcode());
+                                    code.branch(Opcode.IFEQ, branch.target());
+                                    seenRead = false;
+                                    changed[0]++;
+                                } else {
+                                    code.with(element);
+                                    if (element instanceof Instruction instruction
+                                            && instruction.opcode() == Opcode.BALOAD) {
+                                        seenRead = true;
+                                    }
+                                }
+                            }
+                        })));
         assertEquals(1, changed[0]);
         assertEquals("BOUND_EXCEEDED", run(mutated, true, "bound").trim());
     }
@@ -68,26 +76,35 @@ class SelectorBudgetAgentTest {
     /** Missing method binding is rejected rather than silently yielding an unbounded selector.
      * @throws Exception if the original class cannot be read
      */
-    @Test void rejectsMissingMethod() throws Exception {
+    @Test
+    void rejectsMissingMethod() throws Exception {
         ClassFile file = ClassFile.of();
-        byte[] changed = file.transformClass(file.parse(selector()), ClassTransform.dropping(
-            element -> element instanceof MethodModel method && method.methodName().equalsString("component")));
+        byte[] changed = file.transformClass(
+                file.parse(selector()),
+                ClassTransform.dropping(element -> element instanceof MethodModel method
+                        && method.methodName().equalsString("component")));
         assertThrows(IllegalArgumentException.class, () -> SelectorBudgetAgent.instrument(changed, false));
     }
 
     /** A changed expansion call is rejected both by the transformer and by the actual agent JVM.
      * @throws Exception if the class definition or child process cannot be prepared
      */
-    @Test void rejectsMissingCheckpointAtClassLoad() throws Exception {
+    @Test
+    void rejectsMissingCheckpointAtClassLoad() throws Exception {
         ClassFile file = ClassFile.of();
-        byte[] changed = file.transformClass(file.parse(selector()), ClassTransform.transformingMethodBodies(
-            method -> method.methodName().equalsString("component"), (code, element) -> {
-                if (element instanceof InvokeInstruction invoke && invoke.owner().asInternalName().equals("java/util/List")
-                        && invoke.name().equalsString("add")) {
-                    code.invokeinterface(ClassDesc.of("java.util.List"), "contains",
-                        MethodTypeDesc.of(CD_boolean, CD_Object));
-                } else code.with(element);
-            }));
+        byte[] changed = file.transformClass(
+                file.parse(selector()),
+                ClassTransform.transformingMethodBodies(
+                        method -> method.methodName().equalsString("component"), (code, element) -> {
+                            if (element instanceof InvokeInstruction invoke
+                                    && invoke.owner().asInternalName().equals("java/util/List")
+                                    && invoke.name().equalsString("add")) {
+                                code.invokeinterface(
+                                        ClassDesc.of("java.util.List"),
+                                        "contains",
+                                        MethodTypeDesc.of(CD_boolean, CD_Object));
+                            } else code.with(element);
+                        }));
         assertThrows(IllegalArgumentException.class, () -> SelectorBudgetAgent.instrument(changed, false));
         AssertionError rejected = assertThrows(AssertionError.class, () -> run(changed, true, "selection"));
         assertTrue(rejected.getMessage().contains("ClassFormatError"), rejected.getMessage());
@@ -96,15 +113,19 @@ class SelectorBudgetAgentTest {
     /** PIT's single List.add-removal mutation remains executable, rather than becoming NON_VIABLE.
      * @throws Exception if the original class cannot be read
      */
-    @Test void acceptsRemovedCheckpointOnlyDuringRedefinition() throws Exception {
+    @Test
+    void acceptsRemovedCheckpointOnlyDuringRedefinition() throws Exception {
         ClassFile file = ClassFile.of();
-        byte[] removed = file.transformClass(file.parse(selector()), ClassTransform.transformingMethodBodies(
-            method -> method.methodName().equalsString("component"), (code, element) -> {
-                if (element instanceof InvokeInstruction invoke && invoke.owner().asInternalName().equals("java/util/List")
-                        && invoke.name().equalsString("add")) {
-                    code.pop2().iconst_0();
-                } else code.with(element);
-            }));
+        byte[] removed = file.transformClass(
+                file.parse(selector()),
+                ClassTransform.transformingMethodBodies(
+                        method -> method.methodName().equalsString("component"), (code, element) -> {
+                            if (element instanceof InvokeInstruction invoke
+                                    && invoke.owner().asInternalName().equals("java/util/List")
+                                    && invoke.name().equalsString("add")) {
+                                code.pop2().iconst_0();
+                            } else code.with(element);
+                        }));
         assertThrows(IllegalArgumentException.class, () -> SelectorBudgetAgent.instrument(removed, false));
         byte[] instrumented = SelectorBudgetAgent.instrument(removed, true);
         assertEquals(List.of(), file.verify(instrumented));
@@ -143,7 +164,10 @@ class SelectorBudgetAgentTest {
         command.add("dev.samhb.interleave.por.SelectorBudgetProbe");
         command.add(mode);
         Path output = Files.createTempFile(directory, "probe", ".log");
-        Process child = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(output.toFile()).start();
+        Process child = new ProcessBuilder(command)
+                .redirectErrorStream(true)
+                .redirectOutput(output.toFile())
+                .start();
         try {
             // Safety watchdog for broken harness startup, not the selector mutation's killing oracle.
             assertTrue(child.waitFor(15, TimeUnit.SECONDS), "Probe JVM did not terminate");

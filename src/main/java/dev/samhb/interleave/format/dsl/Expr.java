@@ -4,9 +4,15 @@ package dev.samhb.interleave.format.dsl;
 /**
  * Sealed expression AST for declarative DSL.
  */
-public sealed interface Expr permits
-        Expr.IntLit, Expr.BoolLit, Expr.VarRef, Expr.LocalRef,
-        Expr.ArrayAccess, Expr.TidRef, Expr.UnaryOp, Expr.BinaryOp {
+public sealed interface Expr
+        permits Expr.IntLit,
+                Expr.BoolLit,
+                Expr.VarRef,
+                Expr.LocalRef,
+                Expr.ArrayAccess,
+                Expr.TidRef,
+                Expr.UnaryOp,
+                Expr.BinaryOp {
 
     /**
      * Integer literal.
@@ -64,7 +70,11 @@ public sealed interface Expr permits
      * @return node count
      */
     static int nodeCount(Expr e) {
-        if (e instanceof IntLit || e instanceof BoolLit || e instanceof VarRef || e instanceof LocalRef || e instanceof TidRef) return 1;
+        if (e instanceof IntLit
+                || e instanceof BoolLit
+                || e instanceof VarRef
+                || e instanceof LocalRef
+                || e instanceof TidRef) return 1;
         if (e instanceof ArrayAccess a) return 1 + nodeCount(a.index());
         if (e instanceof UnaryOp u) return 1 + nodeCount(u.operand());
         if (e instanceof BinaryOp b) return 1 + nodeCount(b.left()) + nodeCount(b.right());
@@ -78,7 +88,11 @@ public sealed interface Expr permits
      * @return depth
      */
     static int depth(Expr e) {
-        if (e instanceof IntLit || e instanceof BoolLit || e instanceof VarRef || e instanceof LocalRef || e instanceof TidRef) return 1;
+        if (e instanceof IntLit
+                || e instanceof BoolLit
+                || e instanceof VarRef
+                || e instanceof LocalRef
+                || e instanceof TidRef) return 1;
         if (e instanceof ArrayAccess a) return 1 + depth(a.index());
         if (e instanceof UnaryOp u) return 1 + depth(u.operand());
         if (e instanceof BinaryOp b) return 1 + Math.max(depth(b.left()), depth(b.right()));

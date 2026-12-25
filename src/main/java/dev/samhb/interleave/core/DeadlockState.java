@@ -29,7 +29,7 @@ public final class DeadlockState implements SharedState {
      * @return new modeled value with the supplied initial values
      */
     public static DeadlockState of(boolean t0Wants, boolean t1Wants) {
-        return of(new boolean[]{t0Wants, t1Wants});
+        return of(new boolean[] {t0Wants, t1Wants});
     }
 
     /**

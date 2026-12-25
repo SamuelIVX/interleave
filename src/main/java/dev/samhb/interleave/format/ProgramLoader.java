@@ -2,22 +2,21 @@
 package dev.samhb.interleave.format;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import dev.samhb.interleave.bugs.BenchmarkProgram;
-import dev.samhb.interleave.core.Program;
 import dev.samhb.interleave.core.ModelThread;
-import dev.samhb.interleave.search.Invariant;
+import dev.samhb.interleave.core.Program;
 import dev.samhb.interleave.core.SharedState;
 import dev.samhb.interleave.core.Step;
 import dev.samhb.interleave.format.model.ProgramDefinition;
 import dev.samhb.interleave.format.model.ThreadDefinition;
-import dev.samhb.interleave.format.registry.RegistryException;
-import dev.samhb.interleave.format.registry.LoaderConfig;
-import dev.samhb.interleave.format.registry.StepRegistry;
-import dev.samhb.interleave.format.registry.StateRegistry;
 import dev.samhb.interleave.format.registry.InvariantRegistry;
-import com.google.gson.JsonObject;
-
+import dev.samhb.interleave.format.registry.LoaderConfig;
+import dev.samhb.interleave.format.registry.RegistryException;
+import dev.samhb.interleave.format.registry.StateRegistry;
+import dev.samhb.interleave.format.registry.StepRegistry;
+import dev.samhb.interleave.search.Invariant;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -170,14 +169,10 @@ public final class ProgramLoader {
             }
             Integer threadId = td.id();
             if (threadId == null) {
-                throw new RegistryException(
-                    "Thread at index " + i + " is missing required 'id' field"
-                );
+                throw new RegistryException("Thread at index " + i + " is missing required 'id' field");
             }
             if (threadId != i) {
-                throw new RegistryException(
-                    "Thread ID at index " + i + " must be " + i + ", got " + threadId
-                );
+                throw new RegistryException("Thread ID at index " + i + " must be " + i + ", got " + threadId);
             }
             if (td.steps() == null || td.steps().isEmpty()) {
                 throw new RegistryException("Thread " + i + " must have at least one step");
@@ -202,7 +197,8 @@ public final class ProgramLoader {
         if (def.state().get("type") == null || def.state().get("type").isJsonNull()) {
             throw new RegistryException("State 'type' field is required");
         }
-        if (!def.state().get("type").isJsonPrimitive() || !def.state().get("type").getAsJsonPrimitive().isString()) {
+        if (!def.state().get("type").isJsonPrimitive()
+                || !def.state().get("type").getAsJsonPrimitive().isString()) {
             throw new RegistryException("State 'type' must be a string");
         }
 
@@ -216,7 +212,8 @@ public final class ProgramLoader {
                 if (stepJson.get("type") == null || stepJson.get("type").isJsonNull()) {
                     throw new RegistryException("Step is missing required 'type' field");
                 }
-                if (!stepJson.get("type").isJsonPrimitive() || !stepJson.get("type").getAsJsonPrimitive().isString()) {
+                if (!stepJson.get("type").isJsonPrimitive()
+                        || !stepJson.get("type").getAsJsonPrimitive().isString()) {
                     throw new RegistryException("Step 'type' must be a string");
                 }
                 String stepType = stepJson.get("type").getAsString();
@@ -231,11 +228,10 @@ public final class ProgramLoader {
                 if (stepJson.has("other")) {
                     int other = stepJson.get("other").getAsInt();
                     if (other < 0 || other >= threadCount) {
-                        throw new RegistryException(
-                            "Parameter 'other' for step type '" + stepJson.get("type").getAsString() +
-                            "' is " + other + " but must be in range [0, " + (threadCount - 1) + "] " +
-                            "(thread " + threadDef.id() + ")"
-                        );
+                        throw new RegistryException("Parameter 'other' for step type '"
+                                + stepJson.get("type").getAsString() + "' is "
+                                + other + " but must be in range [0, " + (threadCount - 1) + "] " + "(thread "
+                                + threadDef.id() + ")");
                     }
                 }
             }
@@ -256,39 +252,44 @@ public final class ProgramLoader {
         // Load invariant if present
         Invariant invariant = null;
         if (def.invariant() != null) {
-            if (def.invariant().has("expr")) throw new RegistryException("Use invariant.type in format \"typed\"; invariant.expr is for format \"declarative\" at invariant.expr");
-            if (def.invariant().has("all")) throw new RegistryException("Use invariant.type in format \"typed\"; invariant.all is for format \"declarative\" at invariant.all");
-            if (def.invariant().has("when")) throw new RegistryException("Use invariant.type in format \"typed\"; invariant.when is for format \"declarative\" at invariant.when");
-            if (def.invariant().get("type") == null || def.invariant().get("type").isJsonNull()) {
+            if (def.invariant().has("expr"))
+                throw new RegistryException(
+                        "Use invariant.type in format \"typed\"; invariant.expr is for format \"declarative\" at invariant.expr");
+            if (def.invariant().has("all"))
+                throw new RegistryException(
+                        "Use invariant.type in format \"typed\"; invariant.all is for format \"declarative\" at invariant.all");
+            if (def.invariant().has("when"))
+                throw new RegistryException(
+                        "Use invariant.type in format \"typed\"; invariant.when is for format \"declarative\" at invariant.when");
+            if (def.invariant().get("type") == null
+                    || def.invariant().get("type").isJsonNull()) {
                 throw new RegistryException("Invariant 'type' field is required");
             }
-            if (!def.invariant().get("type").isJsonPrimitive() || !def.invariant().get("type").getAsJsonPrimitive().isString()) {
+            if (!def.invariant().get("type").isJsonPrimitive()
+                    || !def.invariant().get("type").getAsJsonPrimitive().isString()) {
                 throw new RegistryException("Invariant 'type' must be a string");
             }
             String invariantType = def.invariant().get("type").getAsString();
-            invariantRegistry.validateCompatibility(invariantType, def.state().get("type").getAsString());
+            invariantRegistry.validateCompatibility(
+                    invariantType, def.state().get("type").getAsString());
 
             // mutual_exclusion_peterson requires at least two threads
             if ("mutual_exclusion_peterson".equals(invariantType)) {
                 if (threadDefs.size() < 2) {
-                    throw new RegistryException(
-                        "Invariant 'mutual_exclusion_peterson' requires at least two threads"
-                    );
+                    throw new RegistryException("Invariant 'mutual_exclusion_peterson' requires at least two threads");
                 }
                 JsonObject invJson = def.invariant();
                 if (invJson.has("cs_pcs")) {
                     if (invJson.get("cs_pcs").isJsonArray()) {
                         int csPcsLen = invJson.getAsJsonArray("cs_pcs").size();
                         if (csPcsLen != threadDefs.size()) {
-                            throw new RegistryException(
-                                "Invariant 'cs_pcs' length (" + csPcsLen + ") must match thread count (" + threadDefs.size() + ")"
-                            );
+                            throw new RegistryException("Invariant 'cs_pcs' length (" + csPcsLen
+                                    + ") must match thread count (" + threadDefs.size() + ")");
                         }
                     }
                 } else if (threadDefs.size() != 2) {
                     throw new RegistryException(
-                        "Invariant 'mutual_exclusion_peterson' requires two threads when using thread0_cs_pc/thread1_cs_pc; use 'cs_pcs' for N threads"
-                    );
+                            "Invariant 'mutual_exclusion_peterson' requires two threads when using thread0_cs_pc/thread1_cs_pc; use 'cs_pcs' for N threads");
                 }
             }
 
@@ -301,8 +302,7 @@ public final class ProgramLoader {
             String v = expectedVerdict.toUpperCase(Locale.ROOT);
             if (!v.equals("PASS") && !v.equals("VIOLATION") && !v.equals("DEADLOCK")) {
                 throw new RegistryException(
-                    "Invalid expected_verdict '" + expectedVerdict + "'. Must be PASS, VIOLATION, or DEADLOCK."
-                );
+                        "Invalid expected_verdict '" + expectedVerdict + "'. Must be PASS, VIOLATION, or DEADLOCK.");
             }
             expectedVerdict = v;
         }

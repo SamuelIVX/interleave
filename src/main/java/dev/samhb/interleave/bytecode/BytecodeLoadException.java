@@ -29,10 +29,13 @@ public final class BytecodeLoadException extends IllegalArgumentException {
     }
     /** Returns the stable diagnostic family, such as INPUT, MALFORMED, UNSUPPORTED or LIMIT.
      * @return diagnostic category */
-    public String category(){return category;}
+    public String category() {
+        return category;
+    }
 
     /** Returns the actual interpreted location when available, without inventing a source span.
      * @return bytecode location, or null for file/class-level diagnostics */
-    public BytecodeLocation location(){return location;}
-
+    public BytecodeLocation location() {
+        return location;
+    }
 }

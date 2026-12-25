@@ -9,7 +9,8 @@ import com.google.gson.Strictness;
 /** Parses the emitted payload rather than treating matching substrings as valid JSON. */
 public final class JsonAssertions {
     /** Immutable parser configuration; Gson instances support concurrent calls. */
-    private static final Gson STRICT = new GsonBuilder().setStrictness(Strictness.STRICT).create();
+    private static final Gson STRICT =
+            new GsonBuilder().setStrictness(Strictness.STRICT).create();
 
     /** Prevents instantiation of this assertion helper. */
     private JsonAssertions() {}

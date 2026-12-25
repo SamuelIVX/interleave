@@ -27,7 +27,8 @@ public final class ExecutionDriver {
     public Configuration run(Program program, Schedule schedule) {
         if (program.isSource()) {
             ScheduleExecution result = runDetailed(program, schedule, null);
-            if (result.kind() == ScheduleExecution.Kind.VIOLATION || result.kind() == ScheduleExecution.Kind.INCOMPLETE) {
+            if (result.kind() == ScheduleExecution.Kind.VIOLATION
+                    || result.kind() == ScheduleExecution.Kind.INCOMPLETE) {
                 throw new SourceExecutionException(result);
             }
             return result.configuration();
@@ -40,9 +41,7 @@ public final class ExecutionDriver {
             }
 
             if (!config.enabledThreadIds().contains(threadId)) {
-                throw new IllegalScheduleException(
-                    "Thread " + threadId + " is not enabled in current configuration"
-                );
+                throw new IllegalScheduleException("Thread " + threadId + " is not enabled in current configuration");
             }
 
             ModelThread thread = program.threads().get(threadId);
@@ -72,17 +71,30 @@ public final class ExecutionDriver {
         states.add(StateSnapshotExtractor.extract(config.state()));
         int position = 0;
         while (true) {
-            TraceOutcome terminal = invariant != null && !invariant.holds(config.state(), config) ? TraceOutcome.VIOLATION
-                : config.allTerminated() ? TraceOutcome.COMPLETED : config.isDeadlockCandidate() ? TraceOutcome.DEADLOCK : null;
-            if (terminal != null) return detailedResult(program, config, ids, outcomes, states, terminal, invariant, null);
+            TraceOutcome terminal = invariant != null && !invariant.holds(config.state(), config)
+                    ? TraceOutcome.VIOLATION
+                    : config.allTerminated()
+                            ? TraceOutcome.COMPLETED
+                            : config.isDeadlockCandidate() ? TraceOutcome.DEADLOCK : null;
+            if (terminal != null)
+                return detailedResult(program, config, ids, outcomes, states, terminal, invariant, null);
             if (position == schedule.threadIds().size()) {
                 return new ScheduleExecution(config, null, ScheduleExecution.Kind.PREFIX, ids, outcomes, states);
             }
             int id = schedule.threadIds().get(position++);
-            if (!config.enabledThreadIds().contains(id)) throw new IllegalScheduleException("Thread " + id + " is not enabled");
+            if (!config.enabledThreadIds().contains(id))
+                throw new IllegalScheduleException("Thread " + id + " is not enabled");
             StepTransition transition = TransitionExecutor.execute(program, config, id);
             if (transition.cutoff() != null) {
-                return detailedResult(program, config, ids, outcomes, states, TraceOutcome.INCOMPLETE, invariant, transition.cutoff());
+                return detailedResult(
+                        program,
+                        config,
+                        ids,
+                        outcomes,
+                        states,
+                        TraceOutcome.INCOMPLETE,
+                        invariant,
+                        transition.cutoff());
             }
             ids.add(id);
             outcomes.add(transition.outcome());
@@ -106,10 +118,17 @@ public final class ExecutionDriver {
      * @param cutoff separate omitted-action witness, or null
      * @return immutable terminal execution with freshly derived trace identity
      */
-    private static ScheduleExecution detailedResult(Program program, Configuration config, List<Integer> ids,
-            List<StepOutcome> outcomes, List<StateSnapshot> states, TraceOutcome terminal, Invariant invariant,
+    private static ScheduleExecution detailedResult(
+            Program program,
+            Configuration config,
+            List<Integer> ids,
+            List<StepOutcome> outcomes,
+            List<StateSnapshot> states,
+            TraceOutcome terminal,
+            Invariant invariant,
             CutoffEvidence cutoff) {
         Trace trace = Trace.create(program, ids, outcomes, terminal, invariant, cutoff);
-        return new ScheduleExecution(config, trace, ScheduleExecution.Kind.valueOf(terminal.name()), ids, outcomes, states);
+        return new ScheduleExecution(
+                config, trace, ScheduleExecution.Kind.valueOf(terminal.name()), ids, outcomes, states);
     }
 }

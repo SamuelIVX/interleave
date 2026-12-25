@@ -6,9 +6,9 @@ import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.format.dsl.DynamicState;
 import dev.samhb.interleave.format.dsl.SourceSymmetry;
 import dev.samhb.interleave.state.ThreadSymmetryCanonicalizer;
-import java.util.*;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.*;
 
 /** Program-sized metadata only; contains no visited positions or mutable membership. */
 final class SymmetryRunContext {
@@ -53,7 +53,8 @@ final class SymmetryRunContext {
             for (var group : groups) {
                 for (int owner : group) {
                     if (!partitions.get(group.getFirst()).equals(partitions.get(owner))) {
-                        throw new IllegalArgumentException("Symmetry DPOR requires matching instruction-alias partitions within each group");
+                        throw new IllegalArgumentException(
+                                "Symmetry DPOR requires matching instruction-alias partitions within each group");
                     }
                 }
             }
@@ -87,8 +88,12 @@ final class SymmetryRunContext {
      */
     byte[] valueBytes(Configuration config) {
         byte[] orbit = position(config).key().getBytes(StandardCharsets.UTF_8);
-        return ByteBuffer.allocate(6 + orbit.length).put((byte) 1).put((byte) 1)
-                .putInt(orbit.length).put(orbit).array();
+        return ByteBuffer.allocate(6 + orbit.length)
+                .put((byte) 1)
+                .put((byte) 1)
+                .putInt(orbit.length)
+                .put(orbit)
+                .array();
     }
 
     /** Encodes one complete CBS product; the final four bytes hold its cost.
@@ -99,9 +104,14 @@ final class SymmetryRunContext {
      * @throws IllegalArgumentException if last owner is invalid
      */
     byte[] costBytes(Configuration config, int lastThreadId, int cost) {
-        byte[] orbit = costKey(config,lastThreadId).getBytes(StandardCharsets.UTF_8);
-        return ByteBuffer.allocate(10 + orbit.length).put((byte)1).put((byte)2)
-            .putInt(orbit.length).put(orbit).putInt(cost).array();
+        byte[] orbit = costKey(config, lastThreadId).getBytes(StandardCharsets.UTF_8);
+        return ByteBuffer.allocate(10 + orbit.length)
+                .put((byte) 1)
+                .put((byte) 2)
+                .putInt(orbit.length)
+                .put(orbit)
+                .putInt(cost)
+                .array();
     }
 
     /** Maps last owner with the same frames for existing exact CBS membership.
@@ -111,7 +121,9 @@ final class SymmetryRunContext {
      * @throws IllegalArgumentException if last owner is invalid
      */
     String costKey(Configuration config, int lastThreadId) {
-        return canonicalizer.canonicalize((DynamicState) config.state(), config.programCounters(), lastThreadId).key();
+        return canonicalizer
+                .canonicalize((DynamicState) config.state(), config.programCounters(), lastThreadId)
+                .key();
     }
 
     /** Freezes mapped DPOR sleepers using their first original instruction occurrence.
@@ -141,12 +153,16 @@ final class SymmetryRunContext {
      * @throws IllegalArgumentException for a non-DPOR binding or any foreign owner/action
      */
     byte[] sleepBytes(Configuration config, Set<Map.Entry<Integer, Step>> sleeping) {
-        var product = sleepContext(config,sleeping);
+        var product = sleepContext(config, sleeping);
         byte[] orbit = product.key().getBytes(StandardCharsets.UTF_8);
         var tokens = new ArrayList<>(product.tokens());
         tokens.sort(Comparator.comparingInt(SleepingAction::owner).thenComparingInt(SleepingAction::pc));
         var encoded = ByteBuffer.allocate(10 + orbit.length + 8 * tokens.size())
-            .put((byte)1).put((byte)3).putInt(orbit.length).put(orbit).putInt(tokens.size());
+                .put((byte) 1)
+                .put((byte) 3)
+                .putInt(orbit.length)
+                .put(orbit)
+                .putInt(tokens.size());
         for (var token : tokens) encoded.putInt(token.owner()).putInt(token.pc());
         return encoded.array();
     }

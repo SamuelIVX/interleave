@@ -1,6 +1,9 @@
 /** Bytecode reports preserve precision, measured data and replayable evidence. */
 package dev.samhb.interleave.report;
 
+import static dev.samhb.interleave.testsupport.JsonAssertions.parseObject;
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.*;
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.bytecode.BytecodeFixtures;
@@ -12,8 +15,6 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import static dev.samhb.interleave.testsupport.JsonAssertions.parseObject;
-import static org.junit.jupiter.api.Assertions.*;
 
 class BytecodeReportTest {
     /** Loads one terminating actor with a backward edge that forces DPOR fallback.
@@ -34,12 +35,15 @@ class BytecodeReportTest {
     /** Empty selections cannot silently produce empty reports. A single actor exhausts K=0.
      * @param directory compiler workspace
      * @throws Exception on fixture failure */
-    @Test void selectedSearches(@TempDir Path directory) throws Exception {
+    @Test
+    void selectedSearches(@TempDir Path directory) throws Exception {
         var program = model(directory);
-        assertThrows(IllegalArgumentException.class,
-            () -> new BenchmarkHarness(128, 2, Set.of(), Set.of("DFS")).runBytecode(program));
-        assertThrows(IllegalArgumentException.class,
-            () -> new BenchmarkHarness(128, 2, Set.of(StoreType.EXACT), Set.of()).runBytecode(program));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new BenchmarkHarness(128, 2, Set.of(), Set.of("DFS")).runBytecode(program));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new BenchmarkHarness(128, 2, Set.of(StoreType.EXACT), Set.of()).runBytecode(program));
         var harness = new BenchmarkHarness(128, 2, Set.of(StoreType.EXACT), Set.of("CONTEXT_BOUNDED"), 3, true);
         var row = assertDoesNotThrow(() -> harness.runBytecode(program).getFirst());
         assertEquals(0, row.preemptionsUsed());
@@ -49,7 +53,8 @@ class BytecodeReportTest {
     /** Row metrics come from the captured run, even when no schedule was retained.
      * @param directory compiler workspace
      * @throws Exception on fixture failure */
-    @Test void ownedMetrics(@TempDir Path directory) throws Exception {
+    @Test
+    void ownedMetrics(@TempDir Path directory) throws Exception {
         var program = model(directory);
         var identity = InterleaveRunner.builder().build().runBytecode(program).bytecodeIdentity();
         var run = new TestResult(Strategy.DFS, 19, 37, 53, List.of(), List.of(), List.of(), false);
@@ -67,7 +72,8 @@ class BytecodeReportTest {
         assertEquals(List.of(), row.states());
         assertEquals(List.of(), row.incompleteTraces());
         assertEquals(List.of(), row.incompleteStates());
-        assertTrue(assertDoesNotThrow(() -> new SoundnessAttestation(List.of(row), List.of())).isSound());
+        assertTrue(assertDoesNotThrow(() -> new SoundnessAttestation(List.of(row), List.of()))
+                .isSound());
 
         var exact = new TestResult.BytecodeStorage(identity, 0, 0, 0);
         var stopped = new TestResult(Strategy.DFS, 1, 0, -17, List.of(), List.of(), List.of(), true);
@@ -83,7 +89,8 @@ class BytecodeReportTest {
     /** Both failure buckets must be replayed against their own program.
      * @param directory compiler workspace
      * @throws Exception on fixture failure */
-    @Test void invalidEvidenceFailsAttestation(@TempDir Path directory) throws Exception {
+    @Test
+    void invalidEvidenceFailsAttestation(@TempDir Path directory) throws Exception {
         var program = model(directory);
         var run = InterleaveRunner.builder().build().runBytecode(program);
         var original = run.completedTraces().getFirst();
@@ -92,21 +99,30 @@ class BytecodeReportTest {
         assertNotEquals(original.states().getFirst(), states.getFirst());
         var invalid = original.withStates(states);
         for (boolean deadlock : List.of(false, true)) {
-            var bad = new TestResult(Strategy.DFS, 1, 0, 0,
-                deadlock ? List.of() : List.of(invalid), deadlock ? List.of(invalid) : List.of(), List.of(), false)
-                .withBytecodeStorage(run.bytecodeStorage());
+            var bad = new TestResult(
+                            Strategy.DFS,
+                            1,
+                            0,
+                            0,
+                            deadlock ? List.of() : List.of(invalid),
+                            deadlock ? List.of(invalid) : List.of(),
+                            List.of(),
+                            false)
+                    .withBytecodeStorage(run.bytecodeStorage());
             var row = new BenchmarkResult(program, bad);
             var attestation = assertDoesNotThrow(() -> new SoundnessAttestation(List.of(row), List.of()));
             assertFalse(attestation.isSound());
-            assertEquals("BYTECODE replay failed for Fixture: Bytecode state/monitor/frame snapshot mismatch at boundary 0",
-                attestation.failureReason());
+            assertEquals(
+                    "BYTECODE replay failed for Fixture: Bytecode state/monitor/frame snapshot mismatch at boundary 0",
+                    attestation.failureReason());
         }
     }
 
     /** Reports embed the original run, retain fallback provenance and isolate legacy name collisions.
      * @param directory compiler workspace
      * @throws Exception on fixture failure */
-    @Test void fallbackReport(@TempDir Path directory) throws Exception {
+    @Test
+    void fallbackReport(@TempDir Path directory) throws Exception {
         var program = model(directory);
         var rows = new BenchmarkHarness(128, 2, Set.of(StoreType.EXACT), Set.of("DPOR", "DFS")).runBytecode(program);
         var legacy = new BenchmarkProgram("Fixture", TestPrograms.independentFlags(), "VIOLATION");
@@ -116,13 +132,15 @@ class BytecodeReportTest {
         assertTrue(report.get("soundness").getAsBoolean());
         var entries = report.getAsJsonArray("benchmarks");
         assertEquals(2, entries.size());
-        assertEquals(new com.google.gson.JsonPrimitive("Fixture"), entries.get(0).getAsJsonObject().get("bug"));
+        assertEquals(
+                new com.google.gson.JsonPrimitive("Fixture"),
+                entries.get(0).getAsJsonObject().get("bug"));
         var markdown = assertDoesNotThrow(writer::writeMarkdown);
         var run = rows.getLast().bytecodeResult();
         var id = run.bytecodeIdentity();
         assertTrue(id.fallbackReason().startsWith("CYCLIC_OR_BACKWARD_CONTROL_FLOW"));
         assertTrue(markdown.contains("Artifact: `" + id.artifactDigest() + "` · profile `" + id.profileVersion()
-            + "` · requested/effective DPOR → DFS · fallback " + id.fallbackReason() + " · EXACT · PASS\n"));
+                + "` · requested/effective DPOR → DFS · fallback " + id.fallbackReason() + " · EXACT · PASS\n"));
         assertTrue(markdown.contains("requested/effective DFS → DFS · EXACT · PASS\n"));
         assertTrue(markdown.contains("```json\n" + run.toJson() + "\n```\n"));
     }

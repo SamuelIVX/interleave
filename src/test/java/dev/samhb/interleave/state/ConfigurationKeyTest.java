@@ -1,25 +1,24 @@
 /** Tests the shared configuration-key interface independently of diagnostic text and object identity. */
 package dev.samhb.interleave.state;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import dev.samhb.interleave.core.Configuration;
 import dev.samhb.interleave.core.DclState;
 import dev.samhb.interleave.core.PetersonState;
 import dev.samhb.interleave.core.SharedState;
+import java.io.DataOutput;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import java.io.DataOutput;
-import java.io.IOException;
-import java.util.List;
-import java.util.HashMap;
-import java.util.Map;
-
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConfigurationKeyTest {
     private final CanonicalEncoder encoder = new CanonicalEncoder();
@@ -30,8 +29,10 @@ class ConfigurationKeyTest {
         Configuration first = Configuration.initial(new IntState(7), List.of());
         Configuration second = Configuration.initial(new OtherIntState(7), List.of());
 
-        assertArrayEquals(encoder.encode(first.state()), encoder.encode(second.state()),
-            "the fixture must isolate state type, not payload differences");
+        assertArrayEquals(
+                encoder.encode(first.state()),
+                encoder.encode(second.state()),
+                "the fixture must isolate state type, not payload differences");
         assertNotEquals(encoder.configurationKey(first), encoder.configurationKey(second));
     }
 
@@ -117,8 +118,8 @@ class ConfigurationKeyTest {
         assertNotEquals(before, after, "a later call reads current values rather than a cached key");
         assertEquals("before mutation", saved.get(before));
         assertFalse(saved.containsKey(after));
-        assertEquals(before, encoder.configurationKey(
-            Configuration.initial(PetersonState.of(false, false, 0), List.of())));
+        assertEquals(
+                before, encoder.configurationKey(Configuration.initial(PetersonState.of(false, false, 0), List.of())));
     }
 
     /** A state domain with a single integer payload. */

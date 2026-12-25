@@ -39,9 +39,14 @@ public final class SourceProgramLoader {
     public BenchmarkProgram loadFromFile(Path path) {
         try (var input = Files.newInputStream(path)) {
             byte[] bytes = input.readNBytes(MAX_SOURCE_BYTES + 1);
-            if (bytes.length > MAX_SOURCE_BYTES) throw new RegistryException(path + ":1:1: limit: Source exceeds 1048576 UTF-8 bytes");
-            String source = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();
+            if (bytes.length > MAX_SOURCE_BYTES)
+                throw new RegistryException(path + ":1:1: limit: Source exceeds 1048576 UTF-8 bytes");
+            String source = StandardCharsets.UTF_8
+                    .newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes))
+                    .toString();
             return compile(source, path.toString());
         } catch (CharacterCodingException e) {
             throw new RegistryException(path + ":1:1: io: Invalid UTF-8", e);
@@ -58,11 +63,16 @@ public final class SourceProgramLoader {
      */
     private static BenchmarkProgram compile(String source, String name) {
         if (source == null) throw new RegistryException(name + ":1:1: syntax: Source is null");
-        if (source.length() > MAX_SOURCE_BYTES) throw new RegistryException(name + ":1:1: limit: Source exceeds 1048576 UTF-8 bytes");
+        if (source.length() > MAX_SOURCE_BYTES)
+            throw new RegistryException(name + ":1:1: limit: Source exceeds 1048576 UTF-8 bytes");
         try {
-            int bytes = StandardCharsets.UTF_8.newEncoder().onMalformedInput(CodingErrorAction.REPORT)
-                .encode(java.nio.CharBuffer.wrap(source)).remaining();
-            if (bytes > MAX_SOURCE_BYTES) throw new RegistryException(name + ":1:1: limit: Source exceeds 1048576 UTF-8 bytes");
+            int bytes = StandardCharsets.UTF_8
+                    .newEncoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .encode(java.nio.CharBuffer.wrap(source))
+                    .remaining();
+            if (bytes > MAX_SOURCE_BYTES)
+                throw new RegistryException(name + ":1:1: limit: Source exceeds 1048576 UTF-8 bytes");
         } catch (CharacterCodingException e) {
             throw new RegistryException(name + ":1:1: syntax: Invalid Unicode source", e);
         }

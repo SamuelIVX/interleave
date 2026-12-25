@@ -21,11 +21,7 @@ public final class ReadSnapshotStep implements Step {
     /** {@inheritDoc} */
     @Override
     public Set<MemoryLocation> reads() {
-        return Set.of(
-            MemoryLocation.of("high"),
-            MemoryLocation.of("low"),
-            MemoryLocation.of("control")
-        );
+        return Set.of(MemoryLocation.of("high"), MemoryLocation.of("low"), MemoryLocation.of("control"));
     }
 
     /**
@@ -34,8 +30,11 @@ public final class ReadSnapshotStep implements Step {
      */
     @Override
     public Set<MemoryLocation> writes() {
-        return Set.of(MemoryLocation.of("control"), MemoryLocation.of("observedHigh"),
-            MemoryLocation.of("observedLow"), MemoryLocation.of("hasObservation"));
+        return Set.of(
+                MemoryLocation.of("control"),
+                MemoryLocation.of("observedHigh"),
+                MemoryLocation.of("observedLow"),
+                MemoryLocation.of("hasObservation"));
     }
 
     /** {@inheritDoc} */

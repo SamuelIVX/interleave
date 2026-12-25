@@ -48,9 +48,8 @@ public interface StateStore {
      * @throws UnsupportedOperationException if this store is not preemption-aware
      */
     default boolean isVisited(Configuration config, int lastThreadId, int preemptions) {
-        throw new UnsupportedOperationException(
-            "StateStore does not support preemption-aware visited checks. "
-            + "Use HashingStateStore or BitstateStore for context-bounded search.");
+        throw new UnsupportedOperationException("StateStore does not support preemption-aware visited checks. "
+                + "Use HashingStateStore or BitstateStore for context-bounded search.");
     }
 
     /**
@@ -64,9 +63,8 @@ public interface StateStore {
      * @throws UnsupportedOperationException if this store is not preemption-aware
      */
     default void markVisited(Configuration config, int lastThreadId, int preemptions) {
-        throw new UnsupportedOperationException(
-            "StateStore does not support preemption-aware visited marking. "
-            + "Use HashingStateStore or BitstateStore for context-bounded search.");
+        throw new UnsupportedOperationException("StateStore does not support preemption-aware visited marking. "
+                + "Use HashingStateStore or BitstateStore for context-bounded search.");
     }
 
     /**

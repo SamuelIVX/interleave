@@ -60,8 +60,10 @@ public final class Program {
         if (sourceDigest != null && !sourceDigest.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException("Invalid source digest");
         }
-        if (sourceDigest != null && this.threads.stream().flatMap(thread -> thread.steps().stream())
-                .anyMatch(step -> !(step instanceof SourceStep))) {
+        if (sourceDigest != null
+                && this.threads.stream()
+                        .flatMap(thread -> thread.steps().stream())
+                        .anyMatch(step -> !(step instanceof SourceStep))) {
             throw new IllegalArgumentException("Source digest requires SourceStep instructions");
         }
         this.sourceDigest = sourceDigest;
@@ -73,24 +75,32 @@ public final class Program {
      * @return runtime class of the privately stored initial state
      * @throws NullPointerException if a broken caller-supplied deepCopy returned null
      */
-    public Class<? extends SharedState> initialStateType() { return initialState.getClass(); }
+    public Class<? extends SharedState> initialStateType() {
+        return initialState.getClass();
+    }
 
     /** Returns the constructor input's type without retaining or invoking that input object.
      * Checked integrations can reject custom adapters even when their first copy returns a trusted type.
      * This complements {@link #initialStateType()}, which describes the retained snapshot.
      * @return runtime class of the original non-null constructor argument
      */
-    public Class<? extends SharedState> initialStateInputType() { return initialStateInputType; }
+    public Class<? extends SharedState> initialStateInputType() {
+        return initialStateInputType;
+    }
 
     /** Returns source fingerprint, or null for a legacy Java/JSON model.
      * @return source fingerprint, or null for a legacy Java/JSON model
      */
-    public String sourceDigest() { return sourceDigest; }
+    public String sourceDigest() {
+        return sourceDigest;
+    }
 
     /** Returns whether source execution/reporting semantics apply.
      * @return whether source execution/reporting semantics apply
      */
-    public boolean isSource() { return sourceDigest != null; }
+    public boolean isSource() {
+        return sourceDigest != null;
+    }
 
     /**
      * Returns the starting configuration, with every thread's program counter at zero.

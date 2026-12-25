@@ -1,6 +1,8 @@
 /** Deadline boundary checks with a controlled clock and real explorers, never sleeps. */
 package dev.samhb.interleave;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.search.StateStore;
 import dev.samhb.interleave.state.HashingStateStore;
@@ -12,7 +14,6 @@ import java.util.function.ToLongFunction;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 /** Drives elapsed time from visited positions independently of wall-clock scheduling. */
 class InterleaveRunnerTimeLimitTest {
@@ -28,8 +29,11 @@ class InterleaveRunnerTimeLimitTest {
     void positiveDeadlineStopsAtAndAboveTheBoundary(Strategy strategy) {
         for (long elapsed : new long[] {9, 10, 11}) {
             AtomicLong clock = new AtomicLong(EPOCH);
-            InterleaveRunner runner = runner(strategy, Duration.ofMillis(10), clock,
-                config -> config.programCounters().getFirst() == 0 ? 0 : elapsed);
+            InterleaveRunner runner = runner(
+                    strategy,
+                    Duration.ofMillis(10),
+                    clock,
+                    config -> config.programCounters().getFirst() == 0 ? 0 : elapsed);
             TestResult result = runner.run(twoSteps(), clock::get);
             assertEquals(elapsed >= 10, result.limitExceeded(), strategy + " at " + elapsed);
             assertEquals(elapsed < 10 ? 3 : 2, result.statesExplored());
@@ -49,9 +53,12 @@ class InterleaveRunnerTimeLimitTest {
     @EnumSource(Strategy.class)
     void nullDeadlineLeavesTheSearchUnlimited(Strategy strategy) {
         AtomicLong clock = new AtomicLong(EPOCH);
-        TestResult result = runner(strategy, null, clock,
-            config -> config.programCounters().getFirst() == 0 ? 0 : 1_000_000)
-            .run(twoSteps(), clock::get);
+        TestResult result = runner(
+                        strategy,
+                        null,
+                        clock,
+                        config -> config.programCounters().getFirst() == 0 ? 0 : 1_000_000)
+                .run(twoSteps(), clock::get);
         assertFalse(result.limitExceeded());
         assertEquals(3, result.statesExplored());
         assertEquals(1, result.completedTraces().size());
@@ -66,8 +73,7 @@ class InterleaveRunnerTimeLimitTest {
     @EnumSource(Strategy.class)
     void zeroDeadlineStopsAtTheInitialVisit(Strategy strategy) {
         AtomicLong clock = new AtomicLong(EPOCH);
-        TestResult result = runner(strategy, Duration.ZERO, clock, config -> 0)
-            .run(twoSteps(), clock::get);
+        TestResult result = runner(strategy, Duration.ZERO, clock, config -> 0).run(twoSteps(), clock::get);
         assertTrue(result.limitExceeded());
         assertEquals(1, result.statesExplored());
         assertTrue(result.completedTraces().isEmpty());
@@ -78,9 +84,12 @@ class InterleaveRunnerTimeLimitTest {
     @Test
     void interruptedRunPreservesAlreadyRecordedTraces() {
         AtomicLong clock = new AtomicLong(EPOCH);
-        TestResult result = runner(Strategy.DFS, Duration.ofMillis(10), clock,
-            config -> config.programCounters().equals(List.of(0, 1)) ? 10 : 0)
-            .run(TestPrograms.independentFlags(), clock::get);
+        TestResult result = runner(
+                        Strategy.DFS,
+                        Duration.ofMillis(10),
+                        clock,
+                        config -> config.programCounters().equals(List.of(0, 1)) ? 10 : 0)
+                .run(TestPrograms.independentFlags(), clock::get);
         assertTrue(result.limitExceeded());
         assertEquals(4, result.statesExplored());
         assertEquals(1, result.completedTraces().size());
@@ -95,16 +104,20 @@ class InterleaveRunnerTimeLimitTest {
      * @param elapsed elapsed time assigned to each newly marked position
      * @return runner with fresh stores and unchanged modeled step semantics
      */
-    private static InterleaveRunner runner(Strategy strategy, Duration limit, AtomicLong clock,
-                                           ToLongFunction<Configuration> elapsed) {
-        return InterleaveRunner.builder().strategy(strategy).maxTime(limit)
-            .stateStoreFactory(() -> new ClockObservingStore(clock, elapsed)).build();
+    private static InterleaveRunner runner(
+            Strategy strategy, Duration limit, AtomicLong clock, ToLongFunction<Configuration> elapsed) {
+        return InterleaveRunner.builder()
+                .strategy(strategy)
+                .maxTime(limit)
+                .stateStoreFactory(() -> new ClockObservingStore(clock, elapsed))
+                .build();
     }
 
     /** @return one thread with two deterministic writes and three reachable positions */
     private static Program twoSteps() {
-        return new Program(PetersonState.of(false, false, 0), List.of(
-            new ModelThread(0, List.of(new WriteFlagStep(0, true), new WriteFlagStep(1, true)))));
+        return new Program(
+                PetersonState.of(false, false, 0),
+                List.of(new ModelThread(0, List.of(new WriteFlagStep(0, true), new WriteFlagStep(1, true)))));
     }
 
     /** Observes visits without changing duplicate suppression or modeled execution. */
@@ -124,22 +137,31 @@ class InterleaveRunnerTimeLimitTest {
         }
 
         /** {@inheritDoc} */
-        @Override public boolean isVisited(Configuration config) { return delegate.isVisited(config); }
+        @Override
+        public boolean isVisited(Configuration config) {
+            return delegate.isVisited(config);
+        }
         /** {@inheritDoc} */
-        @Override public void markVisited(Configuration config) {
+        @Override
+        public void markVisited(Configuration config) {
             delegate.markVisited(config);
             clock.set(EPOCH + elapsed.applyAsLong(config));
         }
         /** {@inheritDoc} */
-        @Override public boolean isVisited(Configuration config, int last, int preemptions) {
+        @Override
+        public boolean isVisited(Configuration config, int last, int preemptions) {
             return delegate.isVisited(config, last, preemptions);
         }
         /** {@inheritDoc} */
-        @Override public void markVisited(Configuration config, int last, int preemptions) {
+        @Override
+        public void markVisited(Configuration config, int last, int preemptions) {
             delegate.markVisited(config, last, preemptions);
             clock.set(EPOCH + elapsed.applyAsLong(config));
         }
         /** {@inheritDoc} */
-        @Override public void clear() { delegate.clear(); }
+        @Override
+        public void clear() {
+            delegate.clear();
+        }
     }
 }

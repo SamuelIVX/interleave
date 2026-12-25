@@ -1,6 +1,8 @@
 /** Literal selection contracts for source suffix components and complete property observations. */
 package dev.samhb.interleave.por;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.format.SourceProgramLoader;
 import dev.samhb.interleave.format.dsl.DynamicState;
@@ -12,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class PropertyPersistentSetContractTest {
     /** The selected component is sorted even when its dependency path discovers owners as 1,3,2. */
@@ -27,10 +28,11 @@ class PropertyPersistentSetContractTest {
               thread 3 { atomic { z = x + y; } }
             }
             """).program();
-        assertEquals(Set.of(MemoryLocation.of("x"), MemoryLocation.of("y")),
-            program.threads().get(3).steps().getFirst().reads());
-        var selector = new PropertyPersistentSetComputer(program.threads(),
-            Set.of(MemoryLocation.of("observed")), new IndependenceRelation());
+        assertEquals(
+                Set.of(MemoryLocation.of("x"), MemoryLocation.of("y")),
+                program.threads().get(3).steps().getFirst().reads());
+        var selector = new PropertyPersistentSetComputer(
+                program.threads(), Set.of(MemoryLocation.of("observed")), new IndependenceRelation());
         assertEquals(List.of(1, 2, 3), selector.compute(program.initialConfiguration()));
     }
 
@@ -40,8 +42,7 @@ class PropertyPersistentSetContractTest {
      */
     @ParameterizedTest
     @MethodSource("selectionCases")
-    void smallestInvisibleComponentWinsWithDeterministicTies(Set<MemoryLocation> observations,
-            List<Integer> expected) {
+    void smallestInvisibleComponentWinsWithDeterministicTies(Set<MemoryLocation> observations, List<Integer> expected) {
         Program program = new SourceProgramLoader().load("""
             program choices { shared int x = 0; shared int y = 0; shared int z = 0;
               thread 0 { atomic { x = 1; } }
@@ -59,11 +60,12 @@ class PropertyPersistentSetContractTest {
      */
     private static Stream<Arguments> selectionCases() {
         return Stream.of(
-            Arguments.of(Set.of(), List.of(2)),
-            Arguments.of(Set.of(MemoryLocation.of("y")), List.of(3)),
-            Arguments.of(Set.of(MemoryLocation.of("y"), MemoryLocation.of("z")), List.of(0, 1)),
-            Arguments.of(Set.of(MemoryLocation.of("x"), MemoryLocation.of("y"), MemoryLocation.of("z")),
-                List.of(0, 1, 2, 3)));
+                Arguments.of(Set.of(), List.of(2)),
+                Arguments.of(Set.of(MemoryLocation.of("y")), List.of(3)),
+                Arguments.of(Set.of(MemoryLocation.of("y"), MemoryLocation.of("z")), List.of(0, 1)),
+                Arguments.of(
+                        Set.of(MemoryLocation.of("x"), MemoryLocation.of("y"), MemoryLocation.of("z")),
+                        List.of(0, 1, 2, 3)));
     }
 
     /** Actual source transitions remove consumed dependencies and reach singleton and completed boundaries. */

@@ -35,10 +35,7 @@ public final class DeadlockWriteFlagStep implements Step {
         // Write to both the specific flag and a shared "control" location
         // to make the two writes dependent in the IndependenceRelation,
         // forcing DPOR to explore both write orderings.
-        return Set.of(
-            MemoryLocation.of("flag[" + writerId + "]"),
-            MemoryLocation.of("control")
-        );
+        return Set.of(MemoryLocation.of("flag[" + writerId + "]"), MemoryLocation.of("control"));
     }
 
     /** {@inheritDoc} */

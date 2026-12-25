@@ -15,8 +15,9 @@ public final class CliWorkProbe {
         System.out.println("READY");
         try {
             boolean unknown = args.length > 0 && args[0].equals("unknown");
-            var result = unknown ? CliTestSupport.invoke("__interleave_unknown__")
-                : CliTestSupport.invoke("--store", "exact", "--max-preemptions", "0");
+            var result = unknown
+                    ? CliTestSupport.invoke("__interleave_unknown__")
+                    : CliTestSupport.invoke("--store", "exact", "--max-preemptions", "0");
             if (unknown) {
                 if (result.exitCode() != 1 || !result.stderr().contains("Unknown bug: __interleave_unknown__"))
                     throw new AssertionError("Wrong unknown-name diagnostic");

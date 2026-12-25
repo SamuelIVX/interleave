@@ -1,6 +1,8 @@
 /** Context-bounded API dispatch, supplied stores, limits and iterative deepening. */
 package dev.samhb.interleave;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.bugs.BugCorpus;
 import dev.samhb.interleave.cb.ContextBoundedExplorer;
@@ -13,13 +15,10 @@ import dev.samhb.interleave.search.Invariant;
 import dev.samhb.interleave.search.StateStore;
 import dev.samhb.interleave.state.BitstateStore;
 import dev.samhb.interleave.state.HashingStateStore;
-import org.junit.jupiter.api.Test;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
-
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 class ContextBoundedApiTest {
 
@@ -40,8 +39,10 @@ class ContextBoundedApiTest {
         VerificationResult viaVerify = Interleave.verify(program, Strategy.CONTEXT_BOUNDED);
         VerificationResult viaExplicit = Interleave.verify(program, Strategy.CONTEXT_BOUNDED, null, 2);
 
-        assertEquals(viaExplicit.statesExplored(), viaVerify.statesExplored(),
-            "the no-bound overload should dispatch at the default K=2");
+        assertEquals(
+                viaExplicit.statesExplored(),
+                viaVerify.statesExplored(),
+                "the no-bound overload should dispatch at the default K=2");
     }
 
     @Test
@@ -58,8 +59,7 @@ class ContextBoundedApiTest {
     void verify_contextBounded_customStore_isUsed() {
         Program program = named("lost-update").program();
         BitstateStore store = new BitstateStore(1_000_003, 4, 3);
-        VerificationResult result = Interleave.verify(program, Strategy.CONTEXT_BOUNDED, null,
-            () -> store, 3);
+        VerificationResult result = Interleave.verify(program, Strategy.CONTEXT_BOUNDED, null, () -> store, 3);
         assertTrue(result.statesExplored() > 0);
         assertEquals(result.statesExplored(), store.preemptionStatesMarked());
         assertTrue(store.bitCount() > 0);
@@ -68,9 +68,10 @@ class ContextBoundedApiTest {
     @Test
     void verify_contextBounded_storeCapacityTooLow_throws() {
         Program program = named("lost-update").program();
-        assertThrows(IllegalArgumentException.class,
-            () -> Interleave.verify(program, Strategy.CONTEXT_BOUNDED, null,
-                () -> new BitstateStore(1_000_003, 4, 2), 5));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> Interleave.verify(
+                        program, Strategy.CONTEXT_BOUNDED, null, () -> new BitstateStore(1_000_003, 4, 2), 5));
     }
 
     @Test
@@ -100,10 +101,11 @@ class ContextBoundedApiTest {
     @Test
     void verify_contextBounded_negativeBound_throws() {
         Program program = named("lost-update").program();
-        assertThrows(IllegalArgumentException.class,
-            () -> Interleave.verify(program, Strategy.CONTEXT_BOUNDED, null, -1));
-        assertThrows(IllegalArgumentException.class,
-            () -> Interleave.verify(program, Strategy.CONTEXT_BOUNDED, null, HashingStateStore::new, -1));
+        assertThrows(
+                IllegalArgumentException.class, () -> Interleave.verify(program, Strategy.CONTEXT_BOUNDED, null, -1));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> Interleave.verify(program, Strategy.CONTEXT_BOUNDED, null, HashingStateStore::new, -1));
     }
 
     @Test
@@ -111,8 +113,10 @@ class ContextBoundedApiTest {
         BenchmarkProgram program = named("lost-update");
         Invariant invariant = program.invariant().orElseThrow();
         assertTrue(Interleave.verify(program.program(), Strategy.DFS, invariant).hasViolation());
-        assertTrue(Interleave.verify(program.program(), Strategy.STATIC_POR, invariant).hasViolation());
-        assertTrue(Interleave.verify(program.program(), Strategy.DPOR, invariant).hasViolation());
+        assertTrue(Interleave.verify(program.program(), Strategy.STATIC_POR, invariant)
+                .hasViolation());
+        assertTrue(
+                Interleave.verify(program.program(), Strategy.DPOR, invariant).hasViolation());
     }
 
     // --- Builder -------------------------------------------------------------------
@@ -121,11 +125,11 @@ class ContextBoundedApiTest {
     void builder_contextBounded_withBound_runs() {
         BenchmarkProgram program = named("lost-update");
         TestResult result = InterleaveRunner.builder()
-            .strategy(Strategy.CONTEXT_BOUNDED)
-            .invariant(program.invariant().orElse(null))
-            .maxPreemptions(3)
-            .build()
-            .run(program.program());
+                .strategy(Strategy.CONTEXT_BOUNDED)
+                .invariant(program.invariant().orElse(null))
+                .maxPreemptions(3)
+                .build()
+                .run(program.program());
 
         assertTrue(result.hasViolation(), "lost-update should be caught at K=3");
     }
@@ -134,12 +138,12 @@ class ContextBoundedApiTest {
     void builder_contextBounded_iterativeDeepening_findsViolation() {
         BenchmarkProgram program = named("lost-update");
         TestResult result = InterleaveRunner.builder()
-            .strategy(Strategy.CONTEXT_BOUNDED)
-            .invariant(program.invariant().orElse(null))
-            .maxPreemptions(3)
-            .iterativeDeepening(true)
-            .build()
-            .run(program.program());
+                .strategy(Strategy.CONTEXT_BOUNDED)
+                .invariant(program.invariant().orElse(null))
+                .maxPreemptions(3)
+                .iterativeDeepening(true)
+                .build()
+                .run(program.program());
 
         assertTrue(result.hasViolation());
         assertFalse(result.limitExceeded());
@@ -150,9 +154,11 @@ class ContextBoundedApiTest {
      * exhaustive at K=0 and no bound can ever prune anything.
      */
     private static Program disjointWrites() {
-        return new Program(PetersonState.of(false, false, 0), List.of(
-            new ModelThread(0, List.of(new WriteFlagStep(0, true))),
-            new ModelThread(1, List.of(new WriteFlagStep(1, true)))));
+        return new Program(
+                PetersonState.of(false, false, 0),
+                List.of(
+                        new ModelThread(0, List.of(new WriteFlagStep(0, true))),
+                        new ModelThread(1, List.of(new WriteFlagStep(1, true)))));
     }
 
     /**
@@ -170,23 +176,24 @@ class ContextBoundedApiTest {
         Program program = disjointWrites();
 
         TestResult single = InterleaveRunner.builder()
-            .strategy(Strategy.CONTEXT_BOUNDED)
-            .maxPreemptions(0)
-            .maxStates(10)
-            .build()
-            .run(program);
+                .strategy(Strategy.CONTEXT_BOUNDED)
+                .maxPreemptions(0)
+                .maxStates(10)
+                .build()
+                .run(program);
 
         TestResult deepened = InterleaveRunner.builder()
-            .strategy(Strategy.CONTEXT_BOUNDED)
-            .maxPreemptions(12)
-            .iterativeDeepening(true)
-            .maxStates(10)
-            .build()
-            .run(program);
+                .strategy(Strategy.CONTEXT_BOUNDED)
+                .maxPreemptions(12)
+                .iterativeDeepening(true)
+                .maxStates(10)
+                .build()
+                .run(program);
 
         assertFalse(single.limitExceeded(), "one exhaustive bound must fit inside the budget");
-        assertFalse(deepened.limitExceeded(),
-            "redundant bounds after an exhaustive one must not consume the shared maxStates budget");
+        assertFalse(
+                deepened.limitExceeded(),
+                "redundant bounds after an exhaustive one must not consume the shared maxStates budget");
         assertFalse(deepened.hasViolation());
         assertEquals(5, single.statesExplored(), "calibration: this program explores 5 states");
     }
@@ -202,22 +209,33 @@ class ContextBoundedApiTest {
 
     @Test
     void builder_rejectsExplicitMaxPreemptionsOnNonContextBoundedStrategy() {
-        assertThrows(IllegalArgumentException.class, () -> InterleaveRunner.builder()
-            .strategy(Strategy.DFS).maxPreemptions(3).build());
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> InterleaveRunner.builder()
+                        .strategy(Strategy.DFS)
+                        .maxPreemptions(3)
+                        .build());
     }
 
     @Test
     void builder_rejectsExplicitIterativeDeepeningOnNonContextBoundedStrategy() {
         // Even iterativeDeepening(false): naming a context-bounded option on another strategy is
         // almost certainly a refactor slip, and silently ignoring it is worse than failing.
-        assertThrows(IllegalArgumentException.class, () -> InterleaveRunner.builder()
-            .strategy(Strategy.DFS).iterativeDeepening(false).build());
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> InterleaveRunner.builder()
+                        .strategy(Strategy.DFS)
+                        .iterativeDeepening(false)
+                        .build());
     }
 
     @Test
     void builder_negativeMaxPreemptions_throws() {
-        assertThrows(IllegalArgumentException.class, () -> InterleaveRunner.builder()
-            .strategy(Strategy.CONTEXT_BOUNDED).maxPreemptions(-1));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> InterleaveRunner.builder()
+                        .strategy(Strategy.CONTEXT_BOUNDED)
+                        .maxPreemptions(-1));
     }
 
     // --- Iterative deepening store isolation ---------------------------------------
@@ -230,15 +248,16 @@ class ContextBoundedApiTest {
         BenchmarkProgram program = named("lost-update");
         StateStore shared = new HashingStateStore();
 
-        IllegalStateException e = assertThrows(IllegalStateException.class,
-            () -> InterleaveRunner.builder()
-                .strategy(Strategy.CONTEXT_BOUNDED)
-                .invariant(program.invariant().orElse(null))
-                .stateStoreFactory(() -> shared)
-                .maxPreemptions(3)
-                .iterativeDeepening(true)
-                .build()
-                .run(program.program()));
+        IllegalStateException e = assertThrows(
+                IllegalStateException.class,
+                () -> InterleaveRunner.builder()
+                        .strategy(Strategy.CONTEXT_BOUNDED)
+                        .invariant(program.invariant().orElse(null))
+                        .stateStoreFactory(() -> shared)
+                        .maxPreemptions(3)
+                        .iterativeDeepening(true)
+                        .build()
+                        .run(program.program()));
 
         assertTrue(e.getMessage().contains("fresh StateStore"), e.getMessage());
     }
@@ -254,13 +273,15 @@ class ContextBoundedApiTest {
         StateStore b = new HashingStateStore();
         AtomicInteger index = new AtomicInteger();
 
-        assertThrows(IllegalStateException.class, () -> InterleaveRunner.builder()
-            .strategy(Strategy.CONTEXT_BOUNDED)
-            .stateStoreFactory(() -> (index.getAndIncrement() % 2 == 0) ? a : b)
-            .maxPreemptions(3)
-            .iterativeDeepening(true)
-            .build()
-            .run(program));
+        assertThrows(
+                IllegalStateException.class,
+                () -> InterleaveRunner.builder()
+                        .strategy(Strategy.CONTEXT_BOUNDED)
+                        .stateStoreFactory(() -> (index.getAndIncrement() % 2 == 0) ? a : b)
+                        .maxPreemptions(3)
+                        .iterativeDeepening(true)
+                        .build()
+                        .run(program));
     }
 
     @Test
@@ -269,11 +290,17 @@ class ContextBoundedApiTest {
         BenchmarkProgram program = named("peterson");
 
         long atK0 = InterleaveRunner.builder()
-            .strategy(Strategy.CONTEXT_BOUNDED).maxPreemptions(0).build()
-            .run(program.program()).statesExplored();
+                .strategy(Strategy.CONTEXT_BOUNDED)
+                .maxPreemptions(0)
+                .build()
+                .run(program.program())
+                .statesExplored();
         long atK2 = InterleaveRunner.builder()
-            .strategy(Strategy.CONTEXT_BOUNDED).maxPreemptions(2).build()
-            .run(program.program()).statesExplored();
+                .strategy(Strategy.CONTEXT_BOUNDED)
+                .maxPreemptions(2)
+                .build()
+                .run(program.program())
+                .statesExplored();
 
         assertTrue(atK2 > atK0, "K=2 (" + atK2 + ") should explore more than K=0 (" + atK0 + ")");
     }
@@ -284,21 +311,22 @@ class ContextBoundedApiTest {
         AtomicInteger storeCalls = new AtomicInteger();
 
         TestResult result = InterleaveRunner.builder()
-            .strategy(Strategy.CONTEXT_BOUNDED)
-            .invariant(program.invariant().orElse(null))
-            .stateStoreFactory(() -> {
-                storeCalls.incrementAndGet();
-                return new HashingStateStore();
-            })
-            .maxPreemptions(3)
-            .iterativeDeepening(true)
-            .build()
-            .run(program.program());
+                .strategy(Strategy.CONTEXT_BOUNDED)
+                .invariant(program.invariant().orElse(null))
+                .stateStoreFactory(() -> {
+                    storeCalls.incrementAndGet();
+                    return new HashingStateStore();
+                })
+                .maxPreemptions(3)
+                .iterativeDeepening(true)
+                .build()
+                .run(program.program());
 
         assertTrue(result.hasViolation());
         // If it had to run all four bounds, the factory would have been called four times.
-        assertTrue(storeCalls.get() < 4,
-            "should stop before the final bound, but factory was called " + storeCalls.get() + " times");
+        assertTrue(
+                storeCalls.get() < 4,
+                "should stop before the final bound, but factory was called " + storeCalls.get() + " times");
     }
 
     @Test
@@ -308,13 +336,13 @@ class ContextBoundedApiTest {
         BenchmarkProgram program = named("lost-update");
 
         TestResult result = InterleaveRunner.builder()
-            .strategy(Strategy.CONTEXT_BOUNDED)
-            .invariant(program.invariant().orElse(null))
-            .maxPreemptions(3)
-            .iterativeDeepening(true)
-            .maxStates(5)
-            .build()
-            .run(program.program());
+                .strategy(Strategy.CONTEXT_BOUNDED)
+                .invariant(program.invariant().orElse(null))
+                .maxPreemptions(3)
+                .iterativeDeepening(true)
+                .maxStates(5)
+                .build()
+                .run(program.program());
 
         assertTrue(result.limitExceeded(), "a tripped maxStates must surface as limitExceeded");
     }
@@ -329,14 +357,18 @@ class ContextBoundedApiTest {
         BenchmarkProgram program = named("peterson");
 
         TestResult incompleteOnly = InterleaveRunner.builder()
-            .strategy(Strategy.CONTEXT_BOUNDED).maxPreemptions(0).build()
-            .run(program.program());
+                .strategy(Strategy.CONTEXT_BOUNDED)
+                .maxPreemptions(0)
+                .build()
+                .run(program.program());
         assertTrue(incompleteOnly.hasIncomplete());
         assertFalse(incompleteOnly.limitExceeded());
 
         TestResult limitedOnly = InterleaveRunner.builder()
-            .strategy(Strategy.DFS).maxStates(1).build()
-            .run(program.program());
+                .strategy(Strategy.DFS)
+                .maxStates(1)
+                .build()
+                .run(program.program());
         assertTrue(limitedOnly.limitExceeded());
     }
 
@@ -354,15 +386,14 @@ class ContextBoundedApiTest {
         // earlier, and it was the only thing separating the bucket from being silently lost.
         BenchmarkProgram program = named("peterson");
         TestResult result = InterleaveRunner.builder()
-            .strategy(Strategy.CONTEXT_BOUNDED)
-            .maxPreemptions(0)
-            .maxStates(3)
-            .build()
-            .run(program.program());
+                .strategy(Strategy.CONTEXT_BOUNDED)
+                .maxPreemptions(0)
+                .maxStates(3)
+                .build()
+                .run(program.program());
 
         assertTrue(result.limitExceeded(), "expected the state limit to trip");
-        assertFalse(result.hasIncomplete(),
-            "the search aborted before it could emit an INCOMPLETE trace");
+        assertFalse(result.hasIncomplete(), "the search aborted before it could emit an INCOMPLETE trace");
         assertFalse(result.hasViolation());
     }
 
@@ -371,10 +402,10 @@ class ContextBoundedApiTest {
         // The positive counterpart: with the limit out of the way, the same search does emit one.
         BenchmarkProgram program = named("peterson");
         TestResult result = InterleaveRunner.builder()
-            .strategy(Strategy.CONTEXT_BOUNDED)
-            .maxPreemptions(0)
-            .build()
-            .run(program.program());
+                .strategy(Strategy.CONTEXT_BOUNDED)
+                .maxPreemptions(0)
+                .build()
+                .run(program.program());
 
         assertTrue(result.hasIncomplete());
         assertFalse(result.limitExceeded());
@@ -387,19 +418,21 @@ class ContextBoundedApiTest {
         // carry each one twice.
         BenchmarkProgram program = named("peterson");
         TestResult result = InterleaveRunner.builder()
-            .strategy(Strategy.CONTEXT_BOUNDED)
-            .maxPreemptions(3)
-            .iterativeDeepening(true)
-            .maxStates(4)
-            .build()
-            .run(program.program());
+                .strategy(Strategy.CONTEXT_BOUNDED)
+                .maxPreemptions(3)
+                .iterativeDeepening(true)
+                .maxStates(4)
+                .build()
+                .run(program.program());
 
         assertTrue(result.limitExceeded());
         List<String> signatures = new ArrayList<>();
         for (TraceRecord record : result.completedTraces()) {
             signatures.add(record.threadIds() + "|" + record.outcomes());
         }
-        assertEquals(signatures.size(), signatures.stream().distinct().count(),
-            "completed schedules were duplicated across deepening bounds: " + signatures);
+        assertEquals(
+                signatures.size(),
+                signatures.stream().distinct().count(),
+                "completed schedules were duplicated across deepening bounds: " + signatures);
     }
 }

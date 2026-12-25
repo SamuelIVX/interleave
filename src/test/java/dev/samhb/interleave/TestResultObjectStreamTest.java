@@ -1,6 +1,8 @@
 /* Native result streams are build-specific and must not silently erase symmetry identity. */
 package dev.samhb.interleave;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import com.google.gson.JsonParser;
 import dev.samhb.interleave.format.SourceProgramLoader;
 import java.io.*;
@@ -13,13 +15,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class TestResultObjectStreamTest {
     /** An actual old-build stream rejects at the root result descriptor, before field mapping.
      * @throws Exception if reading the controlled fixture fails unexpectedly
      */
-    @Test void previousBuildStreamIsExplicitlyIncompatible() throws Exception {
+    @Test
+    void previousBuildStreamIsExplicitlyIncompatible() throws Exception {
         long oldUid = legacyUid();
         assertNotEquals(oldUid, ObjectStreamClass.lookup(TestResult.class).getSerialVersionUID());
     }
@@ -29,12 +31,17 @@ class TestResultObjectStreamTest {
      * @param dir isolated compilation output for the legacy descriptor reader
      * @throws Exception if fixture compilation or stream I/O fails unexpectedly
      */
-    @ParameterizedTest @ValueSource(booleans = {false, true})
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
     void currentRoundTripPreservesModeAndLegacyReaderRejects(boolean symmetry, @TempDir Path dir) throws Exception {
-        var model = new SourceProgramLoader().load("program stream { shared int x = 0; thread 0 { atomic { x = x + 1; } }"
-            + "thread 1 { atomic { x = x + 1; } } invariant final (x == 2); }");
-        var original = InterleaveRunner.builder().symmetryReduction(symmetry)
-            .invariant(model.invariant().orElseThrow()).build().run(model.program());
+        var model = new SourceProgramLoader()
+                .load("program stream { shared int x = 0; thread 0 { atomic { x = x + 1; } }"
+                        + "thread 1 { atomic { x = x + 1; } } invariant final (x == 2); }");
+        var original = InterleaveRunner.builder()
+                .symmetryReduction(symmetry)
+                .invariant(model.invariant().orElseThrow())
+                .build()
+                .run(model.program());
         byte[] bytes = serialize(original);
         TestResult restored;
         try (var input = new ObjectInputStream(new ByteArrayInputStream(bytes))) {
@@ -44,7 +51,9 @@ class TestResultObjectStreamTest {
         assertEquals(symmetry ? 3 : 4, restored.statesExplored());
         assertFalse(restored.completedTraces().isEmpty());
         assertEquals(JsonParser.parseString(original.toJson()), JsonParser.parseString(restored.toJson()));
-        assertThrows(UnsupportedOperationException.class, () -> restored.completedTraces().clear());
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> restored.completedTraces().clear());
         assertRejectedByLegacyUid(bytes, legacyUid(), dir);
     }
 
@@ -55,7 +64,9 @@ class TestResultObjectStreamTest {
      */
     private static byte[] serialize(TestResult result) throws IOException {
         var bytes = new ByteArrayOutputStream();
-        try (var output = new ObjectOutputStream(bytes)) { output.writeObject(result); }
+        try (var output = new ObjectOutputStream(bytes)) {
+            output.writeObject(result);
+        }
         return bytes.toByteArray();
     }
 
@@ -65,7 +76,8 @@ class TestResultObjectStreamTest {
      */
     private static long legacyUid() throws Exception {
         byte[] bytes;
-        try (var resource = TestResultObjectStreamTest.class.getResourceAsStream("/serialization/test-result-ac16444.b64")) {
+        try (var resource =
+                TestResultObjectStreamTest.class.getResourceAsStream("/serialization/test-result-ac16444.b64")) {
             assertNotNull(resource, "The real ac16444 stream fixture must exist");
             bytes = Base64.getMimeDecoder().decode(resource.readAllBytes());
         }
@@ -76,7 +88,8 @@ class TestResultObjectStreamTest {
              * @throws IOException if the fixture cannot be read
              * @throws ClassNotFoundException if a serialized type is unavailable
              */
-            @Override protected ObjectStreamClass readClassDescriptor() throws IOException, ClassNotFoundException {
+            @Override
+            protected ObjectStreamClass readClassDescriptor() throws IOException, ClassNotFoundException {
                 var value = super.readClassDescriptor();
                 if (value.getName().equals(TestResult.class.getName())) descriptor[0] = value;
                 return value;
@@ -99,14 +112,20 @@ class TestResultObjectStreamTest {
      */
     private static void assertRejectedByLegacyUid(byte[] bytes, long oldUid, Path dir) throws Exception {
         var source = dir.resolve("TestResult.java");
-        Files.writeString(source, "package dev.samhb.interleave; public final class TestResult implements java.io.Serializable {"
-            + "private static final long serialVersionUID = " + oldUid + "L; }", StandardCharsets.UTF_8);
+        Files.writeString(
+                source,
+                "package dev.samhb.interleave; public final class TestResult implements java.io.Serializable {"
+                        + "private static final long serialVersionUID = " + oldUid + "L; }",
+                StandardCharsets.UTF_8);
         var compiler = ToolProvider.getSystemJavaCompiler();
         assertNotNull(compiler, "Tests require the configured JDK, not a JRE");
         var diagnostics = new ByteArrayOutputStream();
-        assertEquals(0, compiler.run(null, diagnostics, diagnostics, "-d", dir.toString(), source.toString()),
-            diagnostics.toString(StandardCharsets.UTF_8));
-        try (var loader = new URLClassLoader(new java.net.URL[]{dir.toUri().toURL()}, ClassLoader.getPlatformClassLoader())) {
+        assertEquals(
+                0,
+                compiler.run(null, diagnostics, diagnostics, "-d", dir.toString(), source.toString()),
+                diagnostics.toString(StandardCharsets.UTF_8));
+        try (var loader =
+                new URLClassLoader(new java.net.URL[] {dir.toUri().toURL()}, ClassLoader.getPlatformClassLoader())) {
             var legacy = Class.forName(TestResult.class.getName(), true, loader);
             try (var input = new ObjectInputStream(new ByteArrayInputStream(bytes)) {
                 /** Resolves only the root result against the isolated old binary identity.
@@ -115,8 +134,12 @@ class TestResultObjectStreamTest {
                  * @throws IOException if class resolution fails
                  * @throws ClassNotFoundException if a dependency is unavailable
                  */
-                @Override protected Class<?> resolveClass(ObjectStreamClass descriptor) throws IOException, ClassNotFoundException {
-                    return descriptor.getName().equals(TestResult.class.getName()) ? legacy : super.resolveClass(descriptor);
+                @Override
+                protected Class<?> resolveClass(ObjectStreamClass descriptor)
+                        throws IOException, ClassNotFoundException {
+                    return descriptor.getName().equals(TestResult.class.getName())
+                            ? legacy
+                            : super.resolveClass(descriptor);
                 }
             }) {
                 var failure = assertThrows(InvalidClassException.class, input::readObject);

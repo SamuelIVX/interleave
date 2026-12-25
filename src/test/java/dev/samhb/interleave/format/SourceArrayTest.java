@@ -1,13 +1,14 @@
 /** Source-array value, rollback and thread-ownership contracts with literal state oracles. */
 package dev.samhb.interleave.format;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.format.dsl.DynamicState;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class SourceArrayTest {
     private final SourceProgramLoader loader = new SourceProgramLoader();
@@ -75,9 +76,11 @@ class SourceArrayTest {
         var result = execute("answer = 9; values[0] = 99; local.items[0] = 88; " + operation + ";");
         assertEquals(ScheduleExecution.Kind.VIOLATION, result.kind());
         assertEquals(List.of(StepOutcome.ASSERTION_FAILED), result.outcomes());
-        assertEquals(FailureEvidence.Kind.RUNTIME_ERROR, result.trace().failure().kind());
+        assertEquals(
+                FailureEvidence.Kind.RUNTIME_ERROR, result.trace().failure().kind());
         assertEquals(FailureEvidence.Phase.STEP, result.trace().failure().phase());
-        assertEquals(FailureEvidence.Category.ARRAY_BOUNDS, result.trace().failure().category());
+        assertEquals(
+                FailureEvidence.Category.ARRAY_BOUNDS, result.trace().failure().category());
         DynamicState state = (DynamicState) result.configuration().state();
         assertEquals(99, state.getInt("answer"));
         assertArrayEquals(new int[] {11, 22}, state.getArray("values"));
@@ -110,7 +113,7 @@ class SourceArrayTest {
      */
     private ScheduleExecution execute(String body) {
         var model = loader.load("program arrays { shared int answer = 99; shared int[] values = [11, 22];"
-            + " local int[] items = [31, 42]; thread 0 { atomic { " + body + " } } thread 1 {} }");
+                + " local int[] items = [31, 42]; thread 0 { atomic { " + body + " } } thread 1 {} }");
         return new ExecutionDriver().runDetailed(model.program(), new Schedule(List.of(0)), null);
     }
 }

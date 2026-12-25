@@ -1,28 +1,27 @@
 /** CLI entry point for the interleave model checker. Parses command-line arguments and runs benchmarks against the concurrency bug corpus. */
 package dev.samhb.interleave.cli;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.bugs.BugCorpus;
+import dev.samhb.interleave.cb.ContextBoundedExplorer;
 import dev.samhb.interleave.corpus.CorpusEntry;
 import dev.samhb.interleave.corpus.CorpusGenerator;
 import dev.samhb.interleave.corpus.GeneratorConfig;
 import dev.samhb.interleave.corpus.TemplateRegistry;
-import dev.samhb.interleave.cb.ContextBoundedExplorer;
 import dev.samhb.interleave.format.ProgramLoader;
 import dev.samhb.interleave.format.SourceProgramLoader;
 import dev.samhb.interleave.format.registry.RegistryException;
+import dev.samhb.interleave.minimize.CutoffSimplifier;
 import dev.samhb.interleave.report.BenchmarkHarness;
 import dev.samhb.interleave.report.BenchmarkResult;
 import dev.samhb.interleave.report.ReportWriter;
 import dev.samhb.interleave.report.StoreType;
-import dev.samhb.interleave.minimize.CutoffSimplifier;
-import dev.samhb.interleave.search.TraceReplayer;
-import com.google.gson.Gson;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import dev.samhb.interleave.search.Trace;
-import com.google.gson.GsonBuilder;
-
+import dev.samhb.interleave.search.TraceReplayer;
 import java.io.PrintStream;
 import java.nio.file.Paths;
 import java.util.*;
@@ -50,44 +49,69 @@ public final class Main {
      */
     private static int handleBytecode(String[] args, PrintStream out, PrintStream err) {
         try {
-            var values = new HashMap<String,String>(); boolean json = false,iterative = false;
+            var values = new HashMap<String, String>();
+            boolean json = false, iterative = false;
             for (int i = 0; i < args.length; i++) {
                 String flag = args[i];
-                if(flag.equals("--iterative-deepening")) {if(iterative)throw new IllegalArgumentException("Duplicate --iterative-deepening");iterative=true;continue;}
+                if (flag.equals("--iterative-deepening")) {
+                    if (iterative) throw new IllegalArgumentException("Duplicate --iterative-deepening");
+                    iterative = true;
+                    continue;
+                }
                 if (flag.equals("--json")) {
                     if (json) throw new IllegalArgumentException("Duplicate --json");
-                    json = true; continue;
+                    json = true;
+                    continue;
                 }
-                if (!Set.of("--bytecode", "--class-path", "--strategy", "--store", "--max-preemptions", "--bitstate-size", "--bitstate-k").contains(flag))
-                    throw new IllegalArgumentException("Unsupported BYTECODE option: " + flag);
+                if (!Set.of(
+                                "--bytecode",
+                                "--class-path",
+                                "--strategy",
+                                "--store",
+                                "--max-preemptions",
+                                "--bitstate-size",
+                                "--bitstate-k")
+                        .contains(flag)) throw new IllegalArgumentException("Unsupported BYTECODE option: " + flag);
                 if (values.containsKey(flag)) throw new IllegalArgumentException("Duplicate " + flag);
-                if (i + 1 >= args.length || args[i + 1].startsWith("--")) throw new IllegalArgumentException("Missing value for " + flag);
+                if (i + 1 >= args.length || args[i + 1].startsWith("--"))
+                    throw new IllegalArgumentException("Missing value for " + flag);
                 values.put(flag, args[++i]);
             }
             if (!values.containsKey("--bytecode") || !values.containsKey("--class-path"))
-                throw new IllegalArgumentException("BYTECODE requires --bytecode <binary-name> and --class-path <directory>");
-            String strategy=values.getOrDefault("--strategy","DFS").toUpperCase(java.util.Locale.ROOT);
-            String store=values.getOrDefault("--store","exact").toUpperCase(java.util.Locale.ROOT);
-            if(!Set.of("DFS","DPOR","CONTEXT_BOUNDED").contains(strategy) || !Set.of("EXACT","BITSTATE").contains(store))
-                throw new IllegalArgumentException("BYTECODE supports DFS, DPOR or CONTEXT_BOUNDED with exact|bitstate storage");
-            int bits=1_000_003,hashes=4;
+                throw new IllegalArgumentException(
+                        "BYTECODE requires --bytecode <binary-name> and --class-path <directory>");
+            String strategy = values.getOrDefault("--strategy", "DFS").toUpperCase(java.util.Locale.ROOT);
+            String store = values.getOrDefault("--store", "exact").toUpperCase(java.util.Locale.ROOT);
+            if (!Set.of("DFS", "DPOR", "CONTEXT_BOUNDED").contains(strategy)
+                    || !Set.of("EXACT", "BITSTATE").contains(store))
+                throw new IllegalArgumentException(
+                        "BYTECODE supports DFS, DPOR or CONTEXT_BOUNDED with exact|bitstate storage");
+            int bits = 1_000_003, hashes = 4;
             try {
-                if(values.containsKey("--bitstate-size"))bits=Integer.parseInt(values.get("--bitstate-size"));
-                if(values.containsKey("--bitstate-k"))hashes=Integer.parseInt(values.get("--bitstate-k"));
-                if(bits<=0 || hashes<=0)throw new NumberFormatException();
-            }catch(NumberFormatException invalid){throw new IllegalArgumentException("Positive --bitstate-size and --bitstate-k required");}
-            if(store.equals("EXACT") && (values.containsKey("--bitstate-size") || values.containsKey("--bitstate-k")))
-                throw new IllegalArgumentException("Bitstate options require --store bitstate");
-            int bound=ContextBoundedExplorer.DEFAULT_MAX_PREEMPTIONS;
-            if(values.containsKey("--max-preemptions")) {
-                try {bound=Integer.parseInt(values.get("--max-preemptions"));}
-                catch(NumberFormatException invalid){throw new IllegalArgumentException("--max-preemptions requires a non-negative integer");}
-                if(bound<0)throw new IllegalArgumentException("--max-preemptions requires a non-negative integer");
+                if (values.containsKey("--bitstate-size")) bits = Integer.parseInt(values.get("--bitstate-size"));
+                if (values.containsKey("--bitstate-k")) hashes = Integer.parseInt(values.get("--bitstate-k"));
+                if (bits <= 0 || hashes <= 0) throw new NumberFormatException();
+            } catch (NumberFormatException invalid) {
+                throw new IllegalArgumentException("Positive --bitstate-size and --bitstate-k required");
             }
-            if(!strategy.equals("CONTEXT_BOUNDED") && (iterative || values.containsKey("--max-preemptions")))
+            if (store.equals("EXACT") && (values.containsKey("--bitstate-size") || values.containsKey("--bitstate-k")))
+                throw new IllegalArgumentException("Bitstate options require --store bitstate");
+            int bound = ContextBoundedExplorer.DEFAULT_MAX_PREEMPTIONS;
+            if (values.containsKey("--max-preemptions")) {
+                try {
+                    bound = Integer.parseInt(values.get("--max-preemptions"));
+                } catch (NumberFormatException invalid) {
+                    throw new IllegalArgumentException("--max-preemptions requires a non-negative integer");
+                }
+                if (bound < 0) throw new IllegalArgumentException("--max-preemptions requires a non-negative integer");
+            }
+            if (!strategy.equals("CONTEXT_BOUNDED") && (iterative || values.containsKey("--max-preemptions")))
                 throw new IllegalArgumentException("CBS options require --strategy CONTEXT_BOUNDED");
-            var program = dev.samhb.interleave.format.BytecodeProgramLoader.load(Paths.get(values.get("--class-path")), values.get("--bytecode"));
-            var rows = new BenchmarkHarness(bits,hashes,Set.of(StoreType.valueOf(store)),Set.of(strategy),bound,iterative).runBytecode(program);
+            var program = dev.samhb.interleave.format.BytecodeProgramLoader.load(
+                    Paths.get(values.get("--class-path")), values.get("--bytecode"));
+            var rows = new BenchmarkHarness(
+                            bits, hashes, Set.of(StoreType.valueOf(store)), Set.of(strategy), bound, iterative)
+                    .runBytecode(program);
             var writer = new ReportWriter(rows, List.of());
             out.println(json ? writer.writeJson() : writer.writeMarkdown());
             return 0;
@@ -226,8 +250,10 @@ public final class Main {
                         return 1;
                     }
                     strategyFilter = args[i + 1].toUpperCase(Locale.ROOT);
-                    if (!"DFS".equals(strategyFilter) && !"STATIC_POR".equals(strategyFilter)
-                        && !"DPOR".equals(strategyFilter) && !CONTEXT_BOUNDED.equals(strategyFilter)) {
+                    if (!"DFS".equals(strategyFilter)
+                            && !"STATIC_POR".equals(strategyFilter)
+                            && !"DPOR".equals(strategyFilter)
+                            && !CONTEXT_BOUNDED.equals(strategyFilter)) {
                         err.println("Error: --strategy must be 'DFS', 'STATIC_POR', 'DPOR', or 'CONTEXT_BOUNDED'");
                         return 1;
                     }
@@ -290,8 +316,9 @@ public final class Main {
                         return 1;
                     }
                     try {
-                        program = args[i].equals("--source") ? new SourceProgramLoader().loadFromFile(Paths.get(args[i + 1]))
-                            : LOADER.loadFromFile(Paths.get(args[i + 1]));
+                        program = args[i].equals("--source")
+                                ? new SourceProgramLoader().loadFromFile(Paths.get(args[i + 1]))
+                                : LOADER.loadFromFile(Paths.get(args[i + 1]));
                     } catch (RegistryException e) {
                         err.println("Error loading program from file: " + e.getMessage());
                         return 1;
@@ -311,7 +338,12 @@ public final class Main {
                     program = findProgram(args[i]);
                     if (program == null) {
                         err.println("Unknown bug: " + args[i]);
-                        err.println("Available bugs: " + String.join(", ", BugCorpus.all().stream().map(BenchmarkProgram::name).toList()));
+                        err.println("Available bugs: "
+                                + String.join(
+                                        ", ",
+                                        BugCorpus.all().stream()
+                                                .map(BenchmarkProgram::name)
+                                                .toList()));
                         return 1;
                     }
                     i++;
@@ -332,11 +364,15 @@ public final class Main {
             return 1;
         }
 
-        if (symmetryReduction && (all || program == null
-                || (!EXACT.equals(storeFilter) && !"BITSTATE".equals(storeFilter))
-                || (strategyFilter != null && !"CONTEXT_BOUNDED".equals(strategyFilter)
-                    && (iterativeDeepening || maxPreemptionsExplicit)))) {
-            err.println("Error: --symmetry requires eligible --source or declarative --file and an explicit --store exact|bitstate; CBS options require a CBS selection");
+        if (symmetryReduction
+                && (all
+                        || program == null
+                        || (!EXACT.equals(storeFilter) && !"BITSTATE".equals(storeFilter))
+                        || (strategyFilter != null
+                                && !"CONTEXT_BOUNDED".equals(strategyFilter)
+                                && (iterativeDeepening || maxPreemptionsExplicit)))) {
+            err.println(
+                    "Error: --symmetry requires eligible --source or declarative --file and an explicit --store exact|bitstate; CBS options require a CBS selection");
             return 1;
         }
 
@@ -344,7 +380,8 @@ public final class Main {
             try {
                 validateSymmetry(program);
             } catch (IllegalArgumentException e) {
-                err.println("Error: --symmetry requires eligible source or certified declarative input: " + e.getMessage());
+                err.println(
+                        "Error: --symmetry requires eligible source or certified declarative input: " + e.getMessage());
                 return 1;
             }
         }
@@ -354,19 +391,26 @@ public final class Main {
             return 1;
         }
 
-        String cutoffMode = shortestCutoffCandidates != null ? "--shortest-cutoff" : simplifyCutoff ? "--simplify-cutoff" : null;
-        if (cutoffMode != null && (all || program == null || !program.program().isSource()
-                || !json || !EXACT.equals(storeFilter) || strategyFilter == null)) {
-            err.println("Error: " + cutoffMode + " requires --source, --json, --store exact and an explicit --strategy");
+        String cutoffMode =
+                shortestCutoffCandidates != null ? "--shortest-cutoff" : simplifyCutoff ? "--simplify-cutoff" : null;
+        if (cutoffMode != null
+                && (all
+                        || program == null
+                        || !program.program().isSource()
+                        || !json
+                        || !EXACT.equals(storeFilter)
+                        || strategyFilter == null)) {
+            err.println(
+                    "Error: " + cutoffMode + " requires --source, --json, --store exact and an explicit --strategy");
             return 1;
         }
 
         // Reject the combination that produces the most misleading possible report.
         if (isUnsoundBitstateBound(storeFilter, strategyFilter, maxPreemptions)) {
             err.println("Error: --max-preemptions " + maxPreemptions
-                + " with bitstate hashing is unsound. Bitstate filtering can discard a real state,"
-                + " so a bounded run cannot prove absence of a bug. Use --store exact"
-                + " (or a bound of " + BITSTATE_SAFE_MAX_PREEMPTIONS + " or less) for a meaningful result.");
+                    + " with bitstate hashing is unsound. Bitstate filtering can discard a real state,"
+                    + " so a bounded run cannot prove absence of a bug. Use --store exact"
+                    + " (or a bound of " + BITSTATE_SAFE_MAX_PREEMPTIONS + " or less) for a meaningful result.");
             return 1;
         }
 
@@ -374,18 +418,31 @@ public final class Main {
         Set<StoreType> storeFilterSet = storeFilter != null ? Set.of(StoreType.valueOf(storeFilter)) : null;
         Set<String> strategyFilterSet = strategyFilter != null ? Set.of(strategyFilter) : null;
         BenchmarkHarness harness = new BenchmarkHarness(
-            bitstateSize, bitstateK, storeFilterSet, strategyFilterSet, maxPreemptions, iterativeDeepening, symmetryReduction);
+                bitstateSize,
+                bitstateK,
+                storeFilterSet,
+                strategyFilterSet,
+                maxPreemptions,
+                iterativeDeepening,
+                symmetryReduction);
 
         BenchmarkProgram selectedProgram = program;
-        return writeReport(all ? harness::runAll : () -> harness.runProgram(selectedProgram),
-            program, json, cutoffMode, shortestCutoffCandidates, out, err);
+        return writeReport(
+                all ? harness::runAll : () -> harness.runProgram(selectedProgram),
+                program,
+                json,
+                cutoffMode,
+                shortestCutoffCandidates,
+                out,
+                err);
     }
 
     /** Checks symmetry against the property that will actually run.
      * @param program selected benchmark
      * @throws IllegalArgumentException for unsupported models or properties */
     static void validateSymmetry(BenchmarkProgram program) {
-        dev.samhb.interleave.format.dsl.SourceSymmetry.groups(program.program(), program.invariant().orElse(null));
+        dev.samhb.interleave.format.dsl.SourceSymmetry.groups(
+                program.program(), program.invariant().orElse(null));
     }
 
     /** Executes the selected benchmarks and writes a report or an authenticated cutoff.
@@ -398,9 +455,14 @@ public final class Main {
      * @param out report destination
      * @param err diagnostic destination
      * @return zero on success or one for a controlled failure */
-    static int writeReport(java.util.function.Supplier<List<BenchmarkResult>> execution,
-                           BenchmarkProgram program, boolean json, String cutoffMode,
-                           Integer shortestCutoffCandidates, PrintStream out, PrintStream err) {
+    static int writeReport(
+            java.util.function.Supplier<List<BenchmarkResult>> execution,
+            BenchmarkProgram program,
+            boolean json,
+            String cutoffMode,
+            Integer shortestCutoffCandidates,
+            PrintStream out,
+            PrintStream err) {
         List<BenchmarkResult> allResults;
         try {
             allResults = execution.get();
@@ -411,19 +473,26 @@ public final class Main {
 
         if (cutoffMode != null) {
             BenchmarkResult selected = allResults.getFirst();
-            if (!"INCOMPLETE".equals(selected.verdict()) || selected.incompleteTraces().isEmpty()
+            if (!"INCOMPLETE".equals(selected.verdict())
+                    || selected.incompleteTraces().isEmpty()
                     || selected.incompleteTraces().getFirst().cutoff() == null) {
                 err.println("Error: " + cutoffMode + " requires an INCOMPLETE selected run with cutoff evidence");
                 return 1;
             }
             if (shortestCutoffCandidates != null) {
-                var payload = shortestCutoffPayload(program, selected.incompleteTraces().getFirst(), shortestCutoffCandidates);
+                var payload = shortestCutoffPayload(
+                        program, selected.incompleteTraces().getFirst(), shortestCutoffCandidates);
                 out.println(new GsonBuilder().setPrettyPrinting().create().toJson(payload));
                 return 0;
             }
-            var shorter = new CutoffSimplifier().simplify(program.program(), selected.incompleteTraces().getFirst(),
-                program.invariant().orElse(null));
-            out.println(new TraceReplayer().enrich(program.program(), shorter.toRecord()).toJson());
+            var shorter = new CutoffSimplifier()
+                    .simplify(
+                            program.program(),
+                            selected.incompleteTraces().getFirst(),
+                            program.invariant().orElse(null));
+            out.println(new TraceReplayer()
+                    .enrich(program.program(), shorter.toRecord())
+                    .toJson());
             return 0;
         }
 
@@ -449,10 +518,12 @@ public final class Main {
      * @throws IllegalArgumentException if the witness, source or budget is unsupported or invalid
      */
     static JsonObject shortestCutoffPayload(BenchmarkProgram model, Trace witness, int candidateLimit) {
-        var search = new CutoffSimplifier().shortestSubsequence(model.program(), witness,
-            model.invariant().orElse(null), candidateLimit);
-        var payload = JsonParser.parseString(
-            new TraceReplayer().enrich(model.program(), search.trace().toRecord()).toJson()).getAsJsonObject();
+        var search = new CutoffSimplifier()
+                .shortestSubsequence(model.program(), witness, model.invariant().orElse(null), candidateLimit);
+        var payload = JsonParser.parseString(new TraceReplayer()
+                        .enrich(model.program(), search.trace().toRecord())
+                        .toJson())
+                .getAsJsonObject();
         var metadata = new JsonObject();
         metadata.addProperty("domain", "ORIGINAL_SUBSEQUENCES");
         metadata.addProperty("shortestProven", search.shortestProven());
@@ -494,19 +565,100 @@ public final class Main {
 
         for (int i = 0; i < args.length; ) {
             switch (args[i]) {
-                case "--template" -> { if (i + 1 >= args.length) { err.println("Error: --template requires value"); return 1; } templateId = args[i + 1]; i += 2; }
-                case "--count" -> { if (i + 1 >= args.length) { err.println("Error: --count requires value"); return 1; } try { count = Integer.parseInt(args[i + 1]); } catch (NumberFormatException e) { err.println("Error: --count requires an integer"); return 1; } i += 2; }
-                case "--seed" -> { if (i + 1 >= args.length) { err.println("Error: --seed requires value"); return 1; } try { seed = Long.parseLong(args[i + 1]); } catch (NumberFormatException e) { err.println("Error: --seed requires an integer"); return 1; } i += 2; }
-                case "--max-steps" -> { if (i + 1 >= args.length) { err.println("Error: --max-steps requires value"); return 1; } try { maxSteps = Integer.parseInt(args[i + 1]); } catch (NumberFormatException e) { err.println("Error: --max-steps requires an integer"); return 1; } i += 2; }
-                case "--max-states" -> { if (i + 1 >= args.length) { err.println("Error: --max-states requires value"); return 1; } try { maxStates = Integer.parseInt(args[i + 1]); } catch (NumberFormatException e) { err.println("Error: --max-states requires an integer"); return 1; } i += 2; }
-                case "--threads" -> { if (i + 1 >= args.length) { err.println("Error: --threads requires value"); return 1; } try { threadCount = Integer.parseInt(args[i + 1]); } catch (NumberFormatException e) { err.println("Error: --threads requires an integer"); return 1; } i += 2; }
-                default -> { err.println("Error: unknown flag '" + args[i] + "' for generate"); printGenerateUsage(out); return 1; }
+                case "--template" -> {
+                    if (i + 1 >= args.length) {
+                        err.println("Error: --template requires value");
+                        return 1;
+                    }
+                    templateId = args[i + 1];
+                    i += 2;
+                }
+                case "--count" -> {
+                    if (i + 1 >= args.length) {
+                        err.println("Error: --count requires value");
+                        return 1;
+                    }
+                    try {
+                        count = Integer.parseInt(args[i + 1]);
+                    } catch (NumberFormatException e) {
+                        err.println("Error: --count requires an integer");
+                        return 1;
+                    }
+                    i += 2;
+                }
+                case "--seed" -> {
+                    if (i + 1 >= args.length) {
+                        err.println("Error: --seed requires value");
+                        return 1;
+                    }
+                    try {
+                        seed = Long.parseLong(args[i + 1]);
+                    } catch (NumberFormatException e) {
+                        err.println("Error: --seed requires an integer");
+                        return 1;
+                    }
+                    i += 2;
+                }
+                case "--max-steps" -> {
+                    if (i + 1 >= args.length) {
+                        err.println("Error: --max-steps requires value");
+                        return 1;
+                    }
+                    try {
+                        maxSteps = Integer.parseInt(args[i + 1]);
+                    } catch (NumberFormatException e) {
+                        err.println("Error: --max-steps requires an integer");
+                        return 1;
+                    }
+                    i += 2;
+                }
+                case "--max-states" -> {
+                    if (i + 1 >= args.length) {
+                        err.println("Error: --max-states requires value");
+                        return 1;
+                    }
+                    try {
+                        maxStates = Integer.parseInt(args[i + 1]);
+                    } catch (NumberFormatException e) {
+                        err.println("Error: --max-states requires an integer");
+                        return 1;
+                    }
+                    i += 2;
+                }
+                case "--threads" -> {
+                    if (i + 1 >= args.length) {
+                        err.println("Error: --threads requires value");
+                        return 1;
+                    }
+                    try {
+                        threadCount = Integer.parseInt(args[i + 1]);
+                    } catch (NumberFormatException e) {
+                        err.println("Error: --threads requires an integer");
+                        return 1;
+                    }
+                    i += 2;
+                }
+                default -> {
+                    err.println("Error: unknown flag '" + args[i] + "' for generate");
+                    printGenerateUsage(out);
+                    return 1;
+                }
             }
         }
-        if (templateId == null) { err.println("Error: --template is required"); printGenerateUsage(out); return 1; }
+        if (templateId == null) {
+            err.println("Error: --template is required");
+            printGenerateUsage(out);
+            return 1;
+        }
         GeneratorConfig cfg;
         try {
-            cfg = GeneratorConfig.builder(templateId).seed(seed).count(count).maxStepsPerThread(maxSteps).maxStates(maxStates).threadCount(threadCount).build();
+            cfg = GeneratorConfig.builder(templateId)
+                    .seed(seed)
+                    .count(count)
+                    .maxStepsPerThread(maxSteps)
+                    .maxStates(maxStates)
+                    .threadCount(threadCount)
+                    .build();
         } catch (IllegalArgumentException e) {
             err.println("Error: " + e.getMessage());
             return 1;
@@ -529,7 +681,8 @@ public final class Main {
     private static void printGenerateUsage(PrintStream out) {
         out.println("Usage: interleave generate --template <id> [flags]");
         out.println("Flags:");
-        out.println("  --template <id>           Template id (available: " + String.join(", ", TemplateRegistry.ids()) + ")");
+        out.println("  --template <id>           Template id (available: " + String.join(", ", TemplateRegistry.ids())
+                + ")");
         out.println("  --count N                 Number of programs (1..10000, default 10)");
         out.println("  --seed N                  RNG seed (default 42)");
         out.println("  --max-steps N             Max steps per thread (1..20, default 5)");
@@ -545,25 +698,33 @@ public final class Main {
         out.println("Usage: interleave <bug-name> [flags]");
         out.println("       interleave --file <path> [flags]");
         out.println("       interleave --source <path.ilv> [flags]");
-        out.println("       interleave --bytecode <binary-name> --class-path <directory> [--json] [--strategy DFS|DPOR|CONTEXT_BOUNDED] [--store exact] [--max-preemptions N] [--iterative-deepening]");
-        out.println("       BYTECODE: bounded SC objects/arrays/closed dispatch; no user handlers or host-JVM fallback");
+        out.println(
+                "       interleave --bytecode <binary-name> --class-path <directory> [--json] [--strategy DFS|DPOR|CONTEXT_BOUNDED] [--store exact] [--max-preemptions N] [--iterative-deepening]");
+        out.println(
+                "       BYTECODE: bounded SC objects/arrays/closed dispatch; no user handlers or host-JVM fallback");
         out.println("       interleave --all [flags]");
         out.println("       interleave generate --template <id> [flags]");
         out.println();
         out.println("Flags:");
-        out.println("  --shortest-cutoff N       Best cutoff subsequence within N candidate checks; JSON includes proof/work metadata");
+        out.println(
+                "  --shortest-cutoff N       Best cutoff subsequence within N candidate checks; JSON includes proof/work metadata");
         out.println("  --json                    Output as JSON (default: Markdown)");
-        out.println("  --symmetry                Checked source/declarative symmetry; requires explicit exact or bitstate store");
-        out.println("  --simplify-cutoff         Emit one shorter INCOMPLETE source trace; requires --json --store exact --strategy");
+        out.println(
+                "  --symmetry                Checked source/declarative symmetry; requires explicit exact or bitstate store");
+        out.println(
+                "  --simplify-cutoff         Emit one shorter INCOMPLETE source trace; requires --json --store exact --strategy");
         out.println("  --store exact|bitstate    Filter by store type (default: both)");
         out.println("  --strategy DFS|STATIC_POR|DPOR|CONTEXT_BOUNDED  Filter by strategy (default: all)");
         out.println("  --max-preemptions N       Preemption bound for CONTEXT_BOUNDED (default: "
-            + ContextBoundedExplorer.DEFAULT_MAX_PREEMPTIONS + ")");
+                + ContextBoundedExplorer.DEFAULT_MAX_PREEMPTIONS + ")");
         out.println("  --iterative-deepening     Run increasing bounds, stop at first failure");
         out.println("  --bitstate-size N         Bitstate bit-array size (default: 1000003)");
         out.println("  --bitstate-k N            Bitstate hash function count (default: 4)");
         out.println("  --all                     Run entire corpus");
         out.println();
-        out.println("Available bugs: " + String.join(", ", BugCorpus.all().stream().map(BenchmarkProgram::name).toList()));
+        out.println("Available bugs: "
+                + String.join(
+                        ", ",
+                        BugCorpus.all().stream().map(BenchmarkProgram::name).toList()));
     }
 }

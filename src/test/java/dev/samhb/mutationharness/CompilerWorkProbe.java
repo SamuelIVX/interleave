@@ -22,18 +22,24 @@ public final class CompilerWorkProbe {
     public static void main(String[] args) {
         if (args.length != 1) throw new IllegalArgumentException("Expected one compiler probe mode");
         if (args[0].equals("boundaries")) {
-            List<Integer> counts = List.of(steps("repeat 64 { atomic {} }"),
-                steps("while (true) limit 63 {}"), steps("atomic { repeat 64 { counter = 1; } }"),
-                steps("repeat 2147483647 {}"));
+            List<Integer> counts = List.of(
+                    steps("repeat 64 { atomic {} }"),
+                    steps("while (true) limit 63 {}"),
+                    steps("atomic { repeat 64 { counter = 1; } }"),
+                    steps("repeat 2147483647 {}"));
             if (!counts.equals(List.of(64, 64, 1, 0))) throw new AssertionError("Wrong boundaries: " + counts);
             try {
                 new SourceProgramLoader().load("");
                 throw new AssertionError("Empty source must be rejected");
-            } catch (RegistryException expected) { /* The empty tokenizer emits only EOF, within its bound. */ }
+            } catch (RegistryException expected) {
+                /* The empty tokenizer emits only EOF, within its bound. */
+            }
             try {
                 steps("repeat 2147483647 { atomic {} }");
                 throw new AssertionError("Oversized work must be rejected");
-            } catch (RegistryException expected) { /* Original validation must still reject before expansion. */ }
+            } catch (RegistryException expected) {
+                /* Original validation must still reject before expansion. */
+            }
             System.out.println("BOUNDARIES [64, 64, 1, 0]");
             return;
         }
@@ -65,7 +71,8 @@ public final class CompilerWorkProbe {
         }
         try {
             if (args[0].equals("delimiter-bound")) {
-                new SourceProgramLoader().load("program probe { shared int counter = 0; thread 0 { atomic { counter = 1");
+                new SourceProgramLoader()
+                        .load("program probe { shared int counter = 0; thread 0 { atomic { counter = 1");
             } else steps(body);
             throw new IllegalStateException("Expected logical compiler bound");
         } catch (AssertionError failure) {
@@ -79,13 +86,21 @@ public final class CompilerWorkProbe {
         if (steps("atomic when ((counter == 0)) { counter = (1 + (2)); }") != 1)
             throw new AssertionError("Nested expression must compile to one instruction");
         String prefix = "program probe { shared int counter = 0; thread 0 { ";
-        for (String tail : List.of("if (true", "atomic { counter = 1", "if (true { } } }",
-                "if (true } }", "atomic { counter = 1 { } } } }", "atomic { counter = 1 } } }",
-                "atomic { counter = 1); } } }", "if (true]) {} } }")) {
+        for (String tail : List.of(
+                "if (true",
+                "atomic { counter = 1",
+                "if (true { } } }",
+                "if (true } }",
+                "atomic { counter = 1 { } } } }",
+                "atomic { counter = 1 } } }",
+                "atomic { counter = 1); } } }",
+                "if (true]) {} } }")) {
             try {
                 new SourceProgramLoader().load(prefix + tail);
                 throw new AssertionError("Malformed delimiter must be rejected: " + tail);
-            } catch (RegistryException expected) { /* Original syntax errors remain finite. */ }
+            } catch (RegistryException expected) {
+                /* Original syntax errors remain finite. */
+            }
         }
     }
 
@@ -95,7 +110,12 @@ public final class CompilerWorkProbe {
      * @throws RegistryException if the compiler rejects the supplied body
      */
     private static int steps(String body) {
-        return new SourceProgramLoader().load("program probe { shared int counter = 0; thread 0 { "
-            + body + " } }").program().threads().getFirst().steps().size();
+        return new SourceProgramLoader()
+                .load("program probe { shared int counter = 0; thread 0 { " + body + " } }")
+                .program()
+                .threads()
+                .getFirst()
+                .steps()
+                .size();
     }
 }

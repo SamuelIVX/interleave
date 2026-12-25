@@ -1,17 +1,19 @@
 /** Inclusive source-block nesting and EOF diagnostics before expansion or execution. */
 package dev.samhb.interleave.format;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.format.registry.RegistryException;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class SourceBlockContractTest {
     /** The program/shared prefix places the owner on line three and its first child on line four. */
     private static final String PREFIX = "program blocks {\nshared int counter = 0;\n";
+
     private final SourceProgramLoader loader = new SourceProgramLoader();
 
     /**
@@ -50,9 +52,8 @@ class SourceBlockContractTest {
      */
     private static Stream<Arguments> unfinishedBodies() {
         return Stream.of(
-            Arguments.of(PREFIX + "thread 0 {\n", "<source>:4:1: syntax: Expected '}' before EOF"),
-            Arguments.of(PREFIX + "thread 0 {\natomic {\n", "<source>:5:1: syntax: Expected '}' before EOF")
-        );
+                Arguments.of(PREFIX + "thread 0 {\n", "<source>:4:1: syntax: Expected '}' before EOF"),
+                Arguments.of(PREFIX + "thread 0 {\natomic {\n", "<source>:5:1: syntax: Expected '}' before EOF"));
     }
 
     /**

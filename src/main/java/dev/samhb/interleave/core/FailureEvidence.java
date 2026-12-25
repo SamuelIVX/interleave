@@ -24,11 +24,28 @@ public record FailureEvidence(Kind kind, Phase phase, SourceLocation source, Cat
         }
     }
     /** Failure meaning. */
-    public enum Kind { /** False property. */ INVARIANT, /** Modeled evaluation failed. */ RUNTIME_ERROR,
-        /** False statement assertion. */ ASSERTION }
+    public enum Kind {
+        /** False property. */
+        INVARIANT,
+        /** Modeled evaluation failed. */
+        RUNTIME_ERROR,
+        /** False statement assertion. */
+        ASSERTION
+    }
     /** Observation boundary. */
-    public enum Phase { /** Attempted instruction. */ STEP, /** Observed configuration. */ PROPERTY }
+    public enum Phase {
+        /** Attempted instruction. */
+        STEP,
+        /** Observed configuration. */
+        PROPERTY
+    }
     /** Deterministic runtime error classes. */
-    public enum Category { /** Invalid array index. */ ARRAY_BOUNDS, /** Zero remainder divisor. */ MODULO_BY_ZERO,
-        /** Other modeled evaluation failure. */ OTHER_EVALUATION_ERROR }
+    public enum Category {
+        /** Invalid array index. */
+        ARRAY_BOUNDS,
+        /** Zero remainder divisor. */
+        MODULO_BY_ZERO,
+        /** Other modeled evaluation failure. */
+        OTHER_EVALUATION_ERROR
+    }
 }

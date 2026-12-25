@@ -19,15 +19,9 @@ public final class LostUpdate {
 
         // Each thread: read counter, then write counter+1
         // The lost update happens when both threads read 0, both write 1
-        List<Step> thread0Steps = List.of(
-            new ReadCounterStep(0),
-            new WriteCounterStep(0)
-        );
+        List<Step> thread0Steps = List.of(new ReadCounterStep(0), new WriteCounterStep(0));
 
-        List<Step> thread1Steps = List.of(
-            new ReadCounterStep(1),
-            new WriteCounterStep(1)
-        );
+        List<Step> thread1Steps = List.of(new ReadCounterStep(1), new WriteCounterStep(1));
 
         ModelThread t0 = new ModelThread(0, thread0Steps);
         ModelThread t1 = new ModelThread(1, thread1Steps);

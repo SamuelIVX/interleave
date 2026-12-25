@@ -1,6 +1,8 @@
 /** Independent source-label origin, first-line and inclusive truncation-boundary oracles. */
 package dev.samhb.interleave.format;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.core.ExecutedStep;
 import dev.samhb.interleave.core.SourceLocation;
 import dev.samhb.interleave.core.SourceStep;
@@ -10,7 +12,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class SourceLabelTest {
     /** Labels at or below the inclusive limit retain the complete action rather than a source prefix.
@@ -44,9 +45,8 @@ class SourceLabelTest {
      */
     private static Stream<Arguments> overlongLabels() {
         return Stream.of(
-            Arguments.of(229, "atomic { /*" + "x".repeat(229) + "*/ counter = 1; …"),
-            Arguments.of(300, "atomic { /*" + "x".repeat(245) + "…")
-        );
+                Arguments.of(229, "atomic { /*" + "x".repeat(229) + "*/ counter = 1; …"),
+                Arguments.of(300, "atomic { /*" + "x".repeat(245) + "…"));
     }
 
     /** A long later line cannot lengthen the label or replace the action's full multiline span. */
@@ -62,8 +62,8 @@ class SourceLabelTest {
      * @return metadata of the compiled action at PC zero
      */
     private static ExecutedStep metadata(String action) {
-        var model = new SourceProgramLoader().load("program labels {\n  shared int counter = 0;\n  thread 0 {\n    "
-            + action + "\n  }\n}");
+        var model = new SourceProgramLoader()
+                .load("program labels {\n  shared int counter = 0;\n  thread 0 {\n    " + action + "\n  }\n}");
         return ((SourceStep) model.program().threads().getFirst().steps().getFirst()).metadata(0);
     }
 }

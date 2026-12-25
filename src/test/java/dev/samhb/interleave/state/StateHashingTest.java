@@ -1,11 +1,12 @@
 /** Exact and approximate store contracts with independent numeric expectations. */
 package dev.samhb.interleave.state;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.search.*;
-import org.junit.jupiter.api.Test;
 import java.util.*;
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 class StateHashingTest {
 
@@ -46,8 +47,8 @@ class StateHashingTest {
     @Test
     void hashingStateStoreMergesConvergingSchedules() {
         HashingStateStore store = new HashingStateStore();
-        DfsResult result = new DfsExplorer().explore(
-            dev.samhb.interleave.testsupport.TestPrograms.independentFlags(), null, store, null);
+        DfsResult result = new DfsExplorer()
+                .explore(dev.samhb.interleave.testsupport.TestPrograms.independentFlags(), null, store, null);
         assertEquals(4, result.statesExplored());
         assertEquals(4, store.size());
         assertEquals(1, result.traces().size());

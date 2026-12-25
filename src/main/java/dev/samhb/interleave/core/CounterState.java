@@ -160,6 +160,7 @@ public final class CounterState implements SharedState {
     /** {@inheritDoc} */
     @Override
     public String toString() {
-        return String.format("CounterState{counter=%d, control=%b, registers=%s}", counter, control, Arrays.toString(registers));
+        return String.format(
+                "CounterState{counter=%d, control=%b, registers=%s}", counter, control, Arrays.toString(registers));
     }
 }

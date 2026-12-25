@@ -1,11 +1,12 @@
 /** Public ordering-graph contracts, independent of the explorer's write-only bookkeeping. */
 package dev.samhb.interleave.dpor;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.core.Step;
 import dev.samhb.interleave.core.WriteFlagStep;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
 
 class HappensBeforeContractTest {
     /** An empty graph is reflexive, disconnected and has explicit absent-edge sentinels. */

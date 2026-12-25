@@ -6,9 +6,9 @@ import dev.samhb.interleave.core.Configuration;
 import dev.samhb.interleave.core.CutoffEvidence;
 import dev.samhb.interleave.core.Program;
 import dev.samhb.interleave.core.StateSnapshot;
-import dev.samhb.interleave.search.*;
 import dev.samhb.interleave.dpor.DporExplorer;
 import dev.samhb.interleave.por.StaticPorExplorer;
+import dev.samhb.interleave.search.*;
 import dev.samhb.interleave.state.HashingStateStore;
 import java.io.Serializable;
 import java.time.Duration;
@@ -18,8 +18,8 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Supplier;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 /**
  * Reusable runner for model-checking programs with configurable per-run isolation.
@@ -66,7 +66,8 @@ public final class InterleaveRunner implements Serializable {
      * @param builder builder whose settings are captured
      */
     private InterleaveRunner(Builder builder) {
-        this.stateStoreExplicit=builder.stateStoreExplicit;this.symmetryBackendExplicit=builder.symmetryBackendExplicit;
+        this.stateStoreExplicit = builder.stateStoreExplicit;
+        this.symmetryBackendExplicit = builder.symmetryBackendExplicit;
         this.strategy = builder.strategy;
         this.symmetryReduction = builder.symmetryReduction;
         this.symmetryBackend = builder.symmetryBackend;
@@ -76,7 +77,8 @@ public final class InterleaveRunner implements Serializable {
         this.stateStoreFactory = builder.stateStoreFactory;
         this.maxStates = builder.maxStates;
         this.maxTime = builder.maxTime;
-        this.bytecodeBits=builder.bytecodeBits;this.bytecodeHashFunctions=builder.bytecodeHashFunctions;
+        this.bytecodeBits = builder.bytecodeBits;
+        this.bytecodeHashFunctions = builder.bytecodeHashFunctions;
         this.maxPreemptions = builder.maxPreemptions;
         this.iterativeDeepening = builder.iterativeDeepening;
     }
@@ -91,9 +93,23 @@ public final class InterleaveRunner implements Serializable {
      * @throws NullPointerException for a null program
      * @throws ArithmeticException if the selected duration cannot be represented in milliseconds */
     public TestResult runBytecode(dev.samhb.interleave.bytecode.BytecodeProgram program) {
-        if((strategy!=Strategy.DFS && strategy!=Strategy.CONTEXT_BOUNDED && strategy!=Strategy.DPOR) || invariant!=null || stateStoreExplicit || symmetryReduction || symmetryBackendExplicit || symmetryBits>0)
-            throw new IllegalArgumentException("Bytecode requires DFS/CBS/DPOR, declared checks and owned storage; generic callbacks and symmetry are unsupported");
-        return dev.samhb.interleave.bytecode.BytecodeRuntime.run(java.util.Objects.requireNonNull(program),maxStates,maxTime,strategy,maxPreemptions,iterativeDeepening,bytecodeBits,bytecodeHashFunctions);
+        if ((strategy != Strategy.DFS && strategy != Strategy.CONTEXT_BOUNDED && strategy != Strategy.DPOR)
+                || invariant != null
+                || stateStoreExplicit
+                || symmetryReduction
+                || symmetryBackendExplicit
+                || symmetryBits > 0)
+            throw new IllegalArgumentException(
+                    "Bytecode requires DFS/CBS/DPOR, declared checks and owned storage; generic callbacks and symmetry are unsupported");
+        return dev.samhb.interleave.bytecode.BytecodeRuntime.run(
+                java.util.Objects.requireNonNull(program),
+                maxStates,
+                maxTime,
+                strategy,
+                maxPreemptions,
+                iterativeDeepening,
+                bytecodeBits,
+                bytecodeHashFunctions);
     }
 
     /** Creates membership while preventing an unmarked symmetry result through a custom factory.
@@ -107,8 +123,14 @@ public final class InterleaveRunner implements Serializable {
     private StateStore newRunStore(Program program) {
         if (symmetryReduction) {
             return symmetryBits > 0
-                ? BitstateSymmetryStateStore.forRun(program, invariant, strategy, symmetryBits, symmetryHashFunctions, strategy == Strategy.CONTEXT_BOUNDED ? maxPreemptions : 0)
-                : SymmetryStateStore.forRun(program, invariant, strategy, symmetryBackend);
+                    ? BitstateSymmetryStateStore.forRun(
+                            program,
+                            invariant,
+                            strategy,
+                            symmetryBits,
+                            symmetryHashFunctions,
+                            strategy == Strategy.CONTEXT_BOUNDED ? maxPreemptions : 0)
+                    : SymmetryStateStore.forRun(program, invariant, strategy, symmetryBackend);
         }
         StateStore store = stateStoreFactory.get();
         if (store instanceof CheckedSymmetryStore) {
@@ -163,9 +185,9 @@ public final class InterleaveRunner implements Serializable {
      * @return result with nonnegative growth in used heap
      * @throws IllegalArgumentException before callbacks if bytecode bitstate is configured
      */
-    TestResult run(Program program, LongSupplier clock, Runnable collect,
-                   LongSupplier totalMemory, LongSupplier freeMemory) {
-        if(bytecodeBits>0)throw new IllegalArgumentException("bytecodeBitstate applies only to runBytecode");
+    TestResult run(
+            Program program, LongSupplier clock, Runnable collect, LongSupplier totalMemory, LongSupplier freeMemory) {
+        if (bytecodeBits > 0) throw new IllegalArgumentException("bytecodeBitstate applies only to runBytecode");
         long start = clock.getAsLong();
         collect.run();
         long memBefore = totalMemory.getAsLong() - freeMemory.getAsLong();
@@ -202,9 +224,9 @@ public final class InterleaveRunner implements Serializable {
                 }
                 case CONTEXT_BOUNDED -> {
                     result = iterativeDeepening
-                        ? runIterativeDeepening(program, invariant, visitor, limitState)
-                        : new ContextBoundedExplorer().explore(
-                              program, invariant, runStore.get(), visitor, maxPreemptions);
+                            ? runIterativeDeepening(program, invariant, visitor, limitState)
+                            : new ContextBoundedExplorer()
+                                    .explore(program, invariant, runStore.get(), visitor, maxPreemptions);
                 }
                 default -> throw new IllegalArgumentException("Unknown strategy: " + strategy);
             }
@@ -215,13 +237,18 @@ public final class InterleaveRunner implements Serializable {
             long heapDelta = Math.max(0, memAfter - memBefore);
 
             for (TraceRecord previous : limitState.sourceCutoffHistory.values()) {
-                if (limitState.partialResult.incompleteTraces().stream().noneMatch(t -> previous.evidence().cutoff().equals(
-                        t.evidence() == null ? null : t.evidence().cutoff()))) {
+                if (limitState.partialResult.incompleteTraces().stream()
+                        .noneMatch(t -> previous.evidence()
+                                .cutoff()
+                                .equals(
+                                        t.evidence() == null
+                                                ? null
+                                                : t.evidence().cutoff()))) {
                     limitState.partialResult = limitState.partialResult.withTrace(previous);
                 }
             }
             TestResult partial = convertToTestResult(limitState.partialResult, wallTime, heapDelta, true)
-                .withRunMetadata(program.isSource(), limitState.resourceLimitReason, limitState.approximate);
+                    .withRunMetadata(program.isSource(), limitState.resourceLimitReason, limitState.approximate);
             if (limitState.resourcePrefix != null) partial = partial.withResourcePrefix(limitState.resourcePrefix);
             return symmetryReduction ? partial.withSymmetryReduction() : partial;
         }
@@ -231,7 +258,7 @@ public final class InterleaveRunner implements Serializable {
         long heapDelta = Math.max(0, memAfter - memBefore);
 
         TestResult completed = convertToTestResult(result, program, wallTime, heapDelta, false)
-            .withRunMetadata(program.isSource(), null, limitState.approximate);
+                .withRunMetadata(program.isSource(), null, limitState.approximate);
         return symmetryReduction ? completed.withSymmetryReduction() : completed;
     }
 
@@ -268,12 +295,11 @@ public final class InterleaveRunner implements Serializable {
                 // state was visited -- which, during a search that also reports completed
                 // schedules, is almost immediately.
                 limitState.partialResult = new PartialResult(
-                    stateCount[0],
-                    limitState.partialResult.failingTraces(),
-                    limitState.partialResult.deadlockedTraces(),
-                    limitState.partialResult.completedTraces(),
-                    limitState.partialResult.incompleteTraces()
-                );
+                        stateCount[0],
+                        limitState.partialResult.failingTraces(),
+                        limitState.partialResult.deadlockedTraces(),
+                        limitState.partialResult.completedTraces(),
+                        limitState.partialResult.incompleteTraces());
 
                 if (maxStates > 0 && stateCount[0] >= maxStates) {
                     limitState.resourceLimitReason = dev.samhb.interleave.core.ResourceLimitReason.MAX_STATES;
@@ -297,12 +323,15 @@ public final class InterleaveRunner implements Serializable {
             @Override
             public void onTraceCreated(Trace trace) {
                 TraceRecord record = trace.toRecord();
-                if (program != null && (program.isSource() || record.outcome() == TraceOutcome.VIOLATION
-                        || record.outcome() == TraceOutcome.DEADLOCK)) {
+                if (program != null
+                        && (program.isSource()
+                                || record.outcome() == TraceOutcome.VIOLATION
+                                || record.outcome() == TraceOutcome.DEADLOCK)) {
                     try {
                         var replayer = new TraceReplayer();
                         List<StateSnapshot> states = symmetryReduction && !program.isSource()
-                            ? replayer.captureDeclarativeSnapshots(program, trace) : replayer.captureSnapshots(program, trace);
+                                ? replayer.captureDeclarativeSnapshots(program, trace)
+                                : replayer.captureSnapshots(program, trace);
                         record = record.withStates(states);
                     } catch (Exception ignored) {
                         // Diagnostic snapshot enrichment is best-effort
@@ -355,9 +384,12 @@ public final class InterleaveRunner implements Serializable {
          * @param completedTraces traces whose threads all terminate
          * @param incompleteTraces traces stopped before a terminal verdict
          */
-        PartialResult(long statesExplored, List<TraceRecord> failingTraces,
-                      List<TraceRecord> deadlockedTraces, List<TraceRecord> completedTraces,
-                      List<TraceRecord> incompleteTraces) {
+        PartialResult(
+                long statesExplored,
+                List<TraceRecord> failingTraces,
+                List<TraceRecord> deadlockedTraces,
+                List<TraceRecord> completedTraces,
+                List<TraceRecord> incompleteTraces) {
             this.statesExplored = statesExplored;
             this.failingTraces = List.copyOf(failingTraces);
             this.deadlockedTraces = List.copyOf(deadlockedTraces);
@@ -404,27 +436,37 @@ public final class InterleaveRunner implements Serializable {
          * Returns states explored for this partial result.
          * @return number of visited search positions
          */
-        long statesExplored() { return statesExplored; }
+        long statesExplored() {
+            return statesExplored;
+        }
         /**
          * Returns failing traces for this partial result.
          * @return immutable recorded violation traces
          */
-        List<TraceRecord> failingTraces() { return failingTraces; }
+        List<TraceRecord> failingTraces() {
+            return failingTraces;
+        }
         /**
          * Returns deadlocked traces for this partial result.
          * @return immutable recorded deadlock traces
          */
-        List<TraceRecord> deadlockedTraces() { return deadlockedTraces; }
+        List<TraceRecord> deadlockedTraces() {
+            return deadlockedTraces;
+        }
         /**
          * Returns completed traces for this partial result.
          * @return immutable recorded completed traces
          */
-        List<TraceRecord> completedTraces() { return completedTraces; }
+        List<TraceRecord> completedTraces() {
+            return completedTraces;
+        }
         /**
          * Returns incomplete traces for this partial result.
          * @return immutable recorded incomplete traces
          */
-        List<TraceRecord> incompleteTraces() { return incompleteTraces; }
+        List<TraceRecord> incompleteTraces() {
+            return incompleteTraces;
+        }
     }
 
     /**
@@ -445,8 +487,8 @@ public final class InterleaveRunner implements Serializable {
      * @param limitState run-local counters and interruption state
      * @return first observed failure, exact exhaustion, or result at the largest allowed bound
      */
-    private DfsResult runIterativeDeepening(Program program, Invariant invariant,
-                                          StateVisitor visitor, LimitState limitState) {
+    private DfsResult runIterativeDeepening(
+            Program program, Invariant invariant, StateVisitor visitor, LimitState limitState) {
         DfsResult lastResult = null;
         // Identity-based: two distinct stores that happen to compare equal must not be conflated.
         // Only external factories need identity history; owned checked stores are fresh by construction.
@@ -462,14 +504,14 @@ public final class InterleaveRunner implements Serializable {
             limitState.approximate |= freshStore instanceof ApproximateStateStore;
             if (!symmetryReduction && !seenStores.add(freshStore)) {
                 throw new IllegalStateException(
-                    "Iterative deepening requires a fresh StateStore per bound, but the configured "
-                    + "stateStoreFactory reused an instance. Iterations would share a visited set, "
-                    + "so each deeper bound would prune states the previous bound already explored. "
-                    + "Use stateStoreFactory(...) with a supplier returning a new store per call.");
+                        "Iterative deepening requires a fresh StateStore per bound, but the configured "
+                                + "stateStoreFactory reused an instance. Iterations would share a visited set, "
+                                + "so each deeper bound would prune states the previous bound already explored. "
+                                + "Use stateStoreFactory(...) with a supplier returning a new store per call.");
             }
 
             ContextBoundedExplorer explorer = new ContextBoundedExplorer();
-            lastResult = explorer.explore(program, invariant, freshStore, visitor, (int)k);
+            lastResult = explorer.explore(program, invariant, freshStore, visitor, (int) k);
 
             if (isFailure(lastResult)) {
                 return lastResult; // first observed failing bound; approximate search does not prove minimality
@@ -477,7 +519,8 @@ public final class InterleaveRunner implements Serializable {
             // Only exact membership can establish exhaustion from missing cutoff evidence.
             // Approximate pruning may have hidden the very transition that would expose a cutoff.
             boolean pruned = lastResult.traces().stream()
-                .anyMatch(t -> t.cutoff() != null && t.cutoff().reason() == dev.samhb.interleave.core.CutoffEvidence.Reason.PREEMPTION_BOUND);
+                    .anyMatch(t -> t.cutoff() != null
+                            && t.cutoff().reason() == dev.samhb.interleave.core.CutoffEvidence.Reason.PREEMPTION_BOUND);
             if (!pruned && !(freshStore instanceof ApproximateStateStore)) {
                 return lastResult; // exhaustive at k; deeper bounds are redundant
             }
@@ -491,8 +534,8 @@ public final class InterleaveRunner implements Serializable {
      * @return true if a violation or deadlock was recorded
      */
     private static boolean isFailure(DfsResult result) {
-        return result.traces().stream().anyMatch(t ->
-            t.outcome() == TraceOutcome.VIOLATION || t.outcome() == TraceOutcome.DEADLOCK);
+        return result.traces().stream()
+                .anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION || t.outcome() == TraceOutcome.DEADLOCK);
     }
 
     /**
@@ -504,7 +547,8 @@ public final class InterleaveRunner implements Serializable {
      * @param limitExceeded whether a configured exploration limit stopped the run
      * @return public result preserving counts, categorized traces, and the interruption flag
      */
-    private TestResult convertToTestResult(DfsResult result, Program program, long wallTime, long heapDelta, boolean limitExceeded) {
+    private TestResult convertToTestResult(
+            DfsResult result, Program program, long wallTime, long heapDelta, boolean limitExceeded) {
         List<TraceRecord> failingTraces = new ArrayList<>();
         List<TraceRecord> deadlockedTraces = new ArrayList<>();
         List<TraceRecord> completedTraces = new ArrayList<>();
@@ -513,13 +557,15 @@ public final class InterleaveRunner implements Serializable {
         TraceReplayer replayer = new TraceReplayer();
         for (Trace trace : result.traces()) {
             TraceRecord record = trace.toRecord();
-            if (program != null && program.isSource()) record = record.withStates(replayer.captureSnapshots(program, trace));
+            if (program != null && program.isSource())
+                record = record.withStates(replayer.captureSnapshots(program, trace));
             switch (trace.outcome()) {
                 case VIOLATION -> {
                     if (program != null && !program.isSource()) {
                         try {
                             List<StateSnapshot> states = symmetryReduction
-                                ? replayer.captureDeclarativeSnapshots(program, trace) : replayer.captureSnapshots(program, trace);
+                                    ? replayer.captureDeclarativeSnapshots(program, trace)
+                                    : replayer.captureSnapshots(program, trace);
                             record = record.withStates(states);
                         } catch (Exception ignored) {
                             // Diagnostic snapshot capture is best-effort
@@ -531,7 +577,8 @@ public final class InterleaveRunner implements Serializable {
                     if (program != null && !program.isSource()) {
                         try {
                             List<StateSnapshot> states = symmetryReduction
-                                ? replayer.captureDeclarativeSnapshots(program, trace) : replayer.captureSnapshots(program, trace);
+                                    ? replayer.captureDeclarativeSnapshots(program, trace)
+                                    : replayer.captureSnapshots(program, trace);
                             record = record.withStates(states);
                         } catch (Exception ignored) {
                             // Diagnostic snapshot capture is best-effort
@@ -544,8 +591,16 @@ public final class InterleaveRunner implements Serializable {
             }
         }
 
-        return new TestResult(strategy, result.statesExplored(), wallTime, heapDelta,
-                              failingTraces, deadlockedTraces, completedTraces, incompleteTraces, limitExceeded);
+        return new TestResult(
+                strategy,
+                result.statesExplored(),
+                wallTime,
+                heapDelta,
+                failingTraces,
+                deadlockedTraces,
+                completedTraces,
+                incompleteTraces,
+                limitExceeded);
     }
 
     /**
@@ -556,10 +611,18 @@ public final class InterleaveRunner implements Serializable {
      * @param limitExceeded whether a configured exploration limit stopped the run
      * @return public result preserving counts, categorized traces, and the interruption flag
      */
-    private TestResult convertToTestResult(PartialResult partial, long wallTime, long heapDelta, boolean limitExceeded) {
-        return new TestResult(strategy, partial.statesExplored(), wallTime, heapDelta,
-                              partial.failingTraces(), partial.deadlockedTraces(),
-                              partial.completedTraces(), partial.incompleteTraces(), limitExceeded);
+    private TestResult convertToTestResult(
+            PartialResult partial, long wallTime, long heapDelta, boolean limitExceeded) {
+        return new TestResult(
+                strategy,
+                partial.statesExplored(),
+                wallTime,
+                heapDelta,
+                partial.failingTraces(),
+                partial.deadlockedTraces(),
+                partial.completedTraces(),
+                partial.incompleteTraces(),
+                limitExceeded);
     }
 
     /**
@@ -664,7 +727,8 @@ public final class InterleaveRunner implements Serializable {
          * @throws IllegalArgumentException if bits or hashFunctions is not positive
          */
         public Builder symmetryBitstate(int bits, int hashFunctions) {
-            if (bits <= 0 || hashFunctions <= 0) throw new IllegalArgumentException("Positive bits and probes required");
+            if (bits <= 0 || hashFunctions <= 0)
+                throw new IllegalArgumentException("Positive bits and probes required");
             this.symmetryBits = bits;
             this.symmetryHashFunctions = hashFunctions;
             return this;
@@ -677,9 +741,12 @@ public final class InterleaveRunner implements Serializable {
          * @param hashFunctions positive probe count
          * @return this builder; repeated calls replace the previous bytecode filter settings
          * @throws IllegalArgumentException for nonpositive arguments */
-        public Builder bytecodeBitstate(int bits,int hashFunctions) {
-            if(bits<=0 || hashFunctions<=0)throw new IllegalArgumentException("Positive bits and probes required");
-            bytecodeBits=bits;bytecodeHashFunctions=hashFunctions;return this;
+        public Builder bytecodeBitstate(int bits, int hashFunctions) {
+            if (bits <= 0 || hashFunctions <= 0)
+                throw new IllegalArgumentException("Positive bits and probes required");
+            bytecodeBits = bits;
+            bytecodeHashFunctions = hashFunctions;
+            return this;
         }
 
         /**
@@ -793,13 +860,15 @@ public final class InterleaveRunner implements Serializable {
          */
         public InterleaveRunner build() {
             if (symmetryBits > 0 && (!symmetryReduction || symmetryBackendExplicit || stateStoreExplicit)) {
-                throw new IllegalArgumentException("symmetryBitstate requires symmetry and no explicit backend/store/factory");
+                throw new IllegalArgumentException(
+                        "symmetryBitstate requires symmetry and no explicit backend/store/factory");
             }
             if (symmetryBackendExplicit && !symmetryReduction) {
                 throw new IllegalArgumentException("symmetryBackend requires symmetryReduction(true)");
             }
             if (symmetryReduction && (strategy == null || stateStoreExplicit)) {
-                throw new IllegalArgumentException("Symmetry requires a built-in strategy and owned checked storage; explicit stores/factories are unsupported");
+                throw new IllegalArgumentException(
+                        "Symmetry requires a built-in strategy and owned checked storage; explicit stores/factories are unsupported");
             }
             // Only reject an *explicit* set. A caller who never touched these options and chose
             // DFS must keep working; a caller who named a context-bounded option while on another
@@ -807,11 +876,11 @@ public final class InterleaveRunner implements Serializable {
             // run that quietly ignores what was asked for is worse than an exception.
             if (strategy != Strategy.CONTEXT_BOUNDED && maxPreemptionsExplicit) {
                 throw new IllegalArgumentException(
-                    "maxPreemptions applies only to Strategy.CONTEXT_BOUNDED, but strategy is " + strategy);
+                        "maxPreemptions applies only to Strategy.CONTEXT_BOUNDED, but strategy is " + strategy);
             }
             if (strategy != Strategy.CONTEXT_BOUNDED && iterativeDeepeningExplicit) {
                 throw new IllegalArgumentException(
-                    "iterativeDeepening applies only to Strategy.CONTEXT_BOUNDED, but strategy is " + strategy);
+                        "iterativeDeepening applies only to Strategy.CONTEXT_BOUNDED, but strategy is " + strategy);
             }
             return new InterleaveRunner(this);
         }

@@ -12,8 +12,8 @@ import java.util.Objects;
  * @param label source-derived text
  * @param expansionPath outermost-first repeat/while ancestry
  */
-public record ExecutedStep(int instructionIndex, SourceLocation source, String label,
-                           List<Expansion> expansionPath) implements Serializable {
+public record ExecutedStep(int instructionIndex, SourceLocation source, String label, List<Expansion> expansionPath)
+        implements Serializable {
     /** Validates identity and freezes ancestry. */
     public ExecutedStep {
         if (instructionIndex < 0) throw new IllegalArgumentException("Negative instruction index");

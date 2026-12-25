@@ -1,6 +1,8 @@
 /* Library/harness symmetry selection, isolation, limits, and explicit report identity. */
 package dev.samhb.interleave;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import com.google.gson.JsonParser;
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.core.ResourceLimitReason;
@@ -10,15 +12,18 @@ import dev.samhb.interleave.state.*;
 import java.time.Duration;
 import java.util.*;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
 
 class SourceSymmetryRunTest {
     /** A reusable immutable runner owns fresh orbit membership and preserves result metadata.
      * @throws Exception if concurrent verification fails
      */
-    @Test void runnerRetainsConcreteTracesAndConcurrentIsolation() throws Exception {
+    @Test
+    void runnerRetainsConcreteTracesAndConcurrentIsolation() throws Exception {
         var model = model();
-        var runner = InterleaveRunner.builder().symmetryReduction(true).invariant(model.invariant().orElseThrow()).build();
+        var runner = InterleaveRunner.builder()
+                .symmetryReduction(true)
+                .invariant(model.invariant().orElseThrow())
+                .build();
         var first = runner.run(model.program());
         assertEquals(3, first.statesExplored());
         assertFalse(first.hasViolation());
@@ -37,21 +42,33 @@ class SourceSymmetryRunTest {
             assertEquals(3, left.get().statesExplored());
             assertEquals(3, right.get().statesExplored());
         }
-        var ordinary = InterleaveRunner.builder().invariant(model.invariant().orElseThrow()).build().run(model.program());
+        var ordinary = InterleaveRunner.builder()
+                .invariant(model.invariant().orElseThrow())
+                .build()
+                .run(model.program());
         assertEquals(4, ordinary.statesExplored());
         assertFalse(ordinary.symmetryReduction());
         assertFalse(JsonParser.parseString(ordinary.toJson()).getAsJsonObject().has("symmetryReduction"));
     }
 
     /** Representative budgets and time limits retain explicit partial-result classification. */
-    @Test void limitsKeepSymmetryIdentityAndIncompleteVerdict() {
+    @Test
+    void limitsKeepSymmetryIdentityAndIncompleteVerdict() {
         var model = model();
-        var limited = InterleaveRunner.builder().symmetryReduction(true).maxStates(2).build().run(model.program());
+        var limited = InterleaveRunner.builder()
+                .symmetryReduction(true)
+                .maxStates(2)
+                .build()
+                .run(model.program());
         assertEquals(2, limited.statesExplored());
         assertTrue(limited.limitExceeded());
         assertTrue(limited.symmetryReduction());
         assertEquals(ResourceLimitReason.MAX_STATES, limited.resourceLimitReason());
-        var time = InterleaveRunner.builder().symmetryReduction(true).maxTime(Duration.ZERO).build().run(model.program(), () -> 0);
+        var time = InterleaveRunner.builder()
+                .symmetryReduction(true)
+                .maxTime(Duration.ZERO)
+                .build()
+                .run(model.program(), () -> 0);
         assertEquals(1, time.statesExplored());
         assertEquals(ResourceLimitReason.MAX_TIME, time.resourceLimitReason());
         var json = JsonParser.parseString(time.toJson()).getAsJsonObject();
@@ -60,40 +77,83 @@ class SourceSymmetryRunTest {
     }
 
     /** Unsupported compositions reject rather than ignoring caller strategy/store contracts. */
-    @Test void rejectsUnsupportedOptionsAndCustomProperties() {
-        assertThrows(IllegalArgumentException.class, () -> InterleaveRunner.builder().symmetryReduction(true).strategy(null).build());
-        assertThrows(IllegalArgumentException.class, () -> InterleaveRunner.builder().symmetryReduction(true).strategy(Strategy.DPOR)
-            .stateStoreFactory(HashingStateStore::new).build());
+    @Test
+    void rejectsUnsupportedOptionsAndCustomProperties() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> InterleaveRunner.builder()
+                        .symmetryReduction(true)
+                        .strategy(null)
+                        .build());
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> InterleaveRunner.builder()
+                        .symmetryReduction(true)
+                        .strategy(Strategy.DPOR)
+                        .stateStoreFactory(HashingStateStore::new)
+                        .build());
         for (Strategy strategy : Strategy.values()) {
-            assertThrows(IllegalArgumentException.class, () -> InterleaveRunner.builder().symmetryReduction(true)
-                .strategy(strategy).stateStore(new HashingStateStore()).build());
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> InterleaveRunner.builder()
+                            .symmetryReduction(true)
+                            .strategy(strategy)
+                            .stateStore(new HashingStateStore())
+                            .build());
         }
-        assertThrows(IllegalArgumentException.class, () -> InterleaveRunner.builder().symmetryReduction(true).stateStore(new BitstateStore(100, 2)).build());
-        assertThrows(IllegalArgumentException.class, () -> InterleaveRunner.builder().symmetryReduction(true).stateStoreFactory(HashingStateStore::new).build());
-        assertThrows(IllegalArgumentException.class, () -> InterleaveRunner.builder().symmetryReduction(true).invariant((s,c) -> true).build().run(model().program()));
-        assertDoesNotThrow(() -> InterleaveRunner.builder().symmetryReduction(true).symmetryReduction(false).strategy(Strategy.DPOR).build());
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> InterleaveRunner.builder()
+                        .symmetryReduction(true)
+                        .stateStore(new BitstateStore(100, 2))
+                        .build());
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> InterleaveRunner.builder()
+                        .symmetryReduction(true)
+                        .stateStoreFactory(HashingStateStore::new)
+                        .build());
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> InterleaveRunner.builder()
+                        .symmetryReduction(true)
+                        .invariant((s, c) -> true)
+                        .build()
+                        .run(model().program()));
+        assertDoesNotThrow(() -> InterleaveRunner.builder()
+                .symmetryReduction(true)
+                .symmetryReduction(false)
+                .strategy(Strategy.DPOR)
+                .build());
         assertThrows(IllegalArgumentException.class, () -> harness(null, Set.of("DFS")));
         assertDoesNotThrow(() -> harness(Set.of(StoreType.EXACT), null));
         assertDoesNotThrow(() -> harness(Set.of(StoreType.BITSTATE), Set.of("DFS")));
         assertThrows(IllegalArgumentException.class, () -> harness(Set.of(StoreType.EXACT), Set.of("UNKNOWN")));
         assertThrows(IllegalArgumentException.class, () -> harness(Set.of(StoreType.EXACT), Set.of()));
-        assertThrows(IllegalArgumentException.class, () -> new BenchmarkHarness(100,2,Set.of(StoreType.EXACT),Set.of("DFS"),2,true,true));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new BenchmarkHarness(100, 2, Set.of(StoreType.EXACT), Set.of("DFS"), 2, true, true));
     }
 
     /** Machine strategy/store identity stays stable; mixed Markdown rows never overwrite ordinary DFS. */
-    @Test void harnessAndReportsDistinguishOrbitRepresentatives() {
+    @Test
+    void harnessAndReportsDistinguishOrbitRepresentatives() {
         var model = model();
         var stores = new HashSet<>(Set.of(StoreType.EXACT));
         var strategies = new HashSet<>(Set.of("DFS"));
         var checked = harness(stores, strategies);
-        stores.clear(); stores.add(StoreType.BITSTATE);
-        strategies.clear(); strategies.add("DPOR");
+        stores.clear();
+        stores.add(StoreType.BITSTATE);
+        strategies.clear();
+        strategies.add("DPOR");
         var checkedRows = checked.runProgram(model);
         assertEquals(1, checkedRows.size());
         var reduced = checkedRows.getFirst();
         assertEquals("DFS", reduced.strategy());
         assertEquals(StoreType.EXACT, reduced.storeType());
-        var ordinary = new BenchmarkHarness(100,2,Set.of(StoreType.EXACT),Set.of("DFS")).runProgram(model).getFirst();
+        var ordinary = new BenchmarkHarness(100, 2, Set.of(StoreType.EXACT), Set.of("DFS"))
+                .runProgram(model)
+                .getFirst();
         assertEquals(3, reduced.statesExplored());
         assertEquals("PASS", reduced.verdict());
         assertTrue(reduced.symmetryReduction());
@@ -125,7 +185,8 @@ class SourceSymmetryRunTest {
      * @return immutable compiled source and its final shared-state property
      */
     private static BenchmarkProgram model() {
-        return new SourceProgramLoader().load("program two { shared int x = 0; thread 0 { atomic { x = x + 1; } }"
-            + "thread 1 { atomic { x = x + 1; } } invariant final (x == 2); }");
+        return new SourceProgramLoader()
+                .load("program two { shared int x = 0; thread 0 { atomic { x = x + 1; } }"
+                        + "thread 1 { atomic { x = x + 1; } } invariant final (x == 2); }");
     }
 }

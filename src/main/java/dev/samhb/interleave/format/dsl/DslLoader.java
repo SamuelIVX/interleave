@@ -12,7 +12,6 @@ import dev.samhb.interleave.format.model.ProgramDefinition;
 import dev.samhb.interleave.format.model.ThreadDefinition;
 import dev.samhb.interleave.format.registry.RegistryException;
 import dev.samhb.interleave.search.Invariant;
-
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -58,15 +57,19 @@ public final class DslLoader {
         if (!"declarative".equals(def.format())) throw new RegistryException("format must be declarative");
         // Defensive top-level validation (also done in ProgramLoader, but DslLoader is public)
         if (def.name() == null || def.name().isBlank()) throw new RegistryException("Program name is required");
-        if (def.threads() == null || def.threads().isEmpty()) throw new RegistryException("At least one thread is required");
+        if (def.threads() == null || def.threads().isEmpty())
+            throw new RegistryException("At least one thread is required");
         for (int i = 0; i < def.threads().size(); i++) {
             ThreadDefinition td = def.threads().get(i);
             if (td == null) throw new RegistryException("Thread at index " + i + " is null");
             Integer tid = td.id();
             if (tid == null) throw new RegistryException("Thread at index " + i + " is missing required 'id' field");
             if (tid != i) throw new RegistryException("Thread ID at index " + i + " must be " + i + ", got " + tid);
-            if (td.steps() == null || td.steps().isEmpty()) throw new RegistryException("Thread " + i + " must have at least one step");
-            for (int sIdx = 0; sIdx < td.steps().size(); sIdx++) if (td.steps().get(sIdx) == null) throw new RegistryException("Thread " + i + " step at index " + sIdx + " is null");
+            if (td.steps() == null || td.steps().isEmpty())
+                throw new RegistryException("Thread " + i + " must have at least one step");
+            for (int sIdx = 0; sIdx < td.steps().size(); sIdx++)
+                if (td.steps().get(sIdx) == null)
+                    throw new RegistryException("Thread " + i + " step at index " + sIdx + " is null");
         }
         if (def.state() == null) throw new RegistryException("State definition is required");
         JsonObject stateJson = def.state();
@@ -89,14 +92,17 @@ public final class DslLoader {
 
         for (int i = 0; i < def.threads().size(); i++) {
             ThreadDefinition td = def.threads().get(i);
-            if (td.steps() == null || td.steps().isEmpty()) throw new RegistryException("Thread " + i + " must have at least one step");
+            if (td.steps() == null || td.steps().isEmpty())
+                throw new RegistryException("Thread " + i + " must have at least one step");
             if (td.steps().size() > 64) throw new RegistryException("Thread " + i + " steps must be <= 64");
             List<Step> steps = new ArrayList<>();
             for (int sIdx = 0; sIdx < td.steps().size(); sIdx++) {
                 JsonObject stepJson = td.steps().get(sIdx);
                 String path = "threads[" + i + "].steps[" + sIdx + "]";
                 // reject typed keys
-                if (stepJson.has("type")) throw new RegistryException("Unknown field 'type' at " + path + ".type (typed steps not allowed in declarative)");
+                if (stepJson.has("type"))
+                    throw new RegistryException(
+                            "Unknown field 'type' at " + path + ".type (typed steps not allowed in declarative)");
                 if (stepJson.has("other") || stepJson.has("value") || stepJson.has("thread")) {
                     throw new RegistryException("Unknown field at " + path + " (only effects, guard, name allowed)");
                 }
@@ -105,19 +111,23 @@ public final class DslLoader {
                 JsonElement effEl = stepJson.get("effects");
                 if (!effEl.isJsonArray()) throw new RegistryException("'effects' must be array at " + path);
                 JsonArray effArr = effEl.getAsJsonArray();
-                if (effArr.size() < 1 || effArr.size() > 16) throw new RegistryException("'effects' must have 1..16 entries at " + path);
+                if (effArr.size() < 1 || effArr.size() > 16)
+                    throw new RegistryException("'effects' must have 1..16 entries at " + path);
                 List<Effect> effects = new ArrayList<>();
                 for (int eIdx = 0; eIdx < effArr.size(); eIdx++) {
                     JsonElement eEl = effArr.get(eIdx);
-                    if (!eEl.isJsonPrimitive() || !eEl.getAsJsonPrimitive().isString()) throw new RegistryException("Effect must be string at " + path + ".effects[" + eIdx + "]");
+                    if (!eEl.isJsonPrimitive() || !eEl.getAsJsonPrimitive().isString())
+                        throw new RegistryException("Effect must be string at " + path + ".effects[" + eIdx + "]");
                     String effStr = eEl.getAsString();
-                    if (effStr.isBlank()) throw new RegistryException("Effect must be non-empty at " + path + ".effects[" + eIdx + "]");
+                    if (effStr.isBlank())
+                        throw new RegistryException("Effect must be non-empty at " + path + ".effects[" + eIdx + "]");
                     // duplicate '=' already handled by parser, but check identifier length already
                     Effect eff;
                     try {
                         eff = new Parser(effStr).parseEffect();
                     } catch (RegistryException ex) {
-                        throw new RegistryException("Invalid effect at " + path + ".effects[" + eIdx + "]: " + ex.getMessage(), ex);
+                        throw new RegistryException(
+                                "Invalid effect at " + path + ".effects[" + eIdx + "]: " + ex.getMessage(), ex);
                     }
                     // type-check lhs/rhs
                     // check lhs type matches rhs type
@@ -130,57 +140,95 @@ public final class DslLoader {
                     try {
                         rhsType = TypeChecker.check(rhs, decl);
                     } catch (RegistryException ex) {
-                        throw new RegistryException("Type error at " + path + ".effects[" + eIdx + "]: " + ex.getMessage(), ex);
+                        throw new RegistryException(
+                                "Type error at " + path + ".effects[" + eIdx + "]: " + ex.getMessage(), ex);
                     }
                     // check lhs type and compare
                     if (lhs instanceof Lhs.FieldLhs fl) {
                         FieldDecl fd = decl.findField(fl.name());
-                        if (fd == null) throw new RegistryException("Unknown field '" + fl.name() + "' at " + path + ".effects[" + eIdx + "]");
-                        if (fd.type() == FieldType.INT && rhsType != FieldType.INT) throw new RegistryException("Type mismatch at " + path + ".effects[" + eIdx + "]: field '" + fl.name() + "' is int, rhs is " + rhsType);
-                        else if (fd.type() == FieldType.BOOL && rhsType != FieldType.BOOL) throw new RegistryException("Type mismatch at " + path + ".effects[" + eIdx + "]: field '" + fl.name() + "' is bool, rhs is " + rhsType);
-                        // for INT_ARRAY field itself, lhs must be array element, not scalar - but FieldLhs would be scalar field; that case would be type mismatch if field is array and lhs is scalar
-                        if (fd.type() == FieldType.INT_ARRAY) throw new RegistryException("Array field '" + fl.name() + "' requires index: use " + fl.name() + "[expr] at " + path + ".effects[" + eIdx + "]");
+                        if (fd == null)
+                            throw new RegistryException(
+                                    "Unknown field '" + fl.name() + "' at " + path + ".effects[" + eIdx + "]");
+                        if (fd.type() == FieldType.INT && rhsType != FieldType.INT)
+                            throw new RegistryException("Type mismatch at " + path + ".effects[" + eIdx + "]: field '"
+                                    + fl.name() + "' is int, rhs is " + rhsType);
+                        else if (fd.type() == FieldType.BOOL && rhsType != FieldType.BOOL)
+                            throw new RegistryException("Type mismatch at " + path + ".effects[" + eIdx + "]: field '"
+                                    + fl.name() + "' is bool, rhs is " + rhsType);
+                        // for INT_ARRAY field itself, lhs must be array element, not scalar - but FieldLhs would be
+                        // scalar field; that case would be type mismatch if field is array and lhs is scalar
+                        if (fd.type() == FieldType.INT_ARRAY)
+                            throw new RegistryException("Array field '" + fl.name() + "' requires index: use "
+                                    + fl.name() + "[expr] at " + path + ".effects[" + eIdx + "]");
                     } else if (lhs instanceof Lhs.LocalLhs ll) {
                         LocalDecl ld = decl.findLocal(ll.name());
-                        if (ld == null) throw new RegistryException("Unknown local '" + ll.name() + "' at " + path + ".effects[" + eIdx + "]");
-                        if (ld.type() == FieldType.INT_ARRAY) throw new RegistryException("Local array '" + ll.name() + "' requires index: use local." + ll.name() + "[expr] at " + path + ".effects[" + eIdx + "]");
-                        if (ld.type() != rhsType) throw new RegistryException("Type mismatch at " + path + ".effects[" + eIdx + "]: local '" + ll.name() + "' is " + ld.type() + ", rhs is " + rhsType);
+                        if (ld == null)
+                            throw new RegistryException(
+                                    "Unknown local '" + ll.name() + "' at " + path + ".effects[" + eIdx + "]");
+                        if (ld.type() == FieldType.INT_ARRAY)
+                            throw new RegistryException("Local array '" + ll.name() + "' requires index: use local."
+                                    + ll.name() + "[expr] at " + path + ".effects[" + eIdx + "]");
+                        if (ld.type() != rhsType)
+                            throw new RegistryException("Type mismatch at " + path + ".effects[" + eIdx + "]: local '"
+                                    + ll.name() + "' is " + ld.type() + ", rhs is " + rhsType);
                     } else if (lhs instanceof Lhs.ArrayLhs al) {
                         FieldDecl fd = decl.findField(al.arrayName());
-                        if (fd == null || fd.type() != FieldType.INT_ARRAY) throw new RegistryException("Unknown array field '" + al.arrayName() + "' at " + path + ".effects[" + eIdx + "]");
-                        if (rhsType != FieldType.INT) throw new RegistryException("Array element assignment requires int at " + path + ".effects[" + eIdx + "]");
+                        if (fd == null || fd.type() != FieldType.INT_ARRAY)
+                            throw new RegistryException("Unknown array field '" + al.arrayName() + "' at " + path
+                                    + ".effects[" + eIdx + "]");
+                        if (rhsType != FieldType.INT)
+                            throw new RegistryException(
+                                    "Array element assignment requires int at " + path + ".effects[" + eIdx + "]");
                         // check index type
                         try {
                             TypeChecker.requireInt(al.index(), decl);
                         } catch (RegistryException ex) {
-                            throw new RegistryException("Array index must be int at " + path + ".effects[" + eIdx + "]: " + ex.getMessage(), ex);
+                            throw new RegistryException(
+                                    "Array index must be int at " + path + ".effects[" + eIdx + "]: " + ex.getMessage(),
+                                    ex);
                         }
                         int d = Expr.depth(al.index());
                         int n = Expr.nodeCount(al.index());
-                        if (d > 16) throw new RegistryException("Expression depth exceeds 16 at " + path + ".effects[" + eIdx + "] lhs index");
-                        if (n > 5000) throw new RegistryException("Expression nodes exceed bound at " + path + ".effects[" + eIdx + "]");
+                        if (d > 16)
+                            throw new RegistryException(
+                                    "Expression depth exceeds 16 at " + path + ".effects[" + eIdx + "] lhs index");
+                        if (n > 5000)
+                            throw new RegistryException(
+                                    "Expression nodes exceed bound at " + path + ".effects[" + eIdx + "]");
                         totalNodes += n;
                         if (totalNodes > 5000) throw new RegistryException("Total AST node count exceeds 5000");
                         // also check depth for index
                     } else if (lhs instanceof Lhs.LocalArrayLhs lal) {
                         LocalDecl ld = decl.findLocal(lal.localName());
-                        if (ld == null || ld.type() != FieldType.INT_ARRAY) throw new RegistryException("Unknown local array '" + lal.localName() + "' at " + path + ".effects[" + eIdx + "]");
-                        if (rhsType != FieldType.INT) throw new RegistryException("Array element assignment requires int at " + path + ".effects[" + eIdx + "]");
+                        if (ld == null || ld.type() != FieldType.INT_ARRAY)
+                            throw new RegistryException("Unknown local array '" + lal.localName() + "' at " + path
+                                    + ".effects[" + eIdx + "]");
+                        if (rhsType != FieldType.INT)
+                            throw new RegistryException(
+                                    "Array element assignment requires int at " + path + ".effects[" + eIdx + "]");
                         try {
                             TypeChecker.requireInt(lal.index(), decl);
                         } catch (RegistryException ex) {
-                            throw new RegistryException("Array index must be int at " + path + ".effects[" + eIdx + "]: " + ex.getMessage(), ex);
+                            throw new RegistryException(
+                                    "Array index must be int at " + path + ".effects[" + eIdx + "]: " + ex.getMessage(),
+                                    ex);
                         }
                         int d = Expr.depth(lal.index());
                         int n = Expr.nodeCount(lal.index());
-                        if (d > 16) throw new RegistryException("Expression depth exceeds 16 at " + path + ".effects[" + eIdx + "] lhs index");
-                        if (n > 5000) throw new RegistryException("Expression nodes exceed bound at " + path + ".effects[" + eIdx + "]");
+                        if (d > 16)
+                            throw new RegistryException(
+                                    "Expression depth exceeds 16 at " + path + ".effects[" + eIdx + "] lhs index");
+                        if (n > 5000)
+                            throw new RegistryException(
+                                    "Expression nodes exceed bound at " + path + ".effects[" + eIdx + "]");
                         totalNodes += n;
                         if (totalNodes > 5000) throw new RegistryException("Total AST node count exceeds 5000");
                     }
                     int d = Expr.depth(rhs);
                     int n = Expr.nodeCount(rhs);
-                    if (d > 16) throw new RegistryException("Expression depth exceeds 16 at " + path + ".effects[" + eIdx + "]");
+                    if (d > 16)
+                        throw new RegistryException(
+                                "Expression depth exceeds 16 at " + path + ".effects[" + eIdx + "]");
                     totalNodes += n;
                     if (totalNodes > 5000) throw new RegistryException("Total AST node count exceeds 5000");
                     effects.add(eff);
@@ -190,20 +238,24 @@ public final class DslLoader {
                 if (stepJson.has("guard")) {
                     JsonElement gEl = stepJson.get("guard");
                     if (!gEl.isJsonNull()) {
-                        if (!gEl.isJsonPrimitive() || !gEl.getAsJsonPrimitive().isString()) throw new RegistryException("'guard' must be string or null at " + path + ".guard");
+                        if (!gEl.isJsonPrimitive() || !gEl.getAsJsonPrimitive().isString())
+                            throw new RegistryException("'guard' must be string or null at " + path + ".guard");
                         String gStr = gEl.getAsString();
                         if (!gStr.isBlank()) {
                             try {
                                 guard = new Parser(gStr).parseExpr();
                             } catch (RegistryException ex) {
-                                throw new RegistryException("Invalid guard at " + path + ".guard: " + ex.getMessage(), ex);
+                                throw new RegistryException(
+                                        "Invalid guard at " + path + ".guard: " + ex.getMessage(), ex);
                             }
                             try {
                                 TypeChecker.requireBool(guard, decl);
                             } catch (RegistryException ex) {
-                                throw new RegistryException("Guard must be bool at " + path + ".guard: " + ex.getMessage(), ex);
+                                throw new RegistryException(
+                                        "Guard must be bool at " + path + ".guard: " + ex.getMessage(), ex);
                             }
-                            // forbid tid/local in guard? Actually guard may reference tid and locals and fields - allowed per spec (guard may reference locals)
+                            // forbid tid/local in guard? Actually guard may reference tid and locals and fields -
+                            // allowed per spec (guard may reference locals)
                             // but invariant forbids local/tid; guard allows
                             int d = Expr.depth(guard);
                             int n = Expr.nodeCount(guard);
@@ -220,7 +272,8 @@ public final class DslLoader {
                 String name = null;
                 if (stepJson.has("name")) {
                     JsonElement nEl = stepJson.get("name");
-                    if (!nEl.isJsonPrimitive() || !nEl.getAsJsonPrimitive().isString()) throw new RegistryException("'name' must be string at " + path);
+                    if (!nEl.isJsonPrimitive() || !nEl.getAsJsonPrimitive().isString())
+                        throw new RegistryException("'name' must be string at " + path);
                     name = nEl.getAsString();
                 }
                 // reject unknown keys beyond effects/guard/name
@@ -239,7 +292,9 @@ public final class DslLoader {
         Invariant invariant = null;
         if (def.invariant() != null) {
             JsonObject inv = def.invariant();
-            if (inv.has("type")) throw new RegistryException("Use invariant.expr or invariant.all in format \"declarative\"; invariant.type is for format \"typed\" at invariant.type");
+            if (inv.has("type"))
+                throw new RegistryException(
+                        "Use invariant.expr or invariant.all in format \"declarative\"; invariant.type is for format \"typed\" at invariant.type");
             // validate keys
             for (String k : inv.keySet()) {
                 if (!k.equals("expr") && !k.equals("all") && !k.equals("when")) {
@@ -262,12 +317,15 @@ public final class DslLoader {
                 String wStr = wEl.getAsString();
                 if ("final".equals(wStr)) when = DslInvariant.When.FINAL;
                 else if ("always".equals(wStr)) when = DslInvariant.When.ALWAYS;
-                else throw new RegistryException("Invalid 'when' value '" + wStr + "' at invariant.when (valid: final, always)");
+                else
+                    throw new RegistryException(
+                            "Invalid 'when' value '" + wStr + "' at invariant.when (valid: final, always)");
             }
             List<Expr> predicates = new ArrayList<>();
             if (hasExpr) {
                 JsonElement eEl = inv.get("expr");
-                if (!eEl.isJsonPrimitive() || !eEl.getAsJsonPrimitive().isString()) throw new RegistryException("'expr' must be string at invariant.expr");
+                if (!eEl.isJsonPrimitive() || !eEl.getAsJsonPrimitive().isString())
+                    throw new RegistryException("'expr' must be string at invariant.expr");
                 String exprStr = eEl.getAsString();
                 if (exprStr.isBlank()) throw new RegistryException("'expr' must be non-empty at invariant.expr");
                 Expr pred;
@@ -276,7 +334,8 @@ public final class DslLoader {
                 } catch (RegistryException ex) {
                     throw new RegistryException("Invalid invariant at invariant.expr: " + ex.getMessage(), ex);
                 }
-                if (containsLocalOrTid(pred)) throw new RegistryException("Invariant must not reference local.* or tid at invariant.expr");
+                if (containsLocalOrTid(pred))
+                    throw new RegistryException("Invariant must not reference local.* or tid at invariant.expr");
                 try {
                     TypeChecker.requireBool(pred, decl);
                 } catch (RegistryException ex) {
@@ -286,17 +345,20 @@ public final class DslLoader {
                 int n = Expr.nodeCount(pred);
                 if (d > 16) throw new RegistryException("Invariant depth exceeds 16 at invariant.expr");
                 totalNodes += n;
-                if (totalNodes > 5000) throw new RegistryException("Total AST node count exceeds 5000 at invariant.expr");
+                if (totalNodes > 5000)
+                    throw new RegistryException("Total AST node count exceeds 5000 at invariant.expr");
                 predicates.add(pred);
             } else {
                 JsonElement allEl = inv.get("all");
                 if (!allEl.isJsonArray()) throw new RegistryException("'all' must be array at invariant.all");
                 JsonArray arr = allEl.getAsJsonArray();
-                if (arr.size() < 1 || arr.size() > 16) throw new RegistryException("'all' must have 1..16 entries at invariant.all");
+                if (arr.size() < 1 || arr.size() > 16)
+                    throw new RegistryException("'all' must have 1..16 entries at invariant.all");
                 for (int idx = 0; idx < arr.size(); idx++) {
                     JsonElement eEl = arr.get(idx);
                     String path = "invariant.all[" + idx + "]";
-                    if (!eEl.isJsonPrimitive() || !eEl.getAsJsonPrimitive().isString()) throw new RegistryException("'" + path + "' must be string at " + path);
+                    if (!eEl.isJsonPrimitive() || !eEl.getAsJsonPrimitive().isString())
+                        throw new RegistryException("'" + path + "' must be string at " + path);
                     String exprStr = eEl.getAsString();
                     if (exprStr.isBlank()) throw new RegistryException("'" + path + "' must be non-empty at " + path);
                     Expr pred;
@@ -305,7 +367,8 @@ public final class DslLoader {
                     } catch (RegistryException ex) {
                         throw new RegistryException("Invalid invariant at " + path + ": " + ex.getMessage(), ex);
                     }
-                    if (containsLocalOrTid(pred)) throw new RegistryException("Invariant must not reference local.* or tid at " + path);
+                    if (containsLocalOrTid(pred))
+                        throw new RegistryException("Invariant must not reference local.* or tid at " + path);
                     try {
                         TypeChecker.requireBool(pred, decl);
                     } catch (RegistryException ex) {
@@ -326,10 +389,12 @@ public final class DslLoader {
         String expectedVerdict = def.expectedVerdict();
         if (expectedVerdict != null) {
             String v = expectedVerdict.toUpperCase(java.util.Locale.ROOT);
-            if (!v.equals("PASS") && !v.equals("VIOLATION") && !v.equals("DEADLOCK")) throw new RegistryException("Invalid expected_verdict '" + expectedVerdict + "'");
+            if (!v.equals("PASS") && !v.equals("VIOLATION") && !v.equals("DEADLOCK"))
+                throw new RegistryException("Invalid expected_verdict '" + expectedVerdict + "'");
             expectedVerdict = v;
         }
-        if (invariant != null && expectedVerdict != null) return new BenchmarkProgram(def.name(), program, expectedVerdict, invariant);
+        if (invariant != null && expectedVerdict != null)
+            return new BenchmarkProgram(def.name(), program, expectedVerdict, invariant);
         else if (expectedVerdict != null) return new BenchmarkProgram(def.name(), program, expectedVerdict);
         else if (invariant != null) return new BenchmarkProgram(def.name(), program, null, invariant);
         else return new BenchmarkProgram(def.name(), program);
@@ -372,7 +437,8 @@ public final class DslLoader {
         JsonElement fieldsEl = stateJson.get("fields");
         if (!fieldsEl.isJsonArray()) throw new RegistryException("'fields' must be array at state.fields");
         JsonArray fieldsArr = fieldsEl.getAsJsonArray();
-        if (fieldsArr.size() < 1 || fieldsArr.size() > 32) throw new RegistryException("'fields' must have 1..32 entries at state.fields");
+        if (fieldsArr.size() < 1 || fieldsArr.size() > 32)
+            throw new RegistryException("'fields' must have 1..32 entries at state.fields");
         List<FieldDecl> fields = new ArrayList<>();
         Set<String> names = new HashSet<>();
         for (int i = 0; i < fieldsArr.size(); i++) {
@@ -386,23 +452,31 @@ public final class DslLoader {
             JsonElement nEl = o.get("name");
             JsonElement tEl = o.get("type");
             JsonElement initEl = o.get("init");
-            if (!nEl.isJsonPrimitive() || !nEl.getAsJsonPrimitive().isString()) throw new RegistryException("'name' must be string at " + path);
-            if (!tEl.isJsonPrimitive() || !tEl.getAsJsonPrimitive().isString()) throw new RegistryException("'type' must be string at " + path);
+            if (!nEl.isJsonPrimitive() || !nEl.getAsJsonPrimitive().isString())
+                throw new RegistryException("'name' must be string at " + path);
+            if (!tEl.isJsonPrimitive() || !tEl.getAsJsonPrimitive().isString())
+                throw new RegistryException("'type' must be string at " + path);
             String name = nEl.getAsString();
             String typeStr = tEl.getAsString();
             validateName(name, path);
-            if (names.contains(name)) throw new RegistryException("Duplicate field/local name '" + name + "' at " + path);
+            if (names.contains(name))
+                throw new RegistryException("Duplicate field/local name '" + name + "' at " + path);
             names.add(name);
-            if (name.equals("local") || name.equals("tid")) throw new RegistryException("Reserved name '" + name + "' at " + path);
+            if (name.equals("local") || name.equals("tid"))
+                throw new RegistryException("Reserved name '" + name + "' at " + path);
             FieldDecl decl;
             switch (typeStr) {
                 case "int" -> {
-                    if (!initEl.isJsonPrimitive() || !initEl.getAsJsonPrimitive().isNumber()) throw new RegistryException("'init' must be int at " + path);
+                    if (!initEl.isJsonPrimitive()
+                            || !initEl.getAsJsonPrimitive().isNumber())
+                        throw new RegistryException("'init' must be int at " + path);
                     int v = parseStrictInt(initEl, path + ".init");
                     decl = FieldDecl.ofInt(name, v);
                 }
                 case "bool" -> {
-                    if (!initEl.isJsonPrimitive() || !initEl.getAsJsonPrimitive().isBoolean()) throw new RegistryException("'init' must be bool at " + path);
+                    if (!initEl.isJsonPrimitive()
+                            || !initEl.getAsJsonPrimitive().isBoolean())
+                        throw new RegistryException("'init' must be bool at " + path);
                     boolean v = initEl.getAsBoolean();
                     decl = FieldDecl.ofBool(name, v);
                 }
@@ -412,15 +486,21 @@ public final class DslLoader {
                     if (arr.size() > 64) throw new RegistryException("Array length must be <=64 at " + path);
                     int[] vals = new int[arr.size()];
                     for (int k = 0; k < arr.size(); k++) {
-                        if (!arr.get(k).isJsonPrimitive() || !arr.get(k).getAsJsonPrimitive().isNumber()) throw new RegistryException("Array element must be int at " + path + ".init[" + k + "]");
+                        if (!arr.get(k).isJsonPrimitive()
+                                || !arr.get(k).getAsJsonPrimitive().isNumber())
+                            throw new RegistryException("Array element must be int at " + path + ".init[" + k + "]");
                         vals[k] = parseStrictInt(arr.get(k), path + ".init[" + k + "]");
                     }
                     decl = FieldDecl.ofArray(name, vals);
                 }
-                default -> throw new RegistryException("Unknown type '" + typeStr + "' at " + path + ".type (valid: int, bool, int[])");
+                default ->
+                    throw new RegistryException(
+                            "Unknown type '" + typeStr + "' at " + path + ".type (valid: int, bool, int[])");
             }
             // unknown keys
-            for (String k : o.keySet()) if (!k.equals("name") && !k.equals("type") && !k.equals("init")) throw new RegistryException("Unknown field '" + k + "' at " + path);
+            for (String k : o.keySet())
+                if (!k.equals("name") && !k.equals("type") && !k.equals("init"))
+                    throw new RegistryException("Unknown field '" + k + "' at " + path);
             fields.add(decl);
         }
         // locals optional
@@ -440,23 +520,31 @@ public final class DslLoader {
                 if (!o.has("init")) throw new RegistryException("Missing 'init' at " + path);
                 JsonElement nameEl = o.get("name");
                 JsonElement typeEl = o.get("type");
-                if (!nameEl.isJsonPrimitive() || !nameEl.getAsJsonPrimitive().isString()) throw new RegistryException("'name' must be string at " + path);
-                if (!typeEl.isJsonPrimitive() || !typeEl.getAsJsonPrimitive().isString()) throw new RegistryException("'type' must be string at " + path);
+                if (!nameEl.isJsonPrimitive() || !nameEl.getAsJsonPrimitive().isString())
+                    throw new RegistryException("'name' must be string at " + path);
+                if (!typeEl.isJsonPrimitive() || !typeEl.getAsJsonPrimitive().isString())
+                    throw new RegistryException("'type' must be string at " + path);
                 String name = nameEl.getAsString();
                 String typeStr = typeEl.getAsString();
                 JsonElement initEl = o.get("init");
                 validateName(name, path);
-                if (names.contains(name)) throw new RegistryException("Duplicate field/local name '" + name + "' at " + path);
+                if (names.contains(name))
+                    throw new RegistryException("Duplicate field/local name '" + name + "' at " + path);
                 names.add(name);
-                if (name.equals("local") || name.equals("tid")) throw new RegistryException("Reserved name '" + name + "' at " + path);
+                if (name.equals("local") || name.equals("tid"))
+                    throw new RegistryException("Reserved name '" + name + "' at " + path);
                 LocalDecl ld;
                 switch (typeStr) {
                     case "int" -> {
-                        if (!initEl.isJsonPrimitive() || !initEl.getAsJsonPrimitive().isNumber()) throw new RegistryException("'init' must be int at " + path);
+                        if (!initEl.isJsonPrimitive()
+                                || !initEl.getAsJsonPrimitive().isNumber())
+                            throw new RegistryException("'init' must be int at " + path);
                         ld = LocalDecl.ofInt(name, parseStrictInt(initEl, path + ".init"));
                     }
                     case "bool" -> {
-                        if (!initEl.isJsonPrimitive() || !initEl.getAsJsonPrimitive().isBoolean()) throw new RegistryException("'init' must be bool at " + path);
+                        if (!initEl.isJsonPrimitive()
+                                || !initEl.getAsJsonPrimitive().isBoolean())
+                            throw new RegistryException("'init' must be bool at " + path);
                         ld = LocalDecl.ofBool(name, initEl.getAsBoolean());
                     }
                     case "int[]" -> {
@@ -465,19 +553,28 @@ public final class DslLoader {
                         if (arr.size() > 64) throw new RegistryException("Array length must be <=64 at " + path);
                         int[] vals = new int[arr.size()];
                         for (int k = 0; k < arr.size(); k++) {
-                            if (!arr.get(k).isJsonPrimitive() || !arr.get(k).getAsJsonPrimitive().isNumber()) throw new RegistryException("Array element must be int at " + path + ".init[" + k + "]");
+                            if (!arr.get(k).isJsonPrimitive()
+                                    || !arr.get(k).getAsJsonPrimitive().isNumber())
+                                throw new RegistryException(
+                                        "Array element must be int at " + path + ".init[" + k + "]");
                             vals[k] = parseStrictInt(arr.get(k), path + ".init[" + k + "]");
                         }
                         ld = LocalDecl.ofArray(name, vals);
                     }
-                    default -> throw new RegistryException("Unknown local type '" + typeStr + "' at " + path + ".type (valid: int, bool, int[])");
+                    default ->
+                        throw new RegistryException(
+                                "Unknown local type '" + typeStr + "' at " + path + ".type (valid: int, bool, int[])");
                 }
-                for (String k : o.keySet()) if (!k.equals("name") && !k.equals("type") && !k.equals("init")) throw new RegistryException("Unknown field '" + k + "' at " + path);
+                for (String k : o.keySet())
+                    if (!k.equals("name") && !k.equals("type") && !k.equals("init"))
+                        throw new RegistryException("Unknown field '" + k + "' at " + path);
                 locals.add(ld);
             }
         }
         // reject unknown keys in state
-        for (String k : stateJson.keySet()) if (!k.equals("fields") && !k.equals("locals")) throw new RegistryException("Unknown field '" + k + "' at state." + k);
+        for (String k : stateJson.keySet())
+            if (!k.equals("fields") && !k.equals("locals"))
+                throw new RegistryException("Unknown field '" + k + "' at state." + k);
         return new StateDecl(fields, locals);
     }
 
@@ -498,7 +595,8 @@ public final class DslLoader {
         try {
             return new BigDecimal(s).intValueExact();
         } catch (ArithmeticException | NumberFormatException e) {
-            throw new RegistryException("'init' must be int in range [-2147483648, 2147483647] without fraction at " + path + ": " + s);
+            throw new RegistryException(
+                    "'init' must be int in range [-2147483648, 2147483647] without fraction at " + path + ": " + s);
         }
     }
 
@@ -509,10 +607,11 @@ public final class DslLoader {
      * @param path the JSON path, used in the failure message
      * @throws RegistryException if the name is null, blank, or longer than 64 characters
      */
-
     private static void validateName(String name, String path) {
         if (name == null || name.isBlank()) throw new RegistryException("Name must be non-empty at " + path);
         if (name.length() > 64) throw new RegistryException("Identifier too long (>64) at " + path + ": " + name);
-        if (!name.matches("[a-z][a-z0-9_]*")) throw new RegistryException("Invalid identifier '" + name + "' at " + path + ": must match [a-z][a-z0-9_]*");
+        if (!name.matches("[a-z][a-z0-9_]*"))
+            throw new RegistryException(
+                    "Invalid identifier '" + name + "' at " + path + ": must match [a-z][a-z0-9_]*");
     }
 }

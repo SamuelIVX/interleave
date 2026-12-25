@@ -14,8 +14,27 @@ import java.util.*;
 /** One bounded, call-local frontend; expression semantics remain in the existing DSL. */
 public final class SourceCompiler {
     /** Reserved source words cannot shadow declarations. */
-    private static final Set<String> RESERVED = Set.of("program", "shared", "local", "thread", "atomic", "when",
-        "if", "else", "repeat", "while", "limit", "invariant", "always", "final", "expected", "int", "bool", "true", "false", "tid");
+    private static final Set<String> RESERVED = Set.of(
+            "program",
+            "shared",
+            "local",
+            "thread",
+            "atomic",
+            "when",
+            "if",
+            "else",
+            "repeat",
+            "while",
+            "limit",
+            "invariant",
+            "always",
+            "final",
+            "expected",
+            "int",
+            "bool",
+            "true",
+            "false",
+            "tid");
     /** Original source and same-length comment-masked parsing text. */
     private final String source, clean, name;
     /** Token spans, including the terminal EOF token. */
@@ -30,6 +49,7 @@ public final class SourceCompiler {
     private Map<String, Parameter> parameterScope = Map.of();
     /** Declared result type and parsed final return for the current helper only. */
     private FieldType resultType;
+
     private ReturnValue returned;
     /** Monotonic candidate suffix bounds fresh-name allocation by source tokens plus slot count. */
     private int nextSlot;
@@ -75,17 +95,24 @@ public final class SourceCompiler {
             localOffsets.add(current().start());
             locals.add(declaration("local", names));
         }
-        JsonObject state = new JsonObject(); state.add("fields", fields); state.add("locals", locals);
-        try { decl = DslLoader.parseStateDecl(state); }
-        catch (RegistryException e) {
-            var path = java.util.regex.Pattern.compile("state\\.(fields|locals)(?:\\[([0-9]+)\\])?").matcher(e.getMessage());
+        JsonObject state = new JsonObject();
+        state.add("fields", fields);
+        state.add("locals", locals);
+        try {
+            decl = DslLoader.parseStateDecl(state);
+        } catch (RegistryException e) {
+            var path = java.util.regex.Pattern.compile("state\\.(fields|locals)(?:\\[([0-9]+)\\])?")
+                    .matcher(e.getMessage());
             int offset = fieldOffsets.getFirst();
             if (path.find()) {
                 List<Integer> offsets = path.group(1).equals("fields") ? fieldOffsets : localOffsets;
                 int index = path.group(2) == null ? 0 : Integer.parseInt(path.group(2));
                 if (index < offsets.size()) offset = offsets.get(index);
             }
-            String message = e.getMessage().replaceAll("state\\.(fields|locals)(?:\\[[0-9]+\\])?(?:\\.init(?:\\[[0-9]+\\])?)?", "source declaration");
+            String message = e.getMessage()
+                    .replaceAll(
+                            "state\\.(fields|locals)(?:\\[[0-9]+\\])?(?:\\.init(?:\\[[0-9]+\\])?)?",
+                            "source declaration");
             throw error(offset, "type", message);
         }
         while (take("helper")) {
@@ -96,19 +123,24 @@ public final class SourceCompiler {
             List<Parameter> parameters = parameters(id, names);
             resultType = take("-") ? returnType() : null;
             returned = null;
-            parameterScope = parameters.stream().collect(java.util.stream.Collectors.toUnmodifiableMap(Parameter::name, value -> value));
+            parameterScope = parameters.stream()
+                    .collect(java.util.stream.Collectors.toUnmodifiableMap(Parameter::name, value -> value));
             List<Node> body = block(false, 1);
-            if (resultType != null && returned == null) throw error(start, "syntax", "Value helpers require one final top-level return");
+            if (resultType != null && returned == null)
+                throw error(start, "syntax", "Value helpers require one final top-level return");
             long actions = work(body), expressions = expressionWork(body);
             if (!parameters.isEmpty()) actions = cappedAdd(actions, 1, 64);
             if (!parameters.isEmpty() || returned != null) actions = cappedAdd(actions, 1, 64);
             expressions = cappedAdd(expressions, 3L * parameters.size(), 5000);
-            if (returned != null) expressions = cappedAdd(expressions, Expr.nodeCount(returned.expression()) + 1L, 5000);
+            if (returned != null)
+                expressions = cappedAdd(expressions, Expr.nodeCount(returned.expression()) + 1L, 5000);
             if (actions > 64) throw error(start, "limit", "Expanded helper instructions exceed 64");
             if (expressions > 5000) throw error(start, "limit", "Expanded helper expression nodes exceed 5000");
             checkHelperAtomics(body);
             helpers.put(id, new Helper(id, parameters, resultType, returned, body, actions, expressions));
-            parameterScope = Map.of(); resultType = null; returned = null;
+            parameterScope = Map.of();
+            resultType = null;
+            returned = null;
         }
         List<List<Node>> bodies = new ArrayList<>();
         List<Integer> threadOffsets = new ArrayList<>();
@@ -128,26 +160,33 @@ public final class SourceCompiler {
             boolean always = take("always");
             if (!always) expect("final");
             Expr property = condition();
-            Set<MemoryLocation> reads = new HashSet<>(); ExpressionReads.collect(property, 0, reads);
+            Set<MemoryLocation> reads = new HashSet<>();
+            ExpressionReads.collect(property, 0, reads);
             if (containsLocalOrTid(property)) throw error(start, "name", "Properties cannot reference locals or tid");
             expect(";");
-            invariant = new SourceProperty(property, always, location(start, previous().end()), reads);
+            invariant = new SourceProperty(
+                    property, always, location(start, previous().end()), reads);
             propertyNodes = Expr.nodeCount(property);
         }
         String expected = null;
         if (take("expected")) {
             expected = current().text();
-            if (!Set.of("PASS", "VIOLATION", "DEADLOCK").contains(expected)) throw error(current().start(), "syntax", "Expected a verdict");
-            position++; expect(";");
+            if (!Set.of("PASS", "VIOLATION", "DEADLOCK").contains(expected))
+                throw error(current().start(), "syntax", "Expected a verdict");
+            position++;
+            expect(";");
         }
-        expect("}"); expect("");
+        expect("}");
+        expect("");
         List<ModelThread> threads = new ArrayList<>();
         long totalNodes = propertyNodes;
         for (int owner = 0; owner < bodies.size(); owner++) {
             List<Node> body = bodies.get(owner);
-            if (work(body) > 64) throw error(threadOffsets.get(owner), "limit", "Expanded thread instructions exceed 64");
+            if (work(body) > 64)
+                throw error(threadOffsets.get(owner), "limit", "Expanded thread instructions exceed 64");
             totalNodes = cappedAdd(totalNodes, expressionWork(body), 5000);
-            if (totalNodes > 5000) throw error(threadOffsets.get(owner), "limit", "Expanded expression nodes exceed 5000");
+            if (totalNodes > 5000)
+                throw error(threadOffsets.get(owner), "limit", "Expanded expression nodes exceed 5000");
             List<Node> expanded = expand(body, List.of());
             List<Draft> drafts = new ArrayList<>();
             Fragment whole = lower(expanded, drafts, "");
@@ -162,7 +201,11 @@ public final class SourceCompiler {
             }
             threads.add(new ModelThread(owner, instructions));
         }
-        return new BenchmarkProgram(programName, new Program(new DynamicState(decl, threads.size()), threads, digest()), expected, invariant);
+        return new BenchmarkProgram(
+                programName,
+                new Program(new DynamicState(decl, threads.size()), threads, digest()),
+                expected,
+                invariant);
     }
 
     /** Parses scalar formals and charges their hygienic slots to the existing eight-local cap.
@@ -173,19 +216,26 @@ public final class SourceCompiler {
      */
     private List<Parameter> parameters(String helper, Set<String> names) {
         if (!take("(")) return List.of();
-        List<Parameter> result = new ArrayList<>(); Set<String> formalNames = new HashSet<>();
-        if (!peek(")")) do {
-            FieldType type = scalarType(); int start = current().start(); String name = identifier();
-            if (names.contains(name) || !formalNames.add(name)) throw error(start, "name", "Duplicate or shadowing helper parameter '" + name + "'");
-            if (decl.locals().size() == 8) throw error(start, "limit", "Expanded local slots exceed 8");
-            String prefix = "helper_" + helper + "_" + name;
-            prefix = prefix.substring(0, Math.min(prefix.length(), 48)) + "_";
-            String slot = freshSlot(prefix);
-            List<LocalDecl> locals = new ArrayList<>(decl.locals()); locals.add(new LocalDecl(slot, type, 0, false));
-            decl = new StateDecl(decl.fields(), locals);
-            result.add(new Parameter(name, type, slot));
-        } while (take(","));
-        expect(")"); return List.copyOf(result);
+        List<Parameter> result = new ArrayList<>();
+        Set<String> formalNames = new HashSet<>();
+        if (!peek(")"))
+            do {
+                FieldType type = scalarType();
+                int start = current().start();
+                String name = identifier();
+                if (names.contains(name) || !formalNames.add(name))
+                    throw error(start, "name", "Duplicate or shadowing helper parameter '" + name + "'");
+                if (decl.locals().size() == 8) throw error(start, "limit", "Expanded local slots exceed 8");
+                String prefix = "helper_" + helper + "_" + name;
+                prefix = prefix.substring(0, Math.min(prefix.length(), 48)) + "_";
+                String slot = freshSlot(prefix);
+                List<LocalDecl> locals = new ArrayList<>(decl.locals());
+                locals.add(new LocalDecl(slot, type, 0, false));
+                decl = new StateDecl(decl.fields(), locals);
+                result.add(new Parameter(name, type, slot));
+            } while (take(","));
+        expect(")");
+        return List.copyOf(result);
     }
 
     /** Finds a fresh slot within the source-name bound; monotonic suffixes separate all allocations.
@@ -218,7 +268,10 @@ public final class SourceCompiler {
      * @return declared result type
      * @throws RegistryException for malformed arrow or type
      */
-    private FieldType returnType() { expect(">"); return scalarType(); }
+    private FieldType returnType() {
+        expect(">");
+        return scalarType();
+    }
 
     /** Parses and type-checks actual values/result targets even in unused or zero-repeat code.
      * @param helper earlier acyclic definition
@@ -229,17 +282,22 @@ public final class SourceCompiler {
     private Invocation invocation(Helper helper, int start) {
         List<Argument> arguments = new ArrayList<>();
         if (take("(")) {
-            if (!peek(")")) do {
-                int begin = current().start();
-                try {
-                    Expr expression = boundExpression(untilAny(Set.of(",", ")"), "',' or ')'"), begin);
-                    FieldType type = TypeChecker.check(expression, decl);
-                    arguments.add(new Argument(expression, type, begin, current().start()));
-                } catch (RegistryException e) { throw diagnostic(begin, "type", e); }
-            } while (take(","));
+            if (!peek(")"))
+                do {
+                    int begin = current().start();
+                    try {
+                        Expr expression = boundExpression(untilAny(Set.of(",", ")"), "',' or ')'"), begin);
+                        FieldType type = TypeChecker.check(expression, decl);
+                        arguments.add(
+                                new Argument(expression, type, begin, current().start()));
+                    } catch (RegistryException e) {
+                        throw diagnostic(begin, "type", e);
+                    }
+                } while (take(","));
             expect(")");
         }
-        if (arguments.size() != helper.parameters().size()) throw error(start, "type", "Expected " + helper.parameters().size() + " helper arguments");
+        if (arguments.size() != helper.parameters().size())
+            throw error(start, "type", "Expected " + helper.parameters().size() + " helper arguments");
         for (int i = 0; i < arguments.size(); i++) {
             if (arguments.get(i).type() != helper.parameters().get(i).type()) {
                 throw error(arguments.get(i).start(), "type", "Helper argument type mismatch");
@@ -247,18 +305,24 @@ public final class SourceCompiler {
         }
         Lhs target = null;
         if (take("-")) {
-            expect(">"); int begin = current().start();
+            expect(">");
+            int begin = current().start();
             if (helper.resultType() == null) throw error(begin, "type", "Void helpers have no return target");
             target = take("local") ? localTarget() : new Lhs.FieldLhs(identifier());
             if (peek("[")) throw error(begin, "unsupported", "Helper results require scalar targets");
             try {
                 target = bindEffect(new Effect(target, new Expr.IntLit(0))).lhs();
-                if (TypeChecker.check(targetExpression(target), decl) != helper.resultType()) throw new RegistryException("Helper result target type mismatch");
-            } catch (RegistryException e) { throw diagnostic(begin, "type", e); }
-        } else if (helper.resultType() != null) throw error(current().start(), "type", "Value helpers require a return target");
+                if (TypeChecker.check(targetExpression(target), decl) != helper.resultType())
+                    throw new RegistryException("Helper result target type mismatch");
+            } catch (RegistryException e) {
+                throw diagnostic(begin, "type", e);
+            }
+        } else if (helper.resultType() != null)
+            throw error(current().start(), "type", "Value helpers require a return target");
         expect(";");
         long expressions = helper.expressionWork();
-        for (Argument argument : arguments) expressions = cappedAdd(expressions, Expr.nodeCount(argument.expression()), 5000);
+        for (Argument argument : arguments)
+            expressions = cappedAdd(expressions, Expr.nodeCount(argument.expression()), 5000);
         return new Invocation(helper, List.copyOf(arguments), target, expressions);
     }
 
@@ -266,7 +330,10 @@ public final class SourceCompiler {
      * @return source local assignment target
      * @throws RegistryException for malformed local reference
      */
-    private Lhs localTarget() { expect("."); return new Lhs.LocalLhs(identifier()); }
+    private Lhs localTarget() {
+        expect(".");
+        return new Lhs.LocalLhs(identifier());
+    }
 
     /** Checks hostile raw expression bounds before recursively binding read-only formal references.
      * @param text original comment-masked expression
@@ -275,7 +342,8 @@ public final class SourceCompiler {
      * @throws RegistryException for malformed or over-budget expressions
      */
     private Expr boundExpression(String text, int start) {
-        Expr expression = new Parser(text).parseExpr(); checkExpression(expression, start);
+        Expr expression = new Parser(text).parseExpr();
+        checkExpression(expression, start);
         return bindParameters(expression);
     }
 
@@ -286,7 +354,10 @@ public final class SourceCompiler {
     private Expr bindParameters(Expr expression) {
         if (parameterScope.isEmpty()) return expression;
         return switch (expression) {
-            case Expr.VarRef v -> parameterScope.containsKey(v.name()) ? new Expr.LocalRef(parameterScope.get(v.name()).slot()) : v;
+            case Expr.VarRef v ->
+                parameterScope.containsKey(v.name())
+                        ? new Expr.LocalRef(parameterScope.get(v.name()).slot())
+                        : v;
             case Expr.UnaryOp u -> new Expr.UnaryOp(u.op(), bindParameters(u.operand()));
             case Expr.BinaryOp b -> new Expr.BinaryOp(bindParameters(b.left()), b.op(), bindParameters(b.right()));
             case Expr.ArrayAccess a -> new Expr.ArrayAccess(a.arrayName(), bindParameters(a.index()));
@@ -302,9 +373,11 @@ public final class SourceCompiler {
     private Effect bindEffect(Effect effect) {
         if (parameterScope.isEmpty()) return effect;
         Lhs lhs = effect.lhs();
-        if (lhs instanceof Lhs.FieldLhs f && parameterScope.containsKey(f.name())) throw new RegistryException("Helper parameters are read-only");
+        if (lhs instanceof Lhs.FieldLhs f && parameterScope.containsKey(f.name()))
+            throw new RegistryException("Helper parameters are read-only");
         if (lhs instanceof Lhs.ArrayLhs a) lhs = new Lhs.ArrayLhs(a.arrayName(), bindParameters(a.index()));
-        else if (lhs instanceof Lhs.LocalArrayLhs a) lhs = new Lhs.LocalArrayLhs(a.localName(), bindParameters(a.index()));
+        else if (lhs instanceof Lhs.LocalArrayLhs a)
+            lhs = new Lhs.LocalArrayLhs(a.localName(), bindParameters(a.index()));
         return new Effect(lhs, bindParameters(effect.rhs()));
     }
 
@@ -318,10 +391,20 @@ public final class SourceCompiler {
         for (int i = 0; i < call.invocation().arguments().size(); i++) {
             Argument argument = call.invocation().arguments().get(i);
             String slot = call.invocation().helper().parameters().get(i).slot();
-            assignments.add(new Node(Kind.ASSIGN, new Effect(new Lhs.LocalLhs(slot), argument.expression()), null,
-                List.of(), List.of(), 0, argument.start(), argument.end(), path, null));
+            assignments.add(new Node(
+                    Kind.ASSIGN,
+                    new Effect(new Lhs.LocalLhs(slot), argument.expression()),
+                    null,
+                    List.of(),
+                    List.of(),
+                    0,
+                    argument.start(),
+                    argument.end(),
+                    path,
+                    null));
         }
-        return new Node(Kind.ATOMIC, null, null, List.copyOf(assignments), List.of(), 0, call.start(), call.end(), path, null);
+        return new Node(
+                Kind.ATOMIC, null, null, List.copyOf(assignments), List.of(), 0, call.start(), call.end(), path, null);
     }
 
     /** Builds the sole return/reset commit, retaining definition spans for result evaluation errors.
@@ -330,15 +413,35 @@ public final class SourceCompiler {
      * @return ordinary atomic return/reset action
      */
     private Node complete(Node call, List<ExecutedStep.Expansion> path) {
-        Helper helper = call.invocation().helper(); ReturnValue value = helper.returned();
+        Helper helper = call.invocation().helper();
+        ReturnValue value = helper.returned();
         int start = value == null ? call.start() : value.start(), end = value == null ? call.end() : value.end();
         List<Node> assignments = new ArrayList<>();
-        if (value != null) assignments.add(new Node(Kind.ASSIGN, new Effect(call.invocation().target(), value.expression()), null,
-            List.of(), List.of(), 0, start, end, path, null));
+        if (value != null)
+            assignments.add(new Node(
+                    Kind.ASSIGN,
+                    new Effect(call.invocation().target(), value.expression()),
+                    null,
+                    List.of(),
+                    List.of(),
+                    0,
+                    start,
+                    end,
+                    path,
+                    null));
         for (Parameter parameter : helper.parameters()) {
             Expr zero = parameter.type() == FieldType.INT ? new Expr.IntLit(0) : new Expr.BoolLit(false);
-            assignments.add(new Node(Kind.ASSIGN, new Effect(new Lhs.LocalLhs(parameter.slot()), zero), null,
-                List.of(), List.of(), 0, start, end, path, null));
+            assignments.add(new Node(
+                    Kind.ASSIGN,
+                    new Effect(new Lhs.LocalLhs(parameter.slot()), zero),
+                    null,
+                    List.of(),
+                    List.of(),
+                    0,
+                    start,
+                    end,
+                    path,
+                    null));
         }
         return new Node(Kind.ATOMIC, null, null, List.copyOf(assignments), List.of(), 0, start, end, path, null);
     }
@@ -353,27 +456,41 @@ public final class SourceCompiler {
         expect(scope);
         String type = current().text();
         if (!take("int") && !take("bool")) throw error(current().start(), "type", "Expected int or bool");
-        if (take("[")) { expect("]"); if (!type.equals("int")) throw error(previous().start(), "type", "Only int arrays are supported"); type = "int[]"; }
-        int start = current().start(); String id = identifier();
+        if (take("[")) {
+            expect("]");
+            if (!type.equals("int")) throw error(previous().start(), "type", "Only int arrays are supported");
+            type = "int[]";
+        }
+        int start = current().start();
+        String id = identifier();
         if (!names.add(id)) throw error(start, "name", "Duplicate declaration '" + id + "'");
         expect("=");
         int initializerStart = current().start();
         JsonElement init;
         if (take("[")) {
             JsonArray array = new JsonArray();
-            if (!peek("]")) do {
-                if (array.size() == 64) throw error(current().start(), "limit", "Array length exceeds 64");
-                array.add(signedInt());
-            } while (take(","));
-            expect("]"); init = array;
+            if (!peek("]"))
+                do {
+                    if (array.size() == 64) throw error(current().start(), "limit", "Array length exceeds 64");
+                    array.add(signedInt());
+                } while (take(","));
+            expect("]");
+            init = array;
         } else if (take("true")) init = new JsonPrimitive(true);
         else if (take("false")) init = new JsonPrimitive(false);
         else init = new JsonPrimitive(signedInt());
-        boolean matches = type.equals("int[]") ? init.isJsonArray()
-            : init.isJsonPrimitive() && (type.equals("bool") ? init.getAsJsonPrimitive().isBoolean() : init.getAsJsonPrimitive().isNumber());
+        boolean matches = type.equals("int[]")
+                ? init.isJsonArray()
+                : init.isJsonPrimitive()
+                        && (type.equals("bool")
+                                ? init.getAsJsonPrimitive().isBoolean()
+                                : init.getAsJsonPrimitive().isNumber());
         if (!matches) throw error(initializerStart, "type", "Initializer for '" + id + "' must match " + type);
         expect(";");
-        JsonObject result = new JsonObject(); result.addProperty("name", id); result.addProperty("type", type); result.add("init", init);
+        JsonObject result = new JsonObject();
+        result.addProperty("name", id);
+        result.addProperty("type", type);
+        result.add("init", init);
         return result;
     }
 
@@ -385,7 +502,8 @@ public final class SourceCompiler {
      */
     private List<Node> block(boolean insideAtomic, int depth) {
         if (depth >= 16) throw error(current().start(), "limit", "Source block nesting exceeds 16");
-        expect("{"); List<Node> nodes = new ArrayList<>();
+        expect("{");
+        List<Node> nodes = new ArrayList<>();
         while (!peek("}")) {
             if (peek("")) throw error(current().start(), "syntax", "Expected '}' before EOF");
             int start = current().start();
@@ -394,57 +512,139 @@ public final class SourceCompiler {
                 List<Node> body = block(true, depth + 1);
                 // Inner braces group private work; only the outer action owns scheduling and rollback.
                 if (insideAtomic && guard == null) nodes.addAll(body);
-                else nodes.add(new Node(insideAtomic ? Kind.GUARD : Kind.ATOMIC, null, guard, body, List.of(), 0,
-                    start, previous().end(), List.of(), null));
+                else
+                    nodes.add(new Node(
+                            insideAtomic ? Kind.GUARD : Kind.ATOMIC,
+                            null,
+                            guard,
+                            body,
+                            List.of(),
+                            0,
+                            start,
+                            previous().end(),
+                            List.of(),
+                            null));
             } else if (take("if")) {
                 Expr test = condition();
                 List<Node> yes = block(insideAtomic, depth + 1);
                 List<Node> no = take("else") ? block(insideAtomic, depth + 1) : List.of();
-                nodes.add(new Node(Kind.IF, null, test, yes, no, 0, start, previous().end(), List.of(), null));
+                nodes.add(new Node(
+                        Kind.IF, null, test, yes, no, 0, start, previous().end(), List.of(), null));
             } else if (take("repeat")) {
-                int count = count(); List<Node> body = block(insideAtomic, depth + 1);
-                nodes.add(new Node(Kind.REPEAT, null, null, body, List.of(), count, start, previous().end(), List.of(), null));
-            } else if (take("while")) {
-                Expr test = condition(); expect("limit"); int count = count();
+                int count = count();
                 List<Node> body = block(insideAtomic, depth + 1);
-                nodes.add(new Node(Kind.WHILE, null, test, body, List.of(), count, start, previous().end(), List.of(), null));
+                nodes.add(new Node(
+                        Kind.REPEAT,
+                        null,
+                        null,
+                        body,
+                        List.of(),
+                        count,
+                        start,
+                        previous().end(),
+                        List.of(),
+                        null));
+            } else if (take("while")) {
+                Expr test = condition();
+                expect("limit");
+                int count = count();
+                List<Node> body = block(insideAtomic, depth + 1);
+                nodes.add(new Node(
+                        Kind.WHILE,
+                        null,
+                        test,
+                        body,
+                        List.of(),
+                        count,
+                        start,
+                        previous().end(),
+                        List.of(),
+                        null));
             } else if (!insideAtomic && take("return")) {
-                if (depth != 1 || resultType == null) throw error(start, "unsupported", "Return requires a value helper's final top-level statement");
+                if (depth != 1 || resultType == null)
+                    throw error(start, "unsupported", "Return requires a value helper's final top-level statement");
                 int expressionStart = current().start();
                 try {
-                    Expr value = boundExpression(until(";"), expressionStart); expect(";");
-                    if (TypeChecker.check(value, decl) != resultType) throw new RegistryException("Helper return type mismatch");
+                    Expr value = boundExpression(until(";"), expressionStart);
+                    expect(";");
+                    if (TypeChecker.check(value, decl) != resultType)
+                        throw new RegistryException("Helper return type mismatch");
                     returned = new ReturnValue(value, start, previous().end());
-                } catch (RegistryException e) { throw diagnostic(expressionStart, "type", e); }
+                } catch (RegistryException e) {
+                    throw diagnostic(expressionStart, "type", e);
+                }
                 if (!peek("}")) throw error(current().start(), "syntax", "Return must be the helper's final statement");
             } else if (peek("assert") && tokens.get(position + 1).text().equals("(")) {
                 position++;
-                Expr test = condition(); expect(";");
-                nodes.add(new Node(Kind.ASSERT, null, test, List.of(), List.of(), 0, start, previous().end(), List.of(), null));
-            } else if (peek("call") && !tokens.get(position + 1).text().equals("=")
+                Expr test = condition();
+                expect(";");
+                nodes.add(new Node(
+                        Kind.ASSERT,
+                        null,
+                        test,
+                        List.of(),
+                        List.of(),
+                        0,
+                        start,
+                        previous().end(),
+                        List.of(),
+                        null));
+            } else if (peek("call")
+                    && !tokens.get(position + 1).text().equals("=")
                     && !tokens.get(position + 1).text().equals("[")) {
-                if (insideAtomic) throw error(start, "unsupported", "Helper calls inside atomic blocks are unsupported");
+                if (insideAtomic)
+                    throw error(start, "unsupported", "Helper calls inside atomic blocks are unsupported");
                 position++;
                 int target = current().start();
                 String id = identifier();
                 Helper helper = helpers.get(id);
-                if (helper == null) throw error(target, "name", "Helper '" + id + "' must be declared before use; recursive calls are unsupported");
+                if (helper == null)
+                    throw error(
+                            target,
+                            "name",
+                            "Helper '" + id + "' must be declared before use; recursive calls are unsupported");
                 Invocation invocation = invocation(helper, start);
-                nodes.add(new Node(Kind.CALL, null, null, List.of(), List.of(), 0, start, previous().end(), List.of(), invocation));
+                nodes.add(new Node(
+                        Kind.CALL,
+                        null,
+                        null,
+                        List.of(),
+                        List.of(),
+                        0,
+                        start,
+                        previous().end(),
+                        List.of(),
+                        invocation));
             } else if (insideAtomic) {
-                String effectText = until(";"); expect(";");
+                String effectText = until(";");
+                expect(";");
                 Effect effect;
                 try {
                     effect = new Parser(effectText).parseEffect();
-                    checkExpression(targetExpression(effect.lhs()), start); checkExpression(effect.rhs(), start);
+                    checkExpression(targetExpression(effect.lhs()), start);
+                    checkExpression(effect.rhs(), start);
                     effect = bindEffect(effect);
                     Expr target = targetExpression(effect.lhs());
-                    if (TypeChecker.check(target, decl) != TypeChecker.check(effect.rhs(), decl)) throw new RegistryException("Assignment type mismatch");
-                } catch (RegistryException e) { throw diagnostic(start, "type", e); }
-                nodes.add(new Node(Kind.ASSIGN, effect, null, List.of(), List.of(), 0, start, previous().end(), List.of(), null));
+                    if (TypeChecker.check(target, decl) != TypeChecker.check(effect.rhs(), decl))
+                        throw new RegistryException("Assignment type mismatch");
+                } catch (RegistryException e) {
+                    throw diagnostic(start, "type", e);
+                }
+                nodes.add(new Node(
+                        Kind.ASSIGN,
+                        effect,
+                        null,
+                        List.of(),
+                        List.of(),
+                        0,
+                        start,
+                        previous().end(),
+                        List.of(),
+                        null));
             } else throw error(start, "unsupported", "Expected atomic, assert, call, if, repeat or bounded while");
         }
-        expect("}"); return List.copyOf(nodes);
+        expect("}");
+        return List.copyOf(nodes);
     }
 
     /** Parses a parenthesized boolean condition using the existing expression grammar.
@@ -452,10 +652,17 @@ public final class SourceCompiler {
      * @throws RegistryException for missing delimiters, invalid types or expression budgets
      */
     private Expr condition() {
-        expect("("); int start = current().start(); String text = until(")"); expect(")");
+        expect("(");
+        int start = current().start();
+        String text = until(")");
+        expect(")");
         try {
-            Expr expr = boundExpression(text, start); TypeChecker.requireBool(expr, decl); return expr;
-        } catch (RegistryException e) { throw diagnostic(start, "type", e); }
+            Expr expr = boundExpression(text, start);
+            TypeChecker.requireBool(expr, decl);
+            return expr;
+        } catch (RegistryException e) {
+            throw diagnostic(start, "type", e);
+        }
     }
 
     /** Rejects expressions whose structural depth would exceed the DSL execution limit.
@@ -464,16 +671,20 @@ public final class SourceCompiler {
      * @throws RegistryException if depth exceeds 16 or this expression exceeds 5,000 nodes
      */
     private void checkExpression(Expr expr, int start) {
-        Deque<ExpressionDepth> pending = new ArrayDeque<>(); pending.push(new ExpressionDepth(expr, 1));
+        Deque<ExpressionDepth> pending = new ArrayDeque<>();
+        pending.push(new ExpressionDepth(expr, 1));
         int count = 0;
         while (!pending.isEmpty()) {
             ExpressionDepth item = pending.pop();
             if (item.depth() > 16) throw error(start, "limit", "Expression depth exceeds 16");
             if (++count > 5000) throw error(start, "limit", "Expression nodes exceed 5000");
             if (item.expression() instanceof Expr.BinaryOp b) {
-                pending.push(new ExpressionDepth(b.left(), item.depth() + 1)); pending.push(new ExpressionDepth(b.right(), item.depth() + 1));
-            } else if (item.expression() instanceof Expr.UnaryOp u) pending.push(new ExpressionDepth(u.operand(), item.depth() + 1));
-            else if (item.expression() instanceof Expr.ArrayAccess a) pending.push(new ExpressionDepth(a.index(), item.depth() + 1));
+                pending.push(new ExpressionDepth(b.left(), item.depth() + 1));
+                pending.push(new ExpressionDepth(b.right(), item.depth() + 1));
+            } else if (item.expression() instanceof Expr.UnaryOp u)
+                pending.push(new ExpressionDepth(u.operand(), item.depth() + 1));
+            else if (item.expression() instanceof Expr.ArrayAccess a)
+                pending.push(new ExpressionDepth(a.index(), item.depth() + 1));
         }
     }
 
@@ -485,7 +696,9 @@ public final class SourceCompiler {
      * @return comment-masked original expression slice
      * @throws RegistryException for EOF, braces, or unmatched parentheses/brackets
      */
-    private String until(String delimiter) { return untilAny(Set.of(delimiter), "'" + delimiter + "'"); }
+    private String until(String delimiter) {
+        return untilAny(Set.of(delimiter), "'" + delimiter + "'");
+    }
 
     /** Reads to one of several balanced delimiters without consuming it.
      * @param delimiters accepted boundary tokens at expression depth zero
@@ -497,10 +710,14 @@ public final class SourceCompiler {
         int start = current().start(), parens = 0, brackets = 0;
         while (!peek("")) {
             String token = current().text();
-            if (delimiters.contains(token) && parens == 0 && brackets == 0) return clean.substring(start, current().start());
-            if (token.equals("{") || token.equals("}")) throw error(current().start(), "syntax", "Expected " + expected);
-            if (token.equals("(")) parens++; else if (token.equals(")")) parens--;
-            if (token.equals("[")) brackets++; else if (token.equals("]")) brackets--;
+            if (delimiters.contains(token) && parens == 0 && brackets == 0)
+                return clean.substring(start, current().start());
+            if (token.equals("{") || token.equals("}"))
+                throw error(current().start(), "syntax", "Expected " + expected);
+            if (token.equals("(")) parens++;
+            else if (token.equals(")")) parens--;
+            if (token.equals("[")) brackets++;
+            else if (token.equals("]")) brackets--;
             if (parens < 0 || brackets < 0) throw error(current().start(), "syntax", "Unmatched expression delimiter");
             position++;
         }
@@ -553,12 +770,19 @@ public final class SourceCompiler {
         long result = 0;
         for (Node n : nodes) {
             long test = n.test() == null ? 0 : Expr.nodeCount(n.test());
-            long own = n.effect() == null ? test : Expr.nodeCount(n.effect().rhs()) + Expr.nodeCount(targetExpression(n.effect().lhs()));
+            long own = n.effect() == null
+                    ? test
+                    : Expr.nodeCount(n.effect().rhs())
+                            + Expr.nodeCount(targetExpression(n.effect().lhs()));
             long body = expressionWork(n.yes());
             long amount = switch (n.kind()) {
                 case CALL -> n.invocation().expressionWork();
                 case REPEAT -> cappedMultiply(n.count(), body, 5000);
-                case WHILE -> cappedAdd(cappedMultiply((long) n.count() + 1, test, 5000), cappedMultiply(n.count(), body, 5000), 5000);
+                case WHILE ->
+                    cappedAdd(
+                            cappedMultiply((long) n.count() + 1, test, 5000),
+                            cappedMultiply(n.count(), body, 5000),
+                            5000);
                 default -> cappedAdd(own, cappedAdd(body, expressionWork(n.no()), 5000), 5000);
             };
             result = cappedAdd(result, amount, 5000);
@@ -582,22 +806,63 @@ public final class SourceCompiler {
                 if (!helper.parameters().isEmpty()) invoked.add(capture(n, path));
                 invoked.addAll(expand(helper.body(), path));
                 if (!helper.parameters().isEmpty() || helper.returned() != null) invoked.add(complete(n, path));
-                result.add(new Node(Kind.CALL, null, null, List.copyOf(invoked), List.of(), 0,
-                    n.start(), n.end(), path, n.invocation()));
+                result.add(new Node(
+                        Kind.CALL,
+                        null,
+                        null,
+                        List.copyOf(invoked),
+                        List.of(),
+                        0,
+                        n.start(),
+                        n.end(),
+                        path,
+                        n.invocation()));
             } else if (n.kind() == Kind.REPEAT) {
                 if (work(n.yes()) == 0) continue;
                 for (int i = 0; i < n.count(); i++) result.addAll(expand(n.yes(), ancestry(path, n.start(), i)));
             } else if (n.kind() == Kind.WHILE) {
-                List<Node> tail = List.of(new Node(Kind.LIMIT, null, n.test(), List.of(), List.of(), n.count(), n.start(), n.end(), ancestry(path, n.start(), n.count()), null));
+                List<Node> tail = List.of(new Node(
+                        Kind.LIMIT,
+                        null,
+                        n.test(),
+                        List.of(),
+                        List.of(),
+                        n.count(),
+                        n.start(),
+                        n.end(),
+                        ancestry(path, n.start(), n.count()),
+                        null));
                 for (int i = n.count() - 1; i >= 0; i--) {
                     List<ExecutedStep.Expansion> iteration = ancestry(path, n.start(), i);
-                    List<Node> yes = new ArrayList<>(expand(n.yes(), iteration)); yes.addAll(tail);
-                    tail = List.of(new Node(Kind.IF, null, n.test(), List.copyOf(yes), List.of(), 0, n.start(), n.end(), iteration, null));
+                    List<Node> yes = new ArrayList<>(expand(n.yes(), iteration));
+                    yes.addAll(tail);
+                    tail = List.of(new Node(
+                            Kind.IF,
+                            null,
+                            n.test(),
+                            List.copyOf(yes),
+                            List.of(),
+                            0,
+                            n.start(),
+                            n.end(),
+                            iteration,
+                            null));
                 }
                 result.addAll(tail);
             } else {
-                if (n.kind() == Kind.ATOMIC && work(n.yes()) > 64) throw error(n.start(), "limit", "Atomic internal instructions exceed 64");
-                result.add(new Node(n.kind(), n.effect(), n.test(), expand(n.yes(), path), expand(n.no(), path), n.count(), n.start(), n.end(), path, null));
+                if (n.kind() == Kind.ATOMIC && work(n.yes()) > 64)
+                    throw error(n.start(), "limit", "Atomic internal instructions exceed 64");
+                result.add(new Node(
+                        n.kind(),
+                        n.effect(),
+                        n.test(),
+                        expand(n.yes(), path),
+                        expand(n.no(), path),
+                        n.count(),
+                        n.start(),
+                        n.end(),
+                        path,
+                        null));
             }
         }
         return List.copyOf(result);
@@ -610,11 +875,13 @@ public final class SourceCompiler {
      * @return entry position and unresolved continuation edges; empty fragments have entry -1
      */
     private Fragment lower(List<Node> nodes, List<Draft> drafts, String callLabel) {
-        int start = -1; List<Edge> exits = List.of();
+        int start = -1;
+        List<Edge> exits = List.of();
         for (Node n : nodes) {
             if (n.kind() == Kind.CALL) {
                 SourceLocation call = location(n.start(), n.end());
-                String context = callLabel + "call " + n.invocation().helper().name() + " at " + call.line() + ":" + call.column() + " -> ";
+                String context = callLabel + "call " + n.invocation().helper().name() + " at " + call.line() + ":"
+                        + call.column() + " -> ";
                 Fragment invoked = lower(n.yes(), drafts, context);
                 if (invoked.start() < 0) continue;
                 if (start < 0) start = invoked.start();
@@ -622,14 +889,24 @@ public final class SourceCompiler {
                 exits = invoked.exits();
                 continue;
             }
-            int pc = drafts.size(); Draft draft = new Draft(n, callLabel); drafts.add(draft);
+            int pc = drafts.size();
+            Draft draft = new Draft(n, callLabel);
+            drafts.add(draft);
             if (start < 0) start = pc;
             patch(exits, pc, drafts);
             if (n.kind() == Kind.IF) {
                 Fragment yes = lower(n.yes(), drafts, callLabel), no = lower(n.no(), drafts, callLabel);
                 List<Edge> next = new ArrayList<>();
-                if (yes.start() < 0) next.add(new Edge(pc, true)); else { draft.yes = yes.start(); next.addAll(yes.exits()); }
-                if (no.start() < 0) next.add(new Edge(pc, false)); else { draft.no = no.start(); next.addAll(no.exits()); }
+                if (yes.start() < 0) next.add(new Edge(pc, true));
+                else {
+                    draft.yes = yes.start();
+                    next.addAll(yes.exits());
+                }
+                if (no.start() < 0) next.add(new Edge(pc, false));
+                else {
+                    draft.no = no.start();
+                    next.addAll(no.exits());
+                }
                 exits = List.copyOf(next);
             } else exits = List.of(new Edge(pc, true), new Edge(pc, false));
         }
@@ -642,7 +919,10 @@ public final class SourceCompiler {
      * @param drafts mutable instructions receiving selected targets
      */
     private static void patch(List<Edge> edges, int target, List<Draft> drafts) {
-        for (Edge edge : edges) { if (edge.yes()) drafts.get(edge.pc()).yes = target; else drafts.get(edge.pc()).no = target; }
+        for (Edge edge : edges) {
+            if (edge.yes()) drafts.get(edge.pc()).yes = target;
+            else drafts.get(edge.pc()).no = target;
+        }
     }
 
     /** Returns copied enclosing occurrence path.
@@ -652,7 +932,9 @@ public final class SourceCompiler {
      * @return copied enclosing occurrence path
      */
     private static List<ExecutedStep.Expansion> ancestry(List<ExecutedStep.Expansion> path, int offset, int iteration) {
-        List<ExecutedStep.Expansion> next = new ArrayList<>(path); next.add(new ExecutedStep.Expansion(offset, iteration)); return List.copyOf(next);
+        List<ExecutedStep.Expansion> next = new ArrayList<>(path);
+        next.add(new ExecutedStep.Expansion(offset, iteration));
+        return List.copyOf(next);
     }
 
     /** Returns saturated sum, avoiding overflow and allocation beyond a cap.
@@ -661,14 +943,18 @@ public final class SourceCompiler {
      * @param cap inclusive allocation budget
      * @return exact sum up to cap, otherwise cap + 1 as an overflow/budget sentinel
      */
-    private static long cappedAdd(long a, long b, long cap) { return a > cap || b > cap || a > cap - b ? cap + 1 : a + b; }
+    private static long cappedAdd(long a, long b, long cap) {
+        return a > cap || b > cap || a > cap - b ? cap + 1 : a + b;
+    }
     /** Returns saturated product, including zero-work repetition.
      * @param a nonnegative multiplier, possibly already saturated
      * @param b nonnegative multiplicand, possibly already saturated
      * @param cap inclusive allocation budget
      * @return zero for zero work, exact product up to cap, otherwise cap + 1 as a sentinel
      */
-    private static long cappedMultiply(long a, long b, long cap) { return a == 0 || b == 0 ? 0 : a > cap || b > cap || a > cap / b ? cap + 1 : a * b; }
+    private static long cappedMultiply(long a, long b, long cap) {
+        return a == 0 || b == 0 ? 0 : a > cap || b > cap || a > cap / b ? cap + 1 : a * b;
+    }
 
     /** Returns expression representing a validated assignment target.
      * @param lhs validated scalar or indexed target
@@ -706,49 +992,74 @@ public final class SourceCompiler {
         if (!token.text().matches("[a-z][a-z0-9_]*") || token.text().length() > 64 || RESERVED.contains(token.text())) {
             throw error(token.start(), "name", "Expected a nonreserved lowercase identifier");
         }
-        position++; return token.text();
+        position++;
+        return token.text();
     }
     /** Returns a nonnegative count fitting signed int.
      * @return a nonnegative count fitting signed int
      */
     private int count() {
         Token token = current();
-        if (!token.text().matches("[0-9]+")) throw error(token.start(), "syntax", "Expected a nonnegative literal count");
-        try { int result = Integer.parseInt(token.text()); position++; return result; }
-        catch (NumberFormatException e) { throw error(token.start(), "limit", "Count exceeds 2147483647"); }
+        if (!token.text().matches("[0-9]+"))
+            throw error(token.start(), "syntax", "Expected a nonnegative literal count");
+        try {
+            int result = Integer.parseInt(token.text());
+            position++;
+            return result;
+        } catch (NumberFormatException e) {
+            throw error(token.start(), "limit", "Count exceeds 2147483647");
+        }
     }
     /** Returns a signed 32-bit literal initializer.
      * @return a signed 32-bit literal initializer
      */
     private int signedInt() {
-        boolean minus = take("-"); Token token = current();
+        boolean minus = take("-");
+        Token token = current();
         if (!token.text().matches("[0-9]+")) throw error(token.start(), "syntax", "Expected integer initializer");
-        try { int result = Integer.parseInt((minus ? "-" : "") + token.text()); position++; return result; }
-        catch (NumberFormatException e) { throw error(token.start(), "type", "Integer initializer outside signed int range"); }
+        try {
+            int result = Integer.parseInt((minus ? "-" : "") + token.text());
+            position++;
+            return result;
+        } catch (NumberFormatException e) {
+            throw error(token.start(), "type", "Integer initializer outside signed int range");
+        }
     }
     /** Returns current token.
      * @return current token
      */
-    private Token current() { return tokens.get(Math.min(position, tokens.size() - 1)); }
+    private Token current() {
+        return tokens.get(Math.min(position, tokens.size() - 1));
+    }
     /** Returns last consumed token.
      * @return last consumed token
      */
-    private Token previous() { return tokens.get(position - 1); }
+    private Token previous() {
+        return tokens.get(position - 1);
+    }
     /** Returns whether current token matches without consuming it.
      * @param text exact token spelling to compare
      * @return whether current token matches
      */
-    private boolean peek(String text) { return current().text().equals(text); }
+    private boolean peek(String text) {
+        return current().text().equals(text);
+    }
     /** Consumes the current token only when it matches.
      * @param text exact token spelling to consume
      * @return true if the token matched and the parser advanced
      */
-    private boolean take(String text) { if (!peek(text)) return false; position++; return true; }
+    private boolean take(String text) {
+        if (!peek(text)) return false;
+        position++;
+        return true;
+    }
     /** Requires and consumes a token or raises a source diagnostic.
      * @param text required token spelling, or an empty string for end of input
      * @throws RegistryException with a syntax diagnostic if the current token does not match
      */
-    private void expect(String text) { if (!take(text)) throw error(current().start(), "syntax", "Expected '" + (text.isEmpty() ? "EOF" : text) + "'"); }
+    private void expect(String text) {
+        if (!take(text)) throw error(current().start(), "syntax", "Expected '" + (text.isEmpty() ? "EOF" : text) + "'");
+    }
 
     /** Masks comments without changing offsets, preserving CR/LF for diagnostics.
      * @return source text with each non-newline comment character replaced by a space
@@ -758,13 +1069,22 @@ public final class SourceCompiler {
         char[] chars = source.toCharArray();
         for (int i = 0; i + 1 < chars.length; i++) {
             if (chars[i] != '/' || (chars[i + 1] != '/' && chars[i + 1] != '*')) continue;
-            boolean block = chars[i + 1] == '*'; int start = i; chars[i++] = ' '; chars[i] = ' ';
+            boolean block = chars[i + 1] == '*';
+            int start = i;
+            chars[i++] = ' ';
+            chars[i] = ' ';
             boolean closed = !block;
             while (++i < chars.length) {
                 if (block && chars[i] == '*' && i + 1 < chars.length && chars[i + 1] == '/') {
-                    chars[i++] = ' '; chars[i] = ' '; closed = true; break;
+                    chars[i++] = ' ';
+                    chars[i] = ' ';
+                    closed = true;
+                    break;
                 }
-                if (!block && (chars[i] == '\n' || chars[i] == '\r')) { i--; break; }
+                if (!block && (chars[i] == '\n' || chars[i] == '\r')) {
+                    i--;
+                    break;
+                }
                 if (chars[i] != '\n' && chars[i] != '\r') chars[i] = ' ';
             }
             if (!closed) throw error(start, "syntax", "Unterminated block comment");
@@ -777,15 +1097,22 @@ public final class SourceCompiler {
      */
     private List<Token> tokenize() {
         List<Token> result = new ArrayList<>();
-        for (int i = 0; i < clean.length();) {
-            if (Character.isWhitespace(clean.charAt(i))) { i++; continue; }
-            int start = i; char c = clean.charAt(i++);
+        for (int i = 0; i < clean.length(); ) {
+            if (Character.isWhitespace(clean.charAt(i))) {
+                i++;
+                continue;
+            }
+            int start = i;
+            char c = clean.charAt(i++);
             if (Character.isLetterOrDigit(c) || c == '_') {
-                while (i < clean.length() && (Character.isLetterOrDigit(clean.charAt(i)) || clean.charAt(i) == '_')) i++;
-            } else if (i < clean.length() && Set.of("&&", "||", "==", "!=", "<=", ">=").contains(clean.substring(start, i + 1))) i++;
+                while (i < clean.length() && (Character.isLetterOrDigit(clean.charAt(i)) || clean.charAt(i) == '_'))
+                    i++;
+            } else if (i < clean.length()
+                    && Set.of("&&", "||", "==", "!=", "<=", ">=").contains(clean.substring(start, i + 1))) i++;
             result.add(new Token(clean.substring(start, i), start, i));
         }
-        result.add(new Token("", clean.length(), clean.length())); return List.copyOf(result);
+        result.add(new Token("", clean.length(), clean.length()));
+        return List.copyOf(result);
     }
 
     /** Returns source span with one-based UTF-16 columns and CRLF counted once.
@@ -793,7 +1120,9 @@ public final class SourceCompiler {
      * @param end exclusive original-source UTF-16 offset
      * @return source span with one-based UTF-16 columns and CRLF counted once
      */
-    private SourceLocation location(int start, int end) { return sourceText.location(start, end); }
+    private SourceLocation location(int start, int end) {
+        return sourceText.location(start, end);
+    }
     /** Returns a stable categorized diagnostic at an original source offset.
      * @param offset original-source UTF-16 position of the failure
      * @param category stable diagnostic category
@@ -817,11 +1146,22 @@ public final class SourceCompiler {
     private RegistryException diagnostic(int offset, String fallback, RegistryException exception) {
         String message = exception.getMessage();
         if (message.startsWith(name + ":")) return exception;
-        String category = message.contains("Unknown") || message.contains("Duplicate") || message.contains("Reserved") ? "name"
-            : message.contains("exceed") || message.contains("<=") || message.contains("1..") || message.contains("depth") ? "limit"
-            : message.contains("Expected") || message.contains("Unexpected") || message.contains("Effect must") || message.contains("Empty")
-                || message.contains("trailing") ? "syntax" : fallback;
-        var matcher = java.util.regex.Pattern.compile("(?:pos|position) ([0-9]+)").matcher(message);
+        String category = message.contains("Unknown") || message.contains("Duplicate") || message.contains("Reserved")
+                ? "name"
+                : message.contains("exceed")
+                                || message.contains("<=")
+                                || message.contains("1..")
+                                || message.contains("depth")
+                        ? "limit"
+                        : message.contains("Expected")
+                                        || message.contains("Unexpected")
+                                        || message.contains("Effect must")
+                                        || message.contains("Empty")
+                                        || message.contains("trailing")
+                                ? "syntax"
+                                : fallback;
+        var matcher =
+                java.util.regex.Pattern.compile("(?:pos|position) ([0-9]+)").matcher(message);
         if (matcher.find()) offset = Math.min(source.length(), offset + Integer.parseInt(matcher.group(1)));
         return error(offset, category, message);
     }
@@ -829,17 +1169,40 @@ public final class SourceCompiler {
      * @return exact-byte SHA-256 without platform newline normalization
      */
     private String digest() {
-        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(source.getBytes(StandardCharsets.UTF_8))); }
-        catch (NoSuchAlgorithmException e) { throw new IllegalStateException("SHA-256 unavailable", e); }
+        try {
+            return HexFormat.of()
+                    .formatHex(MessageDigest.getInstance("SHA-256").digest(source.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
     }
 
     /** Parsed source token. */
     private record Token(String text, int start, int end) {}
     /** Syntax node variants before/after bounded expansion. */
-    enum Kind { ASSIGN, ATOMIC, IF, REPEAT, WHILE, LIMIT, CALL, ASSERT, GUARD }
+    enum Kind {
+        ASSIGN,
+        ATOMIC,
+        IF,
+        REPEAT,
+        WHILE,
+        LIMIT,
+        CALL,
+        ASSERT,
+        GUARD
+    }
     /** Immutable syntax and retained source ancestry. */
-    record Node(Kind kind, Effect effect, Expr test, List<Node> yes, List<Node> no, int count,
-                        int start, int end, List<ExecutedStep.Expansion> path, Invocation invocation) {}
+    record Node(
+            Kind kind,
+            Effect effect,
+            Expr test,
+            List<Node> yes,
+            List<Node> no,
+            int count,
+            int start,
+            int end,
+            List<ExecutedStep.Expansion> path,
+            Invocation invocation) {}
     /** Earlier immutable definition with scalar frame slots and cached saturated costs.
      * @param name source helper name
      * @param parameters read-only positional values, with disjoint owner-local slots
@@ -849,8 +1212,14 @@ public final class SourceCompiler {
      * @param work complete scheduled cost including generated capture/exit
      * @param expressionWork cached cost excluding caller-specific argument expressions
      */
-    record Helper(String name, List<Parameter> parameters, FieldType resultType, ReturnValue returned,
-                  List<Node> body, long work, long expressionWork) {}
+    record Helper(
+            String name,
+            List<Parameter> parameters,
+            FieldType resultType,
+            ReturnValue returned,
+            List<Node> body,
+            long work,
+            long expressionWork) {}
     /** One read-only scalar formal with a hygienic owner-local slot.
      * @param name source spelling
      * @param type scalar int or bool
@@ -893,7 +1262,9 @@ public final class SourceCompiler {
          * @param node expanded source instruction retained by the eventual immutable action
          * @param callLabel stable caller context, empty for direct source actions
          */
-        private Draft(Node node, String callLabel) { this.node = node; this.callLabel = callLabel; }
+        private Draft(Node node, String callLabel) {
+            this.node = node;
+            this.callLabel = callLabel;
+        }
     }
-
 }

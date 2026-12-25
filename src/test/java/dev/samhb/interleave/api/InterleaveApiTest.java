@@ -1,16 +1,16 @@
 /** Facade forwarding, known outcomes, and typed JSON contracts. */
 package dev.samhb.interleave.api;
 
-import dev.samhb.interleave.testsupport.TestPrograms;
 import static dev.samhb.interleave.testsupport.JsonAssertions.parseObject;
-import com.google.gson.JsonPrimitive;
+import static org.junit.jupiter.api.Assertions.*;
 
+import com.google.gson.JsonPrimitive;
+import dev.samhb.interleave.*;
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.search.*;
-import dev.samhb.interleave.*;
-import org.junit.jupiter.api.Test;
+import dev.samhb.interleave.testsupport.TestPrograms;
 import java.util.*;
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 class InterleaveApiTest {
 
@@ -29,8 +29,9 @@ class InterleaveApiTest {
         assertTrue(second.heapDeltaBytes() >= 0);
         assertFalse(first.hasViolation());
         assertFalse(first.completedTraces().isEmpty());
-        assertEquals(first.completedTraces().stream().map(Trace::threadIds).toList(),
-            second.completedTraces().stream().map(Trace::threadIds).toList());
+        assertEquals(
+                first.completedTraces().stream().map(Trace::threadIds).toList(),
+                second.completedTraces().stream().map(Trace::threadIds).toList());
     }
 
     /** A facade must actually forward the supplied rejecting property. */
@@ -51,8 +52,8 @@ class InterleaveApiTest {
     /** A specified schedule produces the expected state, counters, and completion. */
     @Test
     void interleaveFacade_replayReturnsConfiguration() {
-        Trace trace = Trace.of(List.of(1, 0),
-            List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED), TraceOutcome.COMPLETED);
+        Trace trace =
+                Trace.of(List.of(1, 0), List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED), TraceOutcome.COMPLETED);
         Configuration end = Interleave.replay(TestPrograms.independentFlags(), trace);
         assertEquals(PetersonState.of(true, true, 0), end.state());
         assertEquals(List.of(1, 1), end.programCounters());
@@ -77,8 +78,11 @@ class InterleaveApiTest {
         assertEquals(1, completed.size());
         var trace = completed.get(0).getAsJsonObject();
         assertEquals(new JsonPrimitive("COMPLETED"), trace.get("outcome"));
-        assertEquals(List.of(0, 1), trace.getAsJsonArray("threads").asList().stream()
-            .map(value -> value.getAsInt()).toList());
+        assertEquals(
+                List.of(0, 1),
+                trace.getAsJsonArray("threads").asList().stream()
+                        .map(value -> value.getAsInt())
+                        .toList());
     }
 
     /** Each dispatch produces genuine completions whose schedules replay. */
@@ -138,22 +142,35 @@ class InterleaveApiTest {
     void verificationResult_toTestResult_conversion() {
         Trace failure = Trace.of(List.of(0), List.of(StepOutcome.ADVANCED), TraceOutcome.VIOLATION);
         Trace deadlock = Trace.of(List.of(1), List.of(StepOutcome.ADVANCED), TraceOutcome.DEADLOCK);
-        Trace complete = Trace.of(List.of(0, 1), List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED), TraceOutcome.COMPLETED);
+        Trace complete =
+                Trace.of(List.of(0, 1), List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED), TraceOutcome.COMPLETED);
         Trace incomplete = Trace.incomplete(List.of(1, 0), List.of(StepOutcome.ADVANCED, StepOutcome.ADVANCED));
-        VerificationResult source = VerificationResult.from(new dev.samhb.interleave.search.DfsResult(
-            java.util.Map.of(), List.of(failure, deadlock, complete, incomplete), 7), Strategy.CONTEXT_BOUNDED, 11, 13);
+        VerificationResult source = VerificationResult.from(
+                new dev.samhb.interleave.search.DfsResult(
+                        java.util.Map.of(), List.of(failure, deadlock, complete, incomplete), 7),
+                Strategy.CONTEXT_BOUNDED,
+                11,
+                13);
         TestResult converted = source.toTestResult();
         assertEquals(Strategy.CONTEXT_BOUNDED, converted.strategy());
         assertEquals(7, converted.statesExplored());
         assertEquals(11, converted.wallTimeMs());
         assertEquals(13, converted.heapDeltaBytes());
-        var originals = List.of(source.failingTraces(), source.deadlockedTraces(), source.completedTraces(), source.incompleteTraces());
-        var records = List.of(converted.failingTraces(), converted.deadlockedTraces(), converted.completedTraces(), converted.incompleteTraces());
+        var originals = List.of(
+                source.failingTraces(), source.deadlockedTraces(), source.completedTraces(), source.incompleteTraces());
+        var records = List.of(
+                converted.failingTraces(),
+                converted.deadlockedTraces(),
+                converted.completedTraces(),
+                converted.incompleteTraces());
         for (int i = 0; i < originals.size(); i++) {
             assertEquals(1, records.get(i).size());
-            assertEquals(originals.get(i).get(0).threadIds(), records.get(i).get(0).threadIds());
-            assertEquals(originals.get(i).get(0).outcomes(), records.get(i).get(0).outcomes());
-            assertEquals(originals.get(i).get(0).outcome(), records.get(i).get(0).outcome());
+            assertEquals(
+                    originals.get(i).get(0).threadIds(), records.get(i).get(0).threadIds());
+            assertEquals(
+                    originals.get(i).get(0).outcomes(), records.get(i).get(0).outcomes());
+            assertEquals(
+                    originals.get(i).get(0).outcome(), records.get(i).get(0).outcome());
         }
     }
 

@@ -1,5 +1,7 @@
 package dev.samhb.interleave.format.dsl;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.format.ProgramLoader;
 import dev.samhb.interleave.format.registry.RegistryException;
@@ -7,8 +9,6 @@ import dev.samhb.interleave.search.DfsExplorer;
 import dev.samhb.interleave.search.DfsResult;
 import dev.samhb.interleave.search.TraceOutcome;
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Tests for declarative invariant forms: expr, all, when, and load-error paths.
@@ -51,7 +51,9 @@ class DslInvariantTest {
     void allEmptyIsLoadError() {
         String json = baseFields(", \"invariant\": {\"all\": []}");
         RegistryException ex = assertThrows(RegistryException.class, () -> loader.load(json));
-        assertTrue(ex.getMessage().contains("1..16") || ex.getMessage().toLowerCase().contains("empty") || ex.getMessage().contains("invariant.all"));
+        assertTrue(ex.getMessage().contains("1..16")
+                || ex.getMessage().toLowerCase().contains("empty")
+                || ex.getMessage().contains("invariant.all"));
     }
 
     @Test
@@ -77,7 +79,8 @@ class DslInvariantTest {
     void allNonBoolIsLoadError() {
         String json = baseFields(", \"invariant\": {\"all\": [\"x >= 0\", \"x + 1\"]}");
         RegistryException ex = assertThrows(RegistryException.class, () -> loader.load(json));
-        assertTrue(ex.getMessage().toLowerCase().contains("bool") && ex.getMessage().contains("all[1]"));
+        assertTrue(ex.getMessage().toLowerCase().contains("bool")
+                && ex.getMessage().contains("all[1]"));
     }
 
     @Test
@@ -158,7 +161,8 @@ class DslInvariantTest {
             }
             """;
         RegistryException ex = assertThrows(RegistryException.class, () -> loader.load(json));
-        assertTrue(ex.getMessage().contains("invariant.expr") || ex.getMessage().toLowerCase().contains("typed"));
+        assertTrue(ex.getMessage().contains("invariant.expr")
+                || ex.getMessage().toLowerCase().contains("typed"));
     }
 
     @Test
@@ -194,8 +198,6 @@ class DslInvariantTest {
         assertTrue(ex2.getMessage().toLowerCase().contains("exactly one"));
     }
 
-
-
     @Test
     void whenAlwaysParses() {
         String json = baseFields(", \"invariant\": {\"expr\": \"x == 0\", \"when\": \"always\"}");
@@ -221,14 +223,16 @@ class DslInvariantTest {
     void whenMustBeString() {
         String json = baseFields(", \"invariant\": {\"expr\": \"x == 0\", \"when\": 123}");
         RegistryException ex = assertThrows(RegistryException.class, () -> loader.load(json));
-        assertTrue(ex.getMessage().contains("when") && ex.getMessage().toLowerCase().contains("string"));
+        assertTrue(ex.getMessage().contains("when")
+                && ex.getMessage().toLowerCase().contains("string"));
     }
 
     @Test
     void invariantUnknownFieldInAllIsLoadError() {
         String json = baseFields(", \"invariant\": {\"all\": [\"x == 0\", \"unknownField == 1\"]}");
         RegistryException ex = assertThrows(RegistryException.class, () -> loader.load(json));
-        assertTrue(ex.getMessage().toLowerCase().contains("unknown field") || ex.getMessage().contains("all[1]"));
+        assertTrue(ex.getMessage().toLowerCase().contains("unknown field")
+                || ex.getMessage().contains("all[1]"));
     }
 
     @Test
@@ -264,7 +268,8 @@ class DslInvariantTest {
             }
             """.formatted(deep);
         RegistryException ex = assertThrows(RegistryException.class, () -> loader.load(json));
-        assertTrue(ex.getMessage().contains("all[1]") && ex.getMessage().toLowerCase().contains("depth"));
+        assertTrue(ex.getMessage().contains("all[1]")
+                && ex.getMessage().toLowerCase().contains("depth"));
     }
 
     @Test
@@ -293,12 +298,16 @@ class DslInvariantTest {
         BenchmarkProgram progFinal = loader.load(jsonFinal);
         BenchmarkProgram progAlways = loader.load(jsonAlways);
 
-        DfsResult resFinal = new DfsExplorer().explore(progFinal.program(), progFinal.invariant().orElse(null));
-        assertFalse(resFinal.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION),
+        DfsResult resFinal = new DfsExplorer()
+                .explore(progFinal.program(), progFinal.invariant().orElse(null));
+        assertFalse(
+                resFinal.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION),
                 "when:final should not report transient violation");
 
-        DfsResult resAlways = new DfsExplorer().explore(progAlways.program(), progAlways.invariant().orElse(null));
-        assertTrue(resAlways.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION),
+        DfsResult resAlways = new DfsExplorer()
+                .explore(progAlways.program(), progAlways.invariant().orElse(null));
+        assertTrue(
+                resAlways.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION),
                 "when:always should catch transient violation");
     }
 
@@ -320,11 +329,10 @@ class DslInvariantTest {
             }
             """;
 
-
         BenchmarkProgram prog = loader.load(json);
-        DfsResult res = new DfsExplorer().explore(prog.program(), prog.invariant().orElse(null));
+        DfsResult res =
+                new DfsExplorer().explore(prog.program(), prog.invariant().orElse(null));
         assertTrue(res.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION));
-
 
         String json2 = """
             {
@@ -341,13 +349,15 @@ class DslInvariantTest {
             }
             """;
         BenchmarkProgram prog2 = loader.load(json2);
-        DfsResult res2 = new DfsExplorer().explore(prog2.program(), prog2.invariant().orElse(null));
+        DfsResult res2 =
+                new DfsExplorer().explore(prog2.program(), prog2.invariant().orElse(null));
         assertTrue(res2.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION));
     }
 
     @Test
     void unknownFormatIsLoadError() {
-        String json = "{\"format\": \"unknown\", \"name\": \"t\", \"state\": {\"type\": \"counter\", \"counter\": 0}, \"threads\": [{\"id\": 0, \"steps\": [{\"type\": \"read_counter\"}]}]}";
+        String json =
+                "{\"format\": \"unknown\", \"name\": \"t\", \"state\": {\"type\": \"counter\", \"counter\": 0}, \"threads\": [{\"id\": 0, \"steps\": [{\"type\": \"read_counter\"}]}]}";
         RegistryException ex = assertThrows(RegistryException.class, () -> loader.load(json));
         assertTrue(ex.getMessage().contains("Unknown format"));
     }

@@ -1,9 +1,10 @@
 package dev.samhb.interleave.bugs;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.LinkedHashSet;
 import java.util.Set;
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 class BugCorpusTest {
 
@@ -16,10 +17,12 @@ class BugCorpusTest {
      */
     @Test
     void corpusHasExactlyEightPrograms() {
-        assertEquals(8, BugCorpus.all().size(),
-            "Expected exactly 8 programs in corpus, got " + BugCorpus.all().size()
-                + ". If a program was added or removed, update this, the README corpus listing, "
-                + "StatesExploredTable, and the soundness attestation inputs in the same commit.");
+        assertEquals(
+                8,
+                BugCorpus.all().size(),
+                "Expected exactly 8 programs in corpus, got " + BugCorpus.all().size()
+                        + ". If a program was added or removed, update this, the README corpus listing, "
+                        + "StatesExploredTable, and the soundness attestation inputs in the same commit.");
     }
 
     /**
@@ -30,8 +33,7 @@ class BugCorpusTest {
     void corpusProgramNamesAreDistinct() {
         Set<String> names = new LinkedHashSet<>();
         for (BenchmarkProgram program : BugCorpus.all()) {
-            assertTrue(names.add(program.name()),
-                "Duplicate corpus program name: " + program.name());
+            assertTrue(names.add(program.name()), "Duplicate corpus program name: " + program.name());
         }
         assertEquals(BugCorpus.all().size(), names.size());
     }
@@ -40,29 +42,30 @@ class BugCorpusTest {
     void everyProgramHasValidVerdict() {
         Set<String> validVerdicts = Set.of("PASS", "VIOLATION", "DEADLOCK");
         for (BenchmarkProgram program : BugCorpus.all()) {
-            assertTrue(validVerdicts.contains(program.expectedVerdict()),
-                program.name() + " has invalid expectedVerdict: " + program.expectedVerdict());
+            assertTrue(
+                    validVerdicts.contains(program.expectedVerdict()),
+                    program.name() + " has invalid expectedVerdict: " + program.expectedVerdict());
         }
     }
 
     @Test
     void containsDoubleCheckedLocking() {
-        assertTrue(BugCorpus.all().stream()
-                .anyMatch(p -> "double-checked-locking".equals(p.name())),
-            "Corpus should contain double-checked-locking");
+        assertTrue(
+                BugCorpus.all().stream().anyMatch(p -> "double-checked-locking".equals(p.name())),
+                "Corpus should contain double-checked-locking");
     }
 
     @Test
     void containsLostUpdate() {
-        assertTrue(BugCorpus.all().stream()
-                .anyMatch(p -> "lost-update".equals(p.name())),
-            "Corpus should contain lost-update");
+        assertTrue(
+                BugCorpus.all().stream().anyMatch(p -> "lost-update".equals(p.name())),
+                "Corpus should contain lost-update");
     }
 
     @Test
     void containsTornCounter() {
-        assertTrue(BugCorpus.all().stream()
-                .anyMatch(p -> "torn-counter".equals(p.name())),
-            "Corpus should contain torn-counter");
+        assertTrue(
+                BugCorpus.all().stream().anyMatch(p -> "torn-counter".equals(p.name())),
+                "Corpus should contain torn-counter");
     }
 }

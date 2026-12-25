@@ -16,20 +16,32 @@ public record CorpusResult(Program program, String expectedVerdict, long statesE
      * *
      * @return generated program
      */
-    @Override public Program program() { return program; }
+    @Override
+    public Program program() {
+        return program;
+    }
     /**
      * *
      * @return verdict
      */
-    @Override public String expectedVerdict() { return expectedVerdict; }
+    @Override
+    public String expectedVerdict() {
+        return expectedVerdict;
+    }
     /**
      * *
      * @return states explored
      */
-    @Override public long statesExplored() { return statesExplored; }
+    @Override
+    public long statesExplored() {
+        return statesExplored;
+    }
     /**
      * *
      * @return true if truncated
      */
-    @Override public boolean truncated() { return truncated; }
+    @Override
+    public boolean truncated() {
+        return truncated;
+    }
 }

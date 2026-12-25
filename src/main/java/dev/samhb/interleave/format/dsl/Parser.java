@@ -91,7 +91,9 @@ public final class Parser {
         if (eof()) throw new RegistryException("Empty expression");
         Expr e = parseOr();
         skipWs();
-        if (!eof()) throw new RegistryException("Unexpected trailing characters at pos " + (origin + pos) + ": '" + input.substring(pos) + "'");
+        if (!eof())
+            throw new RegistryException(
+                    "Unexpected trailing characters at pos " + (origin + pos) + ": '" + input.substring(pos) + "'");
         return e;
     }
 
@@ -109,7 +111,8 @@ public final class Parser {
         if (eqIdx < 0) throw new RegistryException("Effect must contain '=': '" + input + "'");
         String lhsStr = input.substring(0, eqIdx).trim();
         String rhsStr = input.substring(eqIdx + 1).trim();
-        if (lhsStr.isEmpty() || rhsStr.isEmpty()) throw new RegistryException("Effect must be 'lhs = expr': '" + input + "'");
+        if (lhsStr.isEmpty() || rhsStr.isEmpty())
+            throw new RegistryException("Effect must be 'lhs = expr': '" + input + "'");
         // trim() also removes control prefixes that the whitespace cursor does not skip.
         Lhs lhs = parseLhs(lhsStr, origin + input.indexOf(lhsStr));
         Expr rhs = parseFragment(input.substring(eqIdx + 1), origin + eqIdx + 1);
@@ -153,7 +156,8 @@ public final class Parser {
             int lb = rest.indexOf('[');
             if (lb >= 0) {
                 int rb = rest.lastIndexOf(']');
-                if (rb < 0 || rb != rest.length() - 1) throw new RegistryException("Invalid local array lhs: '" + s + "'");
+                if (rb < 0 || rb != rest.length() - 1)
+                    throw new RegistryException("Invalid local array lhs: '" + s + "'");
                 String name = rest.substring(0, lb).trim();
                 String idxStr = rest.substring(lb + 1, rb);
                 validateIdent(name);
@@ -386,7 +390,8 @@ public final class Parser {
         }
         if (c == '"' || c == '\'') throw new RegistryException("String literals not supported");
         // try bool literals and tid and identifiers and int
-        if (Character.isDigit(c) || (c == '-' && pos + 1 < input.length() && Character.isDigit(input.charAt(pos + 1)))) {
+        if (Character.isDigit(c)
+                || (c == '-' && pos + 1 < input.length() && Character.isDigit(input.charAt(pos + 1)))) {
             // int literal (allow negative via unary, but also directly?)
             // we handle negative numbers as unary minus, but if starts with digit, parse number
             return parseIntLit();
@@ -405,8 +410,10 @@ public final class Parser {
                 if (eof() || peek() != '.') throw new RegistryException("Expected '.' after 'local'");
                 consume();
                 String name = parseIdent();
-                // check for array access local.name[expr] is not allowed for locals (scalar only) but we still parse for error later; spec says local.* never has [
-                // however grammar allows local.IDENT "[" expr "]" — we support but later type-check will reject for locals
+                // check for array access local.name[expr] is not allowed for locals (scalar only) but we still parse
+                // for error later; spec says local.* never has [
+                // however grammar allows local.IDENT "[" expr "]" — we support but later type-check will reject for
+                // locals
                 skipWs();
                 if (!eof() && peek() == '[') {
                     consume();
@@ -445,7 +452,8 @@ public final class Parser {
             return new Expr.VarRef(name);
         }
         if (c == '-') {
-            // unary minus handled in parseUnary, but if we are here, it's '-' before primary with no operand? parseUnary already consumed
+            // unary minus handled in parseUnary, but if we are here, it's '-' before primary with no operand?
+            // parseUnary already consumed
             // fallback
             consume();
             Expr operand = parsePrimary();
@@ -493,7 +501,8 @@ public final class Parser {
      */
     private String parseIdent() {
         int start = pos;
-        if (eof() || !Character.isLetter(peek())) throw new RegistryException("Expected identifier at pos " + (origin + pos));
+        if (eof() || !Character.isLetter(peek()))
+            throw new RegistryException("Expected identifier at pos " + (origin + pos));
         consume();
         while (!eof() && (Character.isLetterOrDigit(peek()) || peek() == '_')) consume();
         String ident = input.substring(start, pos);
@@ -513,8 +522,10 @@ public final class Parser {
     private void validateIdent(String ident) {
         if (ident == null || ident.isEmpty()) throw new RegistryException("Empty identifier");
         if (ident.length() > 64) throw new RegistryException("Identifier too long (>64): " + ident);
-        if (!ident.matches("[a-z][a-z0-9_]*")) throw new RegistryException("Invalid identifier '" + ident + "': must match [a-z][a-z0-9_]*");
-        if ("local".equals(ident) || "tid".equals(ident)) throw new RegistryException("Reserved keyword cannot be used as identifier: " + ident);
+        if (!ident.matches("[a-z][a-z0-9_]*"))
+            throw new RegistryException("Invalid identifier '" + ident + "': must match [a-z][a-z0-9_]*");
+        if ("local".equals(ident) || "tid".equals(ident))
+            throw new RegistryException("Reserved keyword cannot be used as identifier: " + ident);
     }
 
     /** Advances past any run of whitespace. */
@@ -526,17 +537,25 @@ public final class Parser {
      * Reports whether the parser has consumed every token.
      * @return whether eof
      */
-    private boolean eof() { return pos >= input.length(); }
+    private boolean eof() {
+        return pos >= input.length();
+    }
     /**
      * Returns the next token without consuming it.
      * @return next token without advancing the cursor
      */
-    private char peek() { return eof() ? '\0' : input.charAt(pos); }
+    private char peek() {
+        return eof() ? '\0' : input.charAt(pos);
+    }
     /**
      * Returns the next token and advances the parser cursor.
      * @return next token after advancing the cursor
      */
-    private char consume() { char c = input.charAt(pos); pos++; return c; }
+    private char consume() {
+        char c = input.charAt(pos);
+        pos++;
+        return c;
+    }
     /**
      * Consumes the given literal if it is next at the current position.
      *
@@ -548,7 +567,10 @@ public final class Parser {
      * @return true if matched and consumed, false if the input differs
      */
     private boolean match(String s) {
-        if (input.startsWith(s, pos)) { pos += s.length(); return true; }
+        if (input.startsWith(s, pos)) {
+            pos += s.length();
+            return true;
+        }
         return false;
     }
 }

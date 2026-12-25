@@ -35,7 +35,7 @@ public final class PetersonState implements SharedState {
      * @return new modeled value with the supplied initial values
      */
     public static PetersonState of(boolean t0Wants, boolean t1Wants, int turn) {
-        return of(new boolean[]{t0Wants, t1Wants}, turn);
+        return of(new boolean[] {t0Wants, t1Wants}, turn);
     }
 
     /**
@@ -134,9 +134,9 @@ public final class PetersonState implements SharedState {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof PetersonState that)) return false;
-        return turn == that.turn &&
-               inCriticalSection == that.inCriticalSection &&
-               java.util.Arrays.equals(flag, that.flag);
+        return turn == that.turn
+                && inCriticalSection == that.inCriticalSection
+                && java.util.Arrays.equals(flag, that.flag);
     }
 
     /** {@inheritDoc} */
@@ -152,7 +152,6 @@ public final class PetersonState implements SharedState {
     @Override
     public String toString() {
         String cs = inCriticalSection == -1 ? "none" : ("t" + inCriticalSection);
-        return String.format("PetersonState{flag=%s, turn=%d, cs=%s}",
-            java.util.Arrays.toString(flag), turn, cs);
+        return String.format("PetersonState{flag=%s, turn=%d, cs=%s}", java.util.Arrays.toString(flag), turn, cs);
     }
 }

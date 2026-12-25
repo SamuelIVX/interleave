@@ -5,7 +5,6 @@ import dev.samhb.interleave.core.MemoryLocation;
 import dev.samhb.interleave.core.SharedState;
 import dev.samhb.interleave.core.Step;
 import dev.samhb.interleave.core.StepOutcome;
-
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -88,8 +87,13 @@ public final class DynamicStep implements Step {
      * @return immutable loader-certified instruction
      * @throws NullPointerException if the caller lacks the loader permit
      */
-    static DynamicStep validated(DslLoader.ValidationPermit permit, int owner, Expr guard,
-                                 List<Effect> effects, StateDecl decl, String name) {
+    static DynamicStep validated(
+            DslLoader.ValidationPermit permit,
+            int owner,
+            Expr guard,
+            List<Effect> effects,
+            StateDecl decl,
+            String name) {
         Objects.requireNonNull(permit, "loader permit");
         return new DynamicStep(owner, guard, effects, decl, name, true);
     }
@@ -97,7 +101,9 @@ public final class DynamicStep implements Step {
     /** Returns the declaration for package-owned complete-model certification.
      * @return immutable declaration identity, not an authorization capability
      */
-    StateDecl declaration() { return decl; }
+    StateDecl declaration() {
+        return decl;
+    }
 
     /** Validates trust and binding before returning complete owner-independent semantics.
      * @param expectedOwner actual containing owner
@@ -107,7 +113,8 @@ public final class DynamicStep implements Step {
      */
     Object symmetryShape(int expectedOwner, StateDecl expectedDecl) {
         if (!certified || owner != expectedOwner || decl != expectedDecl) {
-            throw new IllegalArgumentException("Symmetry requires loader-certified declarative owner/declaration bindings");
+            throw new IllegalArgumentException(
+                    "Symmetry requires loader-certified declarative owner/declaration bindings");
         }
         if (SourceInstruction.usesTid(guard)) return null;
         for (Effect effect : effects) {
@@ -150,21 +157,27 @@ public final class DynamicStep implements Step {
         if (lhs instanceof Lhs.FieldLhs fl) w.add(MemoryLocation.of(fl.name()));
         else if (lhs instanceof Lhs.LocalLhs ll) w.add(MemoryLocation.of("t" + owner + "." + ll.name()));
         else if (lhs instanceof Lhs.ArrayLhs al) {
-            if (al.index() instanceof Expr.IntLit lit) w.add(MemoryLocation.of(al.arrayName() + "[" + lit.value() + "]"));
+            if (al.index() instanceof Expr.IntLit lit)
+                w.add(MemoryLocation.of(al.arrayName() + "[" + lit.value() + "]"));
             else w.add(MemoryLocation.of(al.arrayName()));
         } else if (lhs instanceof Lhs.LocalArrayLhs lal) {
-            if (lal.index() instanceof Expr.IntLit lit) w.add(MemoryLocation.of("t" + owner + "." + lal.localName() + "[" + lit.value() + "]"));
+            if (lal.index() instanceof Expr.IntLit lit)
+                w.add(MemoryLocation.of("t" + owner + "." + lal.localName() + "[" + lit.value() + "]"));
             else w.add(MemoryLocation.of("t" + owner + "." + lal.localName()));
         }
     }
 
     /** @return the immutable complete expression/guard read footprint */
     @Override
-    public Set<MemoryLocation> reads() { return reads; }
+    public Set<MemoryLocation> reads() {
+        return reads;
+    }
 
     /** @return the immutable over-approximated assignment destinations */
     @Override
-    public Set<MemoryLocation> writes() { return writes; }
+    public Set<MemoryLocation> writes() {
+        return writes;
+    }
 
     /**
      * Whether this step may run against the given state.
@@ -250,6 +263,7 @@ public final class DynamicStep implements Step {
      */
     @Override
     public String toString() {
-        return "DynamicStep{owner=" + owner + (name != null ? ", name=" + name : "") + ", guard=" + guard + ", effects=" + effects + "}";
+        return "DynamicStep{owner=" + owner + (name != null ? ", name=" + name : "") + ", guard=" + guard + ", effects="
+                + effects + "}";
     }
 }

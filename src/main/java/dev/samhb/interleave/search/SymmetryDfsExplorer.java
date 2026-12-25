@@ -1,8 +1,8 @@
 /* Checked exact model orbit exploration with original-identity execution and witnesses. */
 package dev.samhb.interleave.search;
 
-import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.Strategy;
+import dev.samhb.interleave.core.*;
 
 /** Owns eligibility and an isolated exact orbit store; never executes canonicalized configurations. */
 public final class SymmetryDfsExplorer {
@@ -36,8 +36,12 @@ public final class SymmetryDfsExplorer {
      * @throws NullPointerException for a null program
      */
     public DfsResult explore(Program program, Invariant invariant, StateVisitor visitor, long maxStates) {
-        return new DfsExplorer().explore(program, invariant,
-            SymmetryStateStore.forRun(program, invariant, Strategy.DFS), visitor, maxStates);
+        return new DfsExplorer()
+                .explore(
+                        program,
+                        invariant,
+                        SymmetryStateStore.forRun(program, invariant, Strategy.DFS),
+                        visitor,
+                        maxStates);
     }
-
 }

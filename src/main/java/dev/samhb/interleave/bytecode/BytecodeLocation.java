@@ -15,7 +15,10 @@ public record BytecodeLocation(String owner, String name, String descriptor, int
      * @throws IllegalArgumentException for empty identities or a negative index
      * @throws NullPointerException for null method identity components */
     public BytecodeLocation {
-        java.util.Objects.requireNonNull(owner);java.util.Objects.requireNonNull(name);java.util.Objects.requireNonNull(descriptor);
-        if(owner.isEmpty() || name.isEmpty() || descriptor.isEmpty() || bci<0)throw new IllegalArgumentException("Invalid bytecode location");
+        java.util.Objects.requireNonNull(owner);
+        java.util.Objects.requireNonNull(name);
+        java.util.Objects.requireNonNull(descriptor);
+        if (owner.isEmpty() || name.isEmpty() || descriptor.isEmpty() || bci < 0)
+            throw new IllegalArgumentException("Invalid bytecode location");
     }
 }

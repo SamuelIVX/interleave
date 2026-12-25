@@ -31,7 +31,8 @@ public final class ThreadSymmetryCanonicalizer {
      * @throws IllegalArgumentException for invalid capacity, empty groups or duplicate/invalid owners
      */
     public ThreadSymmetryCanonicalizer(int threadCount, List<List<Integer>> groups) {
-        if (threadCount < 1 || threadCount > MAX_THREADS) throw new IllegalArgumentException("Expected 1 through 8 owners");
+        if (threadCount < 1 || threadCount > MAX_THREADS)
+            throw new IllegalArgumentException("Expected 1 through 8 owners");
         Objects.requireNonNull(groups, "groups");
         this.threadCount = threadCount;
         boolean[] seen = new boolean[threadCount];
@@ -41,7 +42,8 @@ public final class ThreadSymmetryCanonicalizer {
             if (owners.isEmpty()) throw new IllegalArgumentException("Owner groups must not be empty");
             for (Integer owner : owners) {
                 Objects.requireNonNull(owner, "owner");
-                if (owner < 0 || owner >= threadCount || seen[owner]) throw new IllegalArgumentException("Invalid or duplicate owner");
+                if (owner < 0 || owner >= threadCount || seen[owner])
+                    throw new IllegalArgumentException("Invalid or duplicate owner");
                 seen[owner] = true;
             }
             owners.sort(Integer::compare);
@@ -84,16 +86,20 @@ public final class ThreadSymmetryCanonicalizer {
      * @param lastThreadId null for plain keys, -1 for initial scheduling context, otherwise an owner
      * @return key whose mapping identifies each original frame at its canonical position
      */
-    private CanonicalPosition canonicalizePosition(DynamicState state, List<Integer> programCounters, Integer lastThreadId) {
+    private CanonicalPosition canonicalizePosition(
+            DynamicState state, List<Integer> programCounters, Integer lastThreadId) {
         Objects.requireNonNull(state, "state");
         List<Integer> pcs = List.copyOf(Objects.requireNonNull(programCounters, "programCounters"));
-        if (state.threadCount() != threadCount || pcs.size() != threadCount || pcs.stream().anyMatch(pc -> pc < 0)) {
+        if (state.threadCount() != threadCount
+                || pcs.size() != threadCount
+                || pcs.stream().anyMatch(pc -> pc < 0)) {
             throw new IllegalArgumentException("State and nonnegative PCs must match the owner partition");
         }
         if (lastThreadId != null && (lastThreadId < -1 || lastThreadId >= threadCount)) {
             throw new IllegalArgumentException("Invalid last owner");
         }
-        List<Integer> toOriginal = new ArrayList<>(IntStream.range(0, threadCount).boxed().toList());
+        List<Integer> toOriginal =
+                new ArrayList<>(IntStream.range(0, threadCount).boxed().toList());
         for (List<Integer> group : groups) {
             List<Integer> ordered = new ArrayList<>(group);
             ordered.sort((left, right) -> compareFrames(state, pcs, lastThreadId, left, right));
@@ -106,11 +112,13 @@ public final class ThreadSymmetryCanonicalizer {
             orderedPcs.add(pcs.get(original));
             copyLocals(state, original, canonical, owner);
         }
-        String context = lastThreadId == null ? "unbounded"
-            : Integer.toString(lastThreadId == -1 ? -1 : toOriginal.indexOf(lastThreadId));
+        String context = lastThreadId == null
+                ? "unbounded"
+                : Integer.toString(lastThreadId == -1 ? -1 : toOriginal.indexOf(lastThreadId));
         // Integer-list text, Base64 and fixed/numeric context cannot contain the | delimiter.
         String key = "thread-orbit-v1|" + groups + "|"
-            + Base64.getEncoder().encodeToString(new CanonicalEncoder().encode(canonical)) + "|" + orderedPcs + "|" + context;
+                + Base64.getEncoder().encodeToString(new CanonicalEncoder().encode(canonical)) + "|" + orderedPcs + "|"
+                + context;
         return new CanonicalPosition(key, toOriginal);
     }
 
@@ -127,9 +135,12 @@ public final class ThreadSymmetryCanonicalizer {
         if (order != 0) return order;
         for (LocalDecl local : state.decl().locals()) {
             order = switch (local.type()) {
-                case INT -> Integer.compare(state.getLocalInt(left, local.name()), state.getLocalInt(right, local.name()));
-                case BOOL -> Boolean.compare(state.getLocalBool(left, local.name()), state.getLocalBool(right, local.name()));
-                case INT_ARRAY -> Arrays.compare(state.getLocalArray(left, local.name()), state.getLocalArray(right, local.name()));
+                case INT ->
+                    Integer.compare(state.getLocalInt(left, local.name()), state.getLocalInt(right, local.name()));
+                case BOOL ->
+                    Boolean.compare(state.getLocalBool(left, local.name()), state.getLocalBool(right, local.name()));
+                case INT_ARRAY ->
+                    Arrays.compare(state.getLocalArray(left, local.name()), state.getLocalArray(right, local.name()));
             };
             if (order != 0) return order;
         }
@@ -150,7 +161,8 @@ public final class ThreadSymmetryCanonicalizer {
                 case BOOL -> canonical.setLocalBool(to, local.name(), original.getLocalBool(from, local.name()));
                 case INT_ARRAY -> {
                     int[] values = original.getLocalArray(from, local.name());
-                    for (int i = 0; i < values.length; i++) canonical.setLocalArrayElement(to, local.name(), i, values[i]);
+                    for (int i = 0; i < values.length; i++)
+                        canonical.setLocalArrayElement(to, local.name(), i, values[i]);
                 }
             }
         }
@@ -175,19 +187,25 @@ public final class ThreadSymmetryCanonicalizer {
         /** Returns the opaque key for this position within one program/partition.
          * @return immutable canonical value/context key
          */
-        public String key() { return key; }
+        public String key() {
+            return key;
+        }
 
         /** Returns the original owner at every canonical position.
          * @return immutable complete owner permutation
          */
-        public List<Integer> canonicalToOriginal() { return toOriginal; }
+        public List<Integer> canonicalToOriginal() {
+            return toOriginal;
+        }
 
         /** Maps a canonical position back to its original modeled owner.
          * @param canonicalThreadId canonical position in the partition's owner domain
          * @return original modeled owner
          * @throws IndexOutOfBoundsException for an invalid canonical position
          */
-        public int originalThreadId(int canonicalThreadId) { return toOriginal.get(canonicalThreadId); }
+        public int originalThreadId(int canonicalThreadId) {
+            return toOriginal.get(canonicalThreadId);
+        }
 
         /** Maps an original modeled owner to its canonical position.
          * @param originalThreadId original owner in the partition's domain

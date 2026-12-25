@@ -1,8 +1,8 @@
 /** Run-local transitions sleeping until dependence requires them to be explored. */
 package dev.samhb.interleave.dpor;
 
-import dev.samhb.interleave.por.IndependenceRelation;
 import dev.samhb.interleave.core.Step;
+import dev.samhb.interleave.por.IndependenceRelation;
 import java.util.*;
 
 /** Run-local transitions sleeping until dependence requires them to be explored. */

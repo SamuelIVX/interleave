@@ -1,5 +1,10 @@
 package dev.samhb.interleave.state;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import dev.samhb.interleave.core.CounterState;
 import dev.samhb.interleave.core.DclState;
 import dev.samhb.interleave.core.DeadlockState;
@@ -10,9 +15,6 @@ import dev.samhb.interleave.format.dsl.DynamicState;
 import dev.samhb.interleave.format.dsl.FieldDecl;
 import dev.samhb.interleave.format.dsl.LocalDecl;
 import dev.samhb.interleave.format.dsl.StateDecl;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.File;
@@ -27,11 +29,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
-
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 
 /**
  * Encoding-fidelity tests for every {@link SharedState} implementation — Spec 12.07.
@@ -115,9 +114,8 @@ class StateEncodingFidelityTest {
         byte[] ea = encode(a);
         byte[] eb = encode(b);
         if (Arrays.equals(ea, eb)) {
-            throw new AssertionError(
-                    what + ": expected different encodings but both were " + Arrays.toString(ea)
-                            + " (" + ea.length + " bytes)");
+            throw new AssertionError(what + ": expected different encodings but both were " + Arrays.toString(ea) + " ("
+                    + ea.length + " bytes)");
         }
     }
 
@@ -195,8 +193,7 @@ class StateEncodingFidelityTest {
             DeadlockState combo = DeadlockState.of((mask & 1) != 0, (mask & 2) != 0);
             flagCombos.add(combo);
             for (int existing = 0; existing < flagCombos.size() - 1; existing++) {
-                assertEncodingDiffers("flag combination " + mask + " vs " + existing,
-                        flagCombos.get(existing), combo);
+                assertEncodingDiffers("flag combination " + mask + " vs " + existing, flagCombos.get(existing), combo);
             }
         }
         assertAllEncodingsDistinct("DeadlockState flag combinations", new ArrayList<>(flagCombos));
@@ -332,11 +329,9 @@ class StateEncodingFidelityTest {
 
         // observedHigh, observedLow and hasObservation have no public setter, so they are reached by
         // reflection over non-final instance fields. They are still identity fields per equals.
-        for (int value : new int[]{1, 256}) {
-            assertEncodingDiffers("observedHigh=" + value,
-                    base, withField(base, "observedHigh", value));
-            assertEncodingDiffers("observedLow=" + value,
-                    base, withField(base, "observedLow", value));
+        for (int value : new int[] {1, 256}) {
+            assertEncodingDiffers("observedHigh=" + value, base, withField(base, "observedHigh", value));
+            assertEncodingDiffers("observedLow=" + value, base, withField(base, "observedLow", value));
         }
 
         // Full integer spread on the observed fields too — a projection that clamps them to presence
@@ -397,8 +392,10 @@ class StateEncodingFidelityTest {
     @DisplayName("R2a: DynamicState — the fields it does encode vary with their values")
     void encodeDynamicState_eachEncodedField_changesEncoding() {
         StateDecl decl = new StateDecl(
-                List.of(FieldDecl.ofInt("count", BASE_INT), FieldDecl.ofBool("flag", false),
-                        FieldDecl.ofArray("samples", new int[]{BASE_INT, BASE_INT, BASE_INT})),
+                List.of(
+                        FieldDecl.ofInt("count", BASE_INT),
+                        FieldDecl.ofBool("flag", false),
+                        FieldDecl.ofArray("samples", new int[] {BASE_INT, BASE_INT, BASE_INT})),
                 List.of());
         DynamicState base = new DynamicState(decl, 1);
 
@@ -454,34 +451,39 @@ class StateEncodingFidelityTest {
         // collapses {12345,7,12345} and {7,12345,12345} to the same bytes, and the pairwise assertion
         // below fails as it should.
         StateDecl shorterDecl = new StateDecl(
-                List.of(FieldDecl.ofInt("count", BASE_INT), FieldDecl.ofBool("flag", false),
-                        FieldDecl.ofArray("samples", new int[]{BASE_INT})),
+                List.of(
+                        FieldDecl.ofInt("count", BASE_INT),
+                        FieldDecl.ofBool("flag", false),
+                        FieldDecl.ofArray("samples", new int[] {BASE_INT})),
                 List.of());
         DynamicState shorter = new DynamicState(shorterDecl, 1);
-        assertFalse(base.equals(shorter), "precondition: the two declarations describe different "
-                + "states, so the probe below is not comparing a state with itself");
+        assertFalse(
+                base.equals(shorter),
+                "precondition: the two declarations describe different "
+                        + "states, so the probe below is not comparing a state with itself");
         assertEncodingDiffers("fieldValues[samples] length", base, shorter);
 
         StateDecl longerDecl = new StateDecl(
-                List.of(FieldDecl.ofInt("count", BASE_INT), FieldDecl.ofBool("flag", false),
-                        FieldDecl.ofArray("samples", new int[]{BASE_INT, BASE_INT, BASE_INT, BASE_INT})),
+                List.of(
+                        FieldDecl.ofInt("count", BASE_INT),
+                        FieldDecl.ofBool("flag", false),
+                        FieldDecl.ofArray("samples", new int[] {BASE_INT, BASE_INT, BASE_INT, BASE_INT})),
                 List.of());
-        assertEncodingDiffers("fieldValues[samples] length (longer)",
-                base, new DynamicState(longerDecl, 1));
+        assertEncodingDiffers("fieldValues[samples] length (longer)", base, new DynamicState(longerDecl, 1));
 
         // Pairwise across every independently varied array, plus both length variants, so no two of
         // them may share an encoding. This is what catches the commutative-summary encoding.
-        assertAllEncodingsDistinct("DynamicState.fieldValues[samples]",
+        assertAllEncodingsDistinct(
+                "DynamicState.fieldValues[samples]",
                 List.of(base, elemChanged, swapped, shorter, new DynamicState(longerDecl, 1)));
 
         // localValues: a declaration carrying one local per thread, varied one thread at a time.
-        StateDecl withLocal = new StateDecl(
-                List.of(FieldDecl.ofInt("count", BASE_INT)),
-                List.of(LocalDecl.ofInt("t", 0)));
+        StateDecl withLocal =
+                new StateDecl(List.of(FieldDecl.ofInt("count", BASE_INT)), List.of(LocalDecl.ofInt("t", 0)));
         DynamicState localsBase = new DynamicState(withLocal, 1);
         DynamicState localsChanged = new DynamicState(withLocal, 1);
         localsChanged.setLocalInt(0, "t", 7);
-                assertEncodingDiffers("localValues[t]", localsBase, localsChanged);
+        assertEncodingDiffers("localValues[t]", localsBase, localsChanged);
 
         // The boolean local branch. encodeTo writes an int local with writeInt and a boolean local with
         // writeBoolean, and until this probe every declared local was an int, so the boolean arm was
@@ -492,15 +494,13 @@ class StateEncodingFidelityTest {
         // still distinguishes true from false. It is a representation change, not a collision. A collision
         // only appears once the two encodings can actually coincide, and the existing int-local probes
         // catch that case -- replacing the whole local loop with a single boolean-to-int write is detected.
-        StateDecl withBoolLocal = new StateDecl(
-                List.of(FieldDecl.ofInt("count", BASE_INT)),
-                List.of(LocalDecl.ofBool("b", false)));
+        StateDecl withBoolLocal =
+                new StateDecl(List.of(FieldDecl.ofInt("count", BASE_INT)), List.of(LocalDecl.ofBool("b", false)));
         DynamicState boolLocalBase = new DynamicState(withBoolLocal, 1);
         DynamicState boolLocalTrue = new DynamicState(withBoolLocal, 1);
         boolLocalTrue.setLocalBool(0, "b", true);
         assertEncodingDiffers("localValues[b] boolean", boolLocalBase, boolLocalTrue);
-        assertAllEncodingsDistinct("DynamicState.localValues[b] boolean",
-                List.of(boolLocalBase, boolLocalTrue));
+        assertAllEncodingsDistinct("DynamicState.localValues[b] boolean", List.of(boolLocalBase, boolLocalTrue));
 
         // An int local and a boolean local in the same declaration must not alias: both start at 0 and
         // false, and a type-blind encoder that wrote the boolean as an int would collapse the two.
@@ -512,25 +512,24 @@ class StateEncodingFidelityTest {
         mixedIntSet.setLocalInt(0, "i", 1);
         DynamicState mixedBoolSet = new DynamicState(mixedLocals, 1);
         mixedBoolSet.setLocalBool(0, "b", true);
-        assertAllEncodingsDistinct("DynamicState mixed int and boolean locals",
-                List.of(mixedBase, mixedIntSet, mixedBoolSet));
+        assertAllEncodingsDistinct(
+                "DynamicState mixed int and boolean locals", List.of(mixedBase, mixedIntSet, mixedBoolSet));
 
         // Local array branch: local INT_ARRAY values and mutations
         StateDecl withArrayLocal = new StateDecl(
-                List.of(FieldDecl.ofInt("count", BASE_INT)),
-                List.of(LocalDecl.ofArray("arr", new int[]{1, 2, 3})));
+                List.of(FieldDecl.ofInt("count", BASE_INT)), List.of(LocalDecl.ofArray("arr", new int[] {1, 2, 3})));
         DynamicState arrayLocalBase = new DynamicState(withArrayLocal, 1);
         DynamicState arrayLocalElemChanged = new DynamicState(withArrayLocal, 1);
         arrayLocalElemChanged.setLocalArrayElement(0, "arr", 1, 99);
         assertEncodingDiffers("localValues[arr] element changed", arrayLocalBase, arrayLocalElemChanged);
 
         StateDecl withShorterArrayLocal = new StateDecl(
-                List.of(FieldDecl.ofInt("count", BASE_INT)),
-                List.of(LocalDecl.ofArray("arr", new int[]{1, 2})));
+                List.of(FieldDecl.ofInt("count", BASE_INT)), List.of(LocalDecl.ofArray("arr", new int[] {1, 2})));
         DynamicState shorterArrayLocal = new DynamicState(withShorterArrayLocal, 1);
         assertEncodingDiffers("localValues[arr] length", arrayLocalBase, shorterArrayLocal);
 
-        assertAllEncodingsDistinct("DynamicState local array variations",
+        assertAllEncodingsDistinct(
+                "DynamicState local array variations",
                 List.of(arrayLocalBase, arrayLocalElemChanged, shorterArrayLocal));
 
         // Full integer spread on the local, not just the single 7 above.
@@ -551,9 +550,8 @@ class StateEncodingFidelityTest {
         // left the whole suite GREEN, because every prior local probe was single-threaded. The
         // commutative-sum mutation was caught, but only incidentally by the thread-count probe, which
         // compares one thread against two and so conflates shape with value.
-        StateDecl twoThreadLocal = new StateDecl(
-                List.of(FieldDecl.ofInt("count", BASE_INT)),
-                List.of(LocalDecl.ofInt("t", 0)));
+        StateDecl twoThreadLocal =
+                new StateDecl(List.of(FieldDecl.ofInt("count", BASE_INT)), List.of(LocalDecl.ofInt("t", 0)));
         DynamicState threadOrderA = new DynamicState(twoThreadLocal, 2);
         threadOrderA.setLocalInt(0, "t", 1);
         threadOrderA.setLocalInt(1, "t", 2);
@@ -573,12 +571,12 @@ class StateEncodingFidelityTest {
         threadSame.setLocalInt(0, "t", 1);
         threadSame.setLocalInt(1, "t", 1);
         assertEncodingDiffers("localValues [1,2] vs [1,1]", threadOrderA, threadSame);
-        assertAllEncodingsDistinct("DynamicState.localValues thread order and repeats",
-                List.of(threadOrderA, threadOrderB, threadSame));
+        assertAllEncodingsDistinct(
+                "DynamicState.localValues thread order and repeats", List.of(threadOrderA, threadOrderB, threadSame));
 
         // Shape matters at the thread level: one thread versus two writes a different number of locals.
-        assertEncodingDiffers("localValues thread count",
-                new DynamicState(withLocal, 1), new DynamicState(withLocal, 2));
+        assertEncodingDiffers(
+                "localValues thread count", new DynamicState(withLocal, 1), new DynamicState(withLocal, 2));
     }
 
     /**
@@ -615,14 +613,15 @@ class StateEncodingFidelityTest {
     @DisplayName("R2e: DynamicState states with different adjacent-array lengths encode differently")
     void encodeDynamicState_differentAdjacentArrayLengthsDiffer() {
         StateDecl elementFirst = new StateDecl(
-                List.of(FieldDecl.ofArray("p", new int[]{2}), FieldDecl.ofArray("q", new int[]{})), List.of());
+                List.of(FieldDecl.ofArray("p", new int[] {2}), FieldDecl.ofArray("q", new int[] {})), List.of());
         StateDecl elementSecond = new StateDecl(
-                List.of(FieldDecl.ofArray("p", new int[]{}), FieldDecl.ofArray("q", new int[]{2})), List.of());
+                List.of(FieldDecl.ofArray("p", new int[] {}), FieldDecl.ofArray("q", new int[] {2})), List.of());
 
         DynamicState first = new DynamicState(elementFirst, 1);
         DynamicState second = new DynamicState(elementSecond, 1);
 
-        assertFalse(first.equals(second),
+        assertFalse(
+                first.equals(second),
                 "precondition: the two declarations describe different states, so this probe is not "
                         + "comparing a state against itself");
         assertEncodingDiffers("fieldValues array boundary", first, second);
@@ -630,12 +629,12 @@ class StateEncodingFidelityTest {
         // Also a length migration against an empty-array neighbour of differing type, so the probe does
         // not depend on this one pairing of sizes.
         StateDecl twoThenEmpty = new StateDecl(
-                List.of(FieldDecl.ofArray("p", new int[]{7, 8}), FieldDecl.ofArray("q", new int[]{})), List.of());
+                List.of(FieldDecl.ofArray("p", new int[] {7, 8}), FieldDecl.ofArray("q", new int[] {})), List.of());
         StateDecl emptyThenTwo = new StateDecl(
-                List.of(FieldDecl.ofArray("p", new int[]{}), FieldDecl.ofArray("q", new int[]{7, 8})), List.of());
-        assertAllEncodingsDistinct("DynamicState array boundary across adjacent arrays",
-                List.of(first, second,
-                        new DynamicState(twoThenEmpty, 1), new DynamicState(emptyThenTwo, 1)));
+                List.of(FieldDecl.ofArray("p", new int[] {}), FieldDecl.ofArray("q", new int[] {7, 8})), List.of());
+        assertAllEncodingsDistinct(
+                "DynamicState array boundary across adjacent arrays",
+                List.of(first, second, new DynamicState(twoThenEmpty, 1), new DynamicState(emptyThenTwo, 1)));
     }
 
     /**
@@ -657,14 +656,12 @@ class StateEncodingFidelityTest {
         // decl, by name: structurally identical declarations differing only in a field's name.
         StateDecl namedX = new StateDecl(List.of(FieldDecl.ofInt("x", 1)), List.of());
         StateDecl namedY = new StateDecl(List.of(FieldDecl.ofInt("y", 1)), List.of());
-        assertEncodingDiffers("decl field name", new DynamicState(namedX, 1),
-                new DynamicState(namedY, 1));
+        assertEncodingDiffers("decl field name", new DynamicState(namedX, 1), new DynamicState(namedY, 1));
 
         // decl, by type: a field declared INT against one declared BOOL with the same name.
         StateDecl asInt = new StateDecl(List.of(FieldDecl.ofInt("v", 1)), List.of());
         StateDecl asBool = new StateDecl(List.of(FieldDecl.ofBool("v", true)), List.of());
-        assertEncodingDiffers("decl field type", new DynamicState(asInt, 1),
-                new DynamicState(asBool, 1));
+        assertEncodingDiffers("decl field type", new DynamicState(asInt, 1), new DynamicState(asBool, 1));
 
         // decl, by initial value: equals compares intInit, so the encoding must too.
         //
@@ -680,7 +677,9 @@ class StateEncodingFidelityTest {
         DynamicState intInitTwo = new DynamicState(initTwo, 1);
         intInitOne.setInt("v", 7);
         intInitTwo.setInt("v", 7);
-        assertEquals(intInitOne.getInt("v"), intInitTwo.getInt("v"),
+        assertEquals(
+                intInitOne.getInt("v"),
+                intInitTwo.getInt("v"),
                 "precondition: the current values must match, or the value stream would distinguish "
                         + "these states and the probe would pass without testing the declaration");
         assertEncodingDiffers("decl field init", intInitOne, intInitTwo);
@@ -689,8 +688,8 @@ class StateEncodingFidelityTest {
         // current array overwritten to match so arrayInit is the only variable. The earlier version
         // compared [2] against [2,2], which differs in length -- and a differing length also changes the
         // current array, so it passed for the wrong reason.
-        StateDecl arrayInitTwo = new StateDecl(List.of(FieldDecl.ofArray("a", new int[]{2})), List.of());
-        StateDecl arrayInitThree = new StateDecl(List.of(FieldDecl.ofArray("a", new int[]{3})), List.of());
+        StateDecl arrayInitTwo = new StateDecl(List.of(FieldDecl.ofArray("a", new int[] {2})), List.of());
+        StateDecl arrayInitThree = new StateDecl(List.of(FieldDecl.ofArray("a", new int[] {3})), List.of());
         DynamicState arrayTwo = new DynamicState(arrayInitTwo, 1);
         DynamicState arrayThree = new DynamicState(arrayInitThree, 1);
         arrayTwo.setArrayElement("a", 0, 7);
@@ -700,27 +699,25 @@ class StateEncodingFidelityTest {
         // decl, by local name — the local half of the declaration, which a fields-only encoding drops.
         StateDecl localX = new StateDecl(List.of(), List.of(LocalDecl.ofInt("x", 0)));
         StateDecl localY = new StateDecl(List.of(), List.of(LocalDecl.ofInt("y", 0)));
-        assertEncodingDiffers("decl local name", new DynamicState(localX, 1),
-                new DynamicState(localY, 1));
+        assertEncodingDiffers("decl local name", new DynamicState(localX, 1), new DynamicState(localY, 1));
 
         // decl, by local count: a declaration with a local against one without.
         StateDecl withLocal = new StateDecl(List.of(), List.of(LocalDecl.ofInt("t", 0)));
         StateDecl withoutLocal = new StateDecl(List.of(), List.of());
-        assertEncodingDiffers("decl local count", new DynamicState(withLocal, 1),
-                new DynamicState(withoutLocal, 1));
+        assertEncodingDiffers("decl local count", new DynamicState(withLocal, 1), new DynamicState(withoutLocal, 1));
 
         // threadCount, holding the declaration fixed. With no locals the value loop emits nothing, so
         // before 13.05 threadCount left no trace at all — which is how the gap stayed invisible.
         StateDecl noLocals = new StateDecl(List.of(FieldDecl.ofInt("x", 1)), List.of());
-        assertEncodingDiffers("threadCount", new DynamicState(noLocals, 1),
-                new DynamicState(noLocals, 2));
+        assertEncodingDiffers("threadCount", new DynamicState(noLocals, 1), new DynamicState(noLocals, 2));
 
         // And equal states must still encode identically now that the declaration is written — the
         // converse direction, without which the probes above would be satisfied by over-separating.
         StateDecl same = new StateDecl(
-                List.of(FieldDecl.ofInt("x", 1), FieldDecl.ofArray("a", new int[]{2, 3})),
+                List.of(FieldDecl.ofInt("x", 1), FieldDecl.ofArray("a", new int[] {2, 3})),
                 List.of(LocalDecl.ofBool("b", true)));
-        assertArrayEquals(encode(new DynamicState(same, 2)),
+        assertArrayEquals(
+                encode(new DynamicState(same, 2)),
                 encode(new DynamicState(same, 2)),
                 "equal DynamicStates must still encode identically once decl is written");
     }
@@ -752,8 +749,8 @@ class StateEncodingFidelityTest {
             }
             for (String gap : gaps) {
                 if (!declared.contains(gap)) {
-                    problems.add("tracked gap " + type.getSimpleName() + "." + gap
-                            + " names a field that no longer exists");
+                    problems.add(
+                            "tracked gap " + type.getSimpleName() + "." + gap + " names a field that no longer exists");
                 }
             }
         }
@@ -774,8 +771,8 @@ class StateEncodingFidelityTest {
     @DisplayName("R3: static fields are excluded from the completeness sweep")
     void staticFields_areExcludedFromTheSweep() {
         List<String> names = instanceFieldNames(WithAStaticConstant.class);
-        assertEquals(List.of("instanceOnly"), names,
-                "a static constant must not be swept, or the check becomes defeatable");
+        assertEquals(
+                List.of("instanceOnly"), names, "a static constant must not be swept, or the check becomes defeatable");
     }
 
     /** R2, converse direction — equal states must encode identically, or the fix over-separates. */
@@ -788,14 +785,13 @@ class StateEncodingFidelityTest {
         d2.setControl(true);
         assertArrayEquals(encode(d1), encode(d2), "equal DeadlockStates must encode identically");
 
-        assertArrayEquals(encode(PetersonState.of(true, false, 1)),
-                encode(PetersonState.of(true, false, 1)), "equal PetersonStates");
-        assertArrayEquals(encode(CounterState.of(5, 2)),
-                encode(CounterState.of(5, 2)), "equal CounterStates");
-        assertArrayEquals(encode(PairState.of(1, 2)),
-                encode(PairState.of(1, 2)), "equal PairStates");
-        assertArrayEquals(encode(DclState.of(true)),
-                encode(DclState.of(true)), "equal DclStates");
+        assertArrayEquals(
+                encode(PetersonState.of(true, false, 1)),
+                encode(PetersonState.of(true, false, 1)),
+                "equal PetersonStates");
+        assertArrayEquals(encode(CounterState.of(5, 2)), encode(CounterState.of(5, 2)), "equal CounterStates");
+        assertArrayEquals(encode(PairState.of(1, 2)), encode(PairState.of(1, 2)), "equal PairStates");
+        assertArrayEquals(encode(DclState.of(true)), encode(DclState.of(true)), "equal DclStates");
     }
 
     /** Stand-in with one instance field and one static constant, used only to test the filter. */
@@ -858,14 +854,14 @@ class StateEncodingFidelityTest {
      */
     private static List<Class<?>> stateClasses() {
         Path root = Path.of("build", "classes", "java", "main");
-        assertTrue(Files.isDirectory(root),
+        assertTrue(
+                Files.isDirectory(root),
                 "expected compiled main classes at " + root.toAbsolutePath()
                         + " — R3 cannot enumerate state classes without them, and returning an empty "
                         + "list here would make R3 pass vacuously");
 
         try (Stream<Path> files = Files.walk(root)) {
-            return files
-                    .filter(p -> p.toString().endsWith(".class"))
+            return files.filter(p -> p.toString().endsWith(".class"))
                     .map(p -> classNameFor(root, p))
                     .flatMap(StateEncodingFidelityTest::tryLoad)
                     .filter(c -> !c.isInterface() && !Modifier.isAbstract(c.getModifiers()))
@@ -888,8 +884,7 @@ class StateEncodingFidelityTest {
     /** Classes that fail to link are skipped; they cannot be usable state implementations. */
     private static Stream<Class<?>> tryLoad(String className) {
         try {
-            return Stream.of(Class.forName(className, false,
-                    StateEncodingFidelityTest.class.getClassLoader()));
+            return Stream.of(Class.forName(className, false, StateEncodingFidelityTest.class.getClassLoader()));
         } catch (ClassNotFoundException | LinkageError e) {
             return Stream.empty();
         }
@@ -915,12 +910,13 @@ class StateEncodingFidelityTest {
         covered.put(DeadlockState.class.getName(), List.of("flag", "control"));
         covered.put(PetersonState.class.getName(), List.of("flag", "turn", "inCriticalSection"));
         covered.put(CounterState.class.getName(), List.of("counter", "control", "registers"));
-        covered.put(PairState.class.getName(),
+        covered.put(
+                PairState.class.getName(),
                 List.of("high", "low", "control", "observedHigh", "observedLow", "hasObservation"));
-        covered.put(DclState.class.getName(),
+        covered.put(
+                DclState.class.getName(),
                 List.of("initialized", "instance", "locked", "lockOwner", "control", "observedInstance"));
-        covered.put(DynamicState.class.getName(),
-                List.of("fieldValues", "localValues", "decl", "threadCount"));
+        covered.put(DynamicState.class.getName(), List.of("fieldValues", "localValues", "decl", "threadCount"));
         return covered;
     }
 }

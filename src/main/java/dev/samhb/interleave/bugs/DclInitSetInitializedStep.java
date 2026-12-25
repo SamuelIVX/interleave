@@ -31,11 +31,7 @@ public final class DclInitSetInitializedStep implements Step {
      */
     @Override
     public Set<MemoryLocation> writes() {
-        return Set.of(
-            MemoryLocation.of("initialized"),
-            MemoryLocation.of("instance"),
-            MemoryLocation.of("control")
-        );
+        return Set.of(MemoryLocation.of("initialized"), MemoryLocation.of("instance"), MemoryLocation.of("control"));
     }
 
     /** {@inheritDoc} */

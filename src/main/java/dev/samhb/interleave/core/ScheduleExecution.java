@@ -13,8 +13,13 @@ import java.util.List;
  * @param outcomes actual outcomes
  * @param states committed snapshots, plus unchanged snapshot for a failed instruction
  */
-public record ScheduleExecution(Configuration configuration, Trace trace, Kind kind,
-                                 List<Integer> threadIds, List<StepOutcome> outcomes, List<StateSnapshot> states) {
+public record ScheduleExecution(
+        Configuration configuration,
+        Trace trace,
+        Kind kind,
+        List<Integer> threadIds,
+        List<StepOutcome> outcomes,
+        List<StateSnapshot> states) {
     /** Freezes the captured prefix and snapshots. */
     public ScheduleExecution {
         threadIds = List.copyOf(threadIds);
@@ -22,7 +27,16 @@ public record ScheduleExecution(Configuration configuration, Trace trace, Kind k
         states = List.copyOf(states);
     }
     /** Distinguishes a consumed nonterminal prefix from actual terminal evidence. */
-    public enum Kind { /** Schedule consumed before a terminal event. */ PREFIX,
-        /** All threads ended. */ COMPLETED, /** Real modeled failure. */ VIOLATION,
-        /** No live thread enabled. */ DEADLOCK, /** Bound omitted behavior. */ INCOMPLETE }
+    public enum Kind {
+        /** Schedule consumed before a terminal event. */
+        PREFIX,
+        /** All threads ended. */
+        COMPLETED,
+        /** Real modeled failure. */
+        VIOLATION,
+        /** No live thread enabled. */
+        DEADLOCK,
+        /** Bound omitted behavior. */
+        INCOMPLETE
+    }
 }

@@ -1,24 +1,25 @@
 /** Complete report JSON contracts across machine locales and source/legacy payloads. */
 package dev.samhb.interleave.report;
 
+import static dev.samhb.interleave.testsupport.JsonAssertions.parseObject;
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.bugs.BenchmarkProgram;
 import dev.samhb.interleave.core.*;
 import dev.samhb.interleave.format.SourceProgramLoader;
 import dev.samhb.interleave.search.*;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Stream;
-import java.util.Set;
-import org.junit.jupiter.api.Test;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.api.parallel.Resources;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.Arguments;
-import static dev.samhb.interleave.testsupport.JsonAssertions.parseObject;
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ReportJsonContractTest {
     /** Public custom row strings survive strict JSON parsing without changing the report schema.
@@ -31,52 +32,75 @@ class ReportJsonContractTest {
     void customStrategyAndVerdictRoundTrip(String field, String scenario, String value) {
         String strategy = field.equals("verdict") ? "DFS" : value;
         String verdict = field.equals("strategy") ? "PASS" : value;
-        var result = new BenchmarkResult(strategy,"custom",7,11,13,verdict);
-        var document = parseObject(new ReportWriter(List.of(result),List.of()).writeJson());
-        assertEquals(Set.of("benchmarks","soundness"),document.keySet());
+        var result = new BenchmarkResult(strategy, "custom", 7, 11, 13, verdict);
+        var document = parseObject(new ReportWriter(List.of(result), List.of()).writeJson());
+        assertEquals(Set.of("benchmarks", "soundness"), document.keySet());
         assertTrue(document.get("soundness").getAsBoolean());
         var rows = document.getAsJsonArray("benchmarks");
-        assertEquals(1,rows.size());
+        assertEquals(1, rows.size());
         var row = rows.get(0).getAsJsonObject();
-        assertEquals(Set.of("bug","strategy","storeType","statesExplored","wallTimeMs",
-            "heapDeltaBytes","preemptionsUsed","verdict"),row.keySet());
+        assertEquals(
+                Set.of(
+                        "bug",
+                        "strategy",
+                        "storeType",
+                        "statesExplored",
+                        "wallTimeMs",
+                        "heapDeltaBytes",
+                        "preemptionsUsed",
+                        "verdict"),
+                row.keySet());
         assertTrue(row.getAsJsonPrimitive("strategy").isString());
         assertTrue(row.getAsJsonPrimitive("verdict").isString());
-        assertEquals(strategy,row.get("strategy").getAsString());
-        assertEquals(verdict,row.get("verdict").getAsString());
-        assertEquals(7,row.get("statesExplored").getAsLong());
+        assertEquals(strategy, row.get("strategy").getAsString());
+        assertEquals(verdict, row.get("verdict").getAsString());
+        assertEquals(7, row.get("statesExplored").getAsLong());
     }
 
     /** Crosses each public string position with independently supplied escaping/value examples.
      * @return field selector, display label and unencoded caller value
      */
     private static Stream<Arguments> customReportStrings() {
-        var values = List.of(Map.entry("plain","custom"),Map.entry("empty",""),
-            Map.entry("quote","custom\"name"),Map.entry("backslash","custom\\path\\tail"),
-            Map.entry("controls","\000\b\f\n\r\t"),Map.entry("Unicode","café 雪 🚦"),
-            Map.entry("JSON-looking","x\",\"statesExplored\":999,\"unused\":\"y"),
-            Map.entry("HTML characters","<>&='"));
-        return Stream.of("strategy","verdict","both").flatMap(field -> values.stream()
-            .map(value -> Arguments.of(field,value.getKey(),value.getValue())));
+        var values = List.of(
+                Map.entry("plain", "custom"),
+                Map.entry("empty", ""),
+                Map.entry("quote", "custom\"name"),
+                Map.entry("backslash", "custom\\path\\tail"),
+                Map.entry("controls", "\000\b\f\n\r\t"),
+                Map.entry("Unicode", "café 雪 🚦"),
+                Map.entry("JSON-looking", "x\",\"statesExplored\":999,\"unused\":\"y"),
+                Map.entry("HTML characters", "<>&='"));
+        return Stream.of("strategy", "verdict", "both")
+                .flatMap(field -> values.stream().map(value -> Arguments.of(field, value.getKey(), value.getValue())));
     }
 
     /** Preserve the legacy percent-s string conversion of null independently of JSON null. */
-    @Test void nullStrategyAndVerdictRemainLiteralNullStrings() {
-        var rows = List.of(new BenchmarkResult(null,"both-null",1,2,3,null),
-            new BenchmarkResult(null,"strategy-null",1,2,3,"PASS"),
-            new BenchmarkResult("DFS","verdict-null",1,2,3,null),
-            new BenchmarkResult("null","literal-null",1,2,3,"null"));
-        var parsed = parseObject(new ReportWriter(rows,List.of()).writeJson()).getAsJsonArray("benchmarks");
-        for (int index : List.of(0,1,3)) {
-            assertTrue(parsed.get(index).getAsJsonObject().getAsJsonPrimitive("strategy").isString());
-            assertEquals("null",parsed.get(index).getAsJsonObject().get("strategy").getAsString());
+    @Test
+    void nullStrategyAndVerdictRemainLiteralNullStrings() {
+        var rows = List.of(
+                new BenchmarkResult(null, "both-null", 1, 2, 3, null),
+                new BenchmarkResult(null, "strategy-null", 1, 2, 3, "PASS"),
+                new BenchmarkResult("DFS", "verdict-null", 1, 2, 3, null),
+                new BenchmarkResult("null", "literal-null", 1, 2, 3, "null"));
+        var parsed = parseObject(new ReportWriter(rows, List.of()).writeJson()).getAsJsonArray("benchmarks");
+        for (int index : List.of(0, 1, 3)) {
+            assertTrue(parsed.get(index)
+                    .getAsJsonObject()
+                    .getAsJsonPrimitive("strategy")
+                    .isString());
+            assertEquals(
+                    "null", parsed.get(index).getAsJsonObject().get("strategy").getAsString());
         }
-        for (int index : List.of(0,2,3)) {
-            assertTrue(parsed.get(index).getAsJsonObject().getAsJsonPrimitive("verdict").isString());
-            assertEquals("null",parsed.get(index).getAsJsonObject().get("verdict").getAsString());
+        for (int index : List.of(0, 2, 3)) {
+            assertTrue(parsed.get(index)
+                    .getAsJsonObject()
+                    .getAsJsonPrimitive("verdict")
+                    .isString());
+            assertEquals(
+                    "null", parsed.get(index).getAsJsonObject().get("verdict").getAsString());
         }
-        assertEquals("PASS",parsed.get(1).getAsJsonObject().get("verdict").getAsString());
-        assertEquals("DFS",parsed.get(2).getAsJsonObject().get("strategy").getAsString());
+        assertEquals("PASS", parsed.get(1).getAsJsonObject().get("verdict").getAsString());
+        assertEquals("DFS", parsed.get(2).getAsJsonObject().get("strategy").getAsString());
     }
 
     /** JSON numbers retain ASCII syntax and literal values independently of the process format locale.
@@ -89,8 +113,21 @@ class ReportJsonContractTest {
         Locale previous = Locale.getDefault(Locale.Category.FORMAT);
         try {
             Locale.setDefault(Locale.Category.FORMAT, Locale.forLanguageTag(tag));
-            var rows = List.of(new BenchmarkResult("DFS", "first", 17, 23, -31, "PASS"),
-                new BenchmarkResult("CONTEXT_BOUNDED", "bounded", 19, 29, 37, "INCOMPLETE", null, StoreType.EXACT, 0.0, 0, 0.0, 0));
+            var rows = List.of(
+                    new BenchmarkResult("DFS", "first", 17, 23, -31, "PASS"),
+                    new BenchmarkResult(
+                            "CONTEXT_BOUNDED",
+                            "bounded",
+                            19,
+                            29,
+                            37,
+                            "INCOMPLETE",
+                            null,
+                            StoreType.EXACT,
+                            0.0,
+                            0,
+                            0.0,
+                            0));
             var expected = parseObject("""
                 {"benchmarks":[
                   {"bug":"first","strategy":"DFS","storeType":"EXACT","statesExplored":17,
@@ -108,8 +145,9 @@ class ReportJsonContractTest {
     /** Empty reports and failed attestation rows expose the complete top-level Boolean contract. */
     @Test
     void emptyAndUnattestedViolationReportsHaveLiteralSoundness() {
-        assertEquals(parseObject("{\"benchmarks\":[],\"soundness\":true}"),
-            parseObject(new ReportWriter(List.of(), List.of()).writeJson()));
+        assertEquals(
+                parseObject("{\"benchmarks\":[],\"soundness\":true}"),
+                parseObject(new ReportWriter(List.of(), List.of()).writeJson()));
         var invalid = new BenchmarkResult("DFS", "missing", 1, 2, 3, "VIOLATION");
         assertEquals(parseObject("""
             {"benchmarks":[{"bug":"missing","strategy":"DFS","storeType":"EXACT","statesExplored":1,
@@ -121,10 +159,9 @@ class ReportJsonContractTest {
     /** Scientific, fixed and exact-threshold metrics preserve numeric values rather than locale/text style. */
     @Test
     void bitstateMetricsRetainSmallAndFixedNumericValues() {
-        var rows = List.of(new BenchmarkResult("DFS", "metrics", 5, 7, 11, "PASS", null,
-                StoreType.BITSTATE, 1.25e-8, 7, 0.123456),
-            new BenchmarkResult("DFS", "threshold", 13, 17, 19, "PASS", null,
-                StoreType.BITSTATE, 0.001, 3, 0.0));
+        var rows = List.of(
+                new BenchmarkResult("DFS", "metrics", 5, 7, 11, "PASS", null, StoreType.BITSTATE, 1.25e-8, 7, 0.123456),
+                new BenchmarkResult("DFS", "threshold", 13, 17, 19, "PASS", null, StoreType.BITSTATE, 0.001, 3, 0.0));
         assertEquals(parseObject("""
             {"benchmarks":[
              {"bug":"metrics","strategy":"DFS","storeType":"BITSTATE","statesExplored":5,
@@ -143,11 +180,14 @@ class ReportJsonContractTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void legacyFailureKeepsCompatibilityAndOptionalSnapshots(boolean includeStates) {
-        Program program = new Program(PetersonState.of(false, false, 0), List.of(
-            new ModelThread(0, List.of(new WriteFlagStep(0, true))),
-            new ModelThread(1, List.of(new WriteFlagStep(1, true)))));
-        Invariant property = Invariant.observing(Set.of(MemoryLocation.of("flag[0]"), MemoryLocation.of("flag[1]")),
-            state -> !(((PetersonState) state).flag(0) && ((PetersonState) state).flag(1)));
+        Program program = new Program(
+                PetersonState.of(false, false, 0),
+                List.of(
+                        new ModelThread(0, List.of(new WriteFlagStep(0, true))),
+                        new ModelThread(1, List.of(new WriteFlagStep(1, true)))));
+        Invariant property = Invariant.observing(
+                Set.of(MemoryLocation.of("flag[0]"), MemoryLocation.of("flag[1]")),
+                state -> !(((PetersonState) state).flag(0) && ((PetersonState) state).flag(1)));
         var model = new BenchmarkProgram("flags", program, "VIOLATION", property);
         DfsResult result = new DfsExplorer().explore(program, property);
         assertEquals(4, result.statesExplored());
@@ -155,8 +195,20 @@ class ReportJsonContractTest {
         Trace trace = result.traces().getFirst();
         assertEquals(List.of(0, 1), trace.threadIds());
         List<StateSnapshot> states = includeStates ? new TraceReplayer().captureSnapshots(program, trace) : List.of();
-        var row = new BenchmarkResult("DFS", "flags", result.statesExplored(), 7, -3, "VIOLATION", trace,
-            StoreType.EXACT, 0.0, 0, 0.0, null, states);
+        var row = new BenchmarkResult(
+                "DFS",
+                "flags",
+                result.statesExplored(),
+                7,
+                -3,
+                "VIOLATION",
+                trace,
+                StoreType.EXACT,
+                0.0,
+                0,
+                0.0,
+                null,
+                states);
         var expected = parseObject("""
             {"benchmarks":[{"bug":"flags","strategy":"DFS","storeType":"EXACT","statesExplored":4,
              "wallTimeMs":7,"heapDeltaBytes":-3,"preemptionsUsed":null,"verdict":"VIOLATION",
@@ -165,22 +217,39 @@ class ReportJsonContractTest {
                {"fields":{"flag":[true,false],"turn":0,"inCriticalSection":-1},"locals":{}},
                {"fields":{"flag":[true,true],"turn":0,"inCriticalSection":-1},"locals":{}}]}}],"soundness":true}
             """);
-        if (!includeStates) expected.getAsJsonArray("benchmarks").get(0).getAsJsonObject()
-            .getAsJsonObject("failingTrace").remove("states");
+        if (!includeStates)
+            expected.getAsJsonArray("benchmarks")
+                    .get(0)
+                    .getAsJsonObject()
+                    .getAsJsonObject("failingTrace")
+                    .remove("states");
         assertEquals(expected, parseObject(new ReportWriter(List.of(row), List.of(model)).writeJson()));
     }
 
     /** Source failure rows retain both choice aliases, structured diagnostics and rollback snapshots. */
     @Test
     void sourceFailureKeepsBothChoiceAliasesAndDiagnostics() {
-        var model = new SourceProgramLoader().load(
-            "program record { shared int x = 0; thread 0 { atomic { x = 1 % 0; } } }");
+        var model = new SourceProgramLoader()
+                .load("program record { shared int x = 0; thread 0 { atomic { x = 1 % 0; } } }");
         DfsResult result = new DfsExplorer().explore(model.program());
         assertEquals(1, result.statesExplored());
         Trace trace = result.traces().getFirst();
         List<StateSnapshot> states = new TraceReplayer().captureSnapshots(model.program(), trace);
-        var row = new BenchmarkResult("DFS", "record", result.statesExplored(), 7, -3, "VIOLATION", trace,
-            StoreType.EXACT, 0.0, 0, 0.0, null, states).withExploration(model.program(), result);
+        var row = new BenchmarkResult(
+                        "DFS",
+                        "record",
+                        result.statesExplored(),
+                        7,
+                        -3,
+                        "VIOLATION",
+                        trace,
+                        StoreType.EXACT,
+                        0.0,
+                        0,
+                        0.0,
+                        null,
+                        states)
+                .withExploration(model.program(), result);
         assertEquals(parseObject("""
             {"benchmarks":[{"bug":"record","strategy":"DFS","storeType":"EXACT","statesExplored":1,
               "wallTimeMs":7,"heapDeltaBytes":-3,"preemptionsUsed":null,"programKind":"SOURCE","verdict":"VIOLATION",
@@ -200,12 +269,12 @@ class ReportJsonContractTest {
     /** Source cutoff rows retain incompleteness reasons and an omitted-action witness without a failure alias. */
     @Test
     void sourceCutoffKeepsReasonsRepresentativeAndSnapshot() {
-        var model = new SourceProgramLoader().load(
-            "program record { shared int x = 0; thread 0 { while (true) limit 0 {} } }");
+        var model = new SourceProgramLoader()
+                .load("program record { shared int x = 0; thread 0 { while (true) limit 0 {} } }");
         DfsResult result = new DfsExplorer().explore(model.program());
         assertEquals(1, result.statesExplored());
         var row = new BenchmarkResult("DFS", "record", result.statesExplored(), 7, -3, "INCOMPLETE")
-            .withExploration(model.program(), result);
+                .withExploration(model.program(), result);
         assertEquals(parseObject("""
             {"benchmarks":[{"bug":"record","strategy":"DFS","storeType":"EXACT","statesExplored":1,
               "wallTimeMs":7,"heapDeltaBytes":-3,"preemptionsUsed":null,"programKind":"SOURCE","verdict":"INCOMPLETE",
@@ -218,5 +287,4 @@ class ReportJsonContractTest {
                   "expansionPath":[{"sourceOffset":46,"iteration":0}]}}}],"soundness":true}
             """), parseObject(new ReportWriter(List.of(row), List.of(model)).writeJson()));
     }
-
 }

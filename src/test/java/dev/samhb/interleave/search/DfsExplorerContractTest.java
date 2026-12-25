@@ -1,6 +1,8 @@
 /** Literal DFS terminal evidence, callback ordering, state-budget boundaries and per-run isolation. */
 package dev.samhb.interleave.search;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import dev.samhb.interleave.core.Configuration;
 import dev.samhb.interleave.core.StepOutcome;
 import dev.samhb.interleave.format.SourceProgramLoader;
@@ -15,7 +17,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
-import static org.junit.jupiter.api.Assertions.*;
 
 class DfsExplorerContractTest {
     /** Every terminal branch reports its literal prefix and callback after the corresponding visits.
@@ -35,9 +36,14 @@ class DfsExplorerContractTest {
         assertEquals(visits, result.states().size());
         assertEquals(events, observer.events);
         assertEquals(List.of(terminal), observer.witnesses);
-        assertEquals(List.of(terminal), result.traces().stream().map(DfsExplorerContractTest::witness).toList());
-        new TraceReplayer().replay(model.program(), result.traces().getFirst(),
-            invariant != null ? invariant : (state, config) -> true);
+        assertEquals(
+                List.of(terminal),
+                result.traces().stream().map(DfsExplorerContractTest::witness).toList());
+        new TraceReplayer()
+                .replay(
+                        model.program(),
+                        result.traces().getFirst(),
+                        invariant != null ? invariant : (state, config) -> true);
     }
 
     /** A failure edge creates no successor, so an exhausted budget must stop before executing it.
@@ -48,21 +54,27 @@ class DfsExplorerContractTest {
     @ParameterizedTest
     @CsvSource({"-1, 0, 0", "0, 0, 0", "1, 1, 0", "2, 1, 1"})
     void budgetOverloadAndVisitorStopAtExactBoundary(long budget, long visits, int traceCount) {
-        var model = new SourceProgramLoader().load("program subject { shared int x = 0; thread 0 { atomic { x = 1 % 0; } } }");
+        var model = new SourceProgramLoader()
+                .load("program subject { shared int x = 0; thread 0 { atomic { x = 1 % 0; } } }");
         var explorer = new DfsExplorer();
         DfsResult direct = explorer.explore(model.program(), budget);
         var observer = new RecordingVisitor();
         DfsResult observed = explorer.explore(model.program(), null, null, observer, budget);
-        List<Witness> expected = traceCount == 0 ? List.of()
-            : List.of(new Witness(List.of(0), List.of(StepOutcome.ASSERTION_FAILED), TraceOutcome.VIOLATION));
+        List<Witness> expected = traceCount == 0
+                ? List.of()
+                : List.of(new Witness(List.of(0), List.of(StepOutcome.ASSERTION_FAILED), TraceOutcome.VIOLATION));
         for (DfsResult result : List.of(direct, observed)) {
             assertEquals(visits, result.statesExplored());
             assertEquals(visits, result.states().size());
-            assertEquals(expected, result.traces().stream().map(DfsExplorerContractTest::witness).toList());
+            assertEquals(
+                    expected,
+                    result.traces().stream()
+                            .map(DfsExplorerContractTest::witness)
+                            .toList());
         }
         assertEquals(expected, observer.witnesses);
-        List<String> events = visits == 0 ? List.of()
-            : traceCount == 0 ? List.of("state:0") : List.of("state:0", "trace:VIOLATION");
+        List<String> events =
+                visits == 0 ? List.of() : traceCount == 0 ? List.of("state:0") : List.of("state:0", "trace:VIOLATION");
         assertEquals(events, observer.events);
     }
 
@@ -81,14 +93,16 @@ class DfsExplorerContractTest {
         assertEquals(1, after.states().size());
         assertEquals(Set.of(9), values(after));
         assertEquals(List.of("state:9", "trace:COMPLETED"), secondObserver.events);
-        assertEquals(List.of(new Witness(List.of(), List.of(), TraceOutcome.COMPLETED)),
-            after.traces().stream().map(DfsExplorerContractTest::witness).toList());
+        assertEquals(
+                List.of(new Witness(List.of(), List.of(), TraceOutcome.COMPLETED)),
+                after.traces().stream().map(DfsExplorerContractTest::witness).toList());
         assertEquals(2, before.statesExplored());
         assertEquals(2, before.states().size());
         assertEquals(Set.of(0, 1), values(before));
         assertEquals(List.of("state:0", "state:1", "trace:COMPLETED"), firstObserver.events);
-        assertEquals(List.of(new Witness(List.of(0), List.of(StepOutcome.ADVANCED), TraceOutcome.COMPLETED)),
-            before.traces().stream().map(DfsExplorerContractTest::witness).toList());
+        assertEquals(
+                List.of(new Witness(List.of(0), List.of(StepOutcome.ADVANCED), TraceOutcome.COMPLETED)),
+                before.traces().stream().map(DfsExplorerContractTest::witness).toList());
     }
 
     /** Enumerates completion, property, step-failure, deadlock and cutoff paths with independent literal oracles.
@@ -96,21 +110,31 @@ class DfsExplorerContractTest {
      */
     private static Stream<Arguments> terminalCases() {
         return Stream.of(
-            Arguments.of("program subject { shared int x = 0; thread 0 { atomic { x = 1; } } }", 2L,
-                List.of("state:0", "state:1", "trace:COMPLETED"),
-                new Witness(List.of(0), List.of(StepOutcome.ADVANCED), TraceOutcome.COMPLETED)),
-            Arguments.of("program subject { shared int x = 0; thread 0 { atomic { x = 1; } } invariant always (x == 0); }", 2L,
-                List.of("state:0", "state:1", "trace:VIOLATION"),
-                new Witness(List.of(0), List.of(StepOutcome.ADVANCED), TraceOutcome.VIOLATION)),
-            Arguments.of("program subject { shared int x = 0; thread 0 { atomic { x = 7; x = 1 % 0; } } }", 1L,
-                List.of("state:0", "trace:VIOLATION"),
-                new Witness(List.of(0), List.of(StepOutcome.ASSERTION_FAILED), TraceOutcome.VIOLATION)),
-            Arguments.of("program subject { shared int x = 0; thread 0 { atomic when (false) { x = 1; } } }", 1L,
-                List.of("state:0", "trace:DEADLOCK"),
-                new Witness(List.of(), List.of(), TraceOutcome.DEADLOCK)),
-            Arguments.of("program subject { shared int x = 0; thread 0 { while (true) limit 0 {} } }", 1L,
-                List.of("state:0", "trace:INCOMPLETE"),
-                new Witness(List.of(), List.of(), TraceOutcome.INCOMPLETE)));
+                Arguments.of(
+                        "program subject { shared int x = 0; thread 0 { atomic { x = 1; } } }",
+                        2L,
+                        List.of("state:0", "state:1", "trace:COMPLETED"),
+                        new Witness(List.of(0), List.of(StepOutcome.ADVANCED), TraceOutcome.COMPLETED)),
+                Arguments.of(
+                        "program subject { shared int x = 0; thread 0 { atomic { x = 1; } } invariant always (x == 0); }",
+                        2L,
+                        List.of("state:0", "state:1", "trace:VIOLATION"),
+                        new Witness(List.of(0), List.of(StepOutcome.ADVANCED), TraceOutcome.VIOLATION)),
+                Arguments.of(
+                        "program subject { shared int x = 0; thread 0 { atomic { x = 7; x = 1 % 0; } } }",
+                        1L,
+                        List.of("state:0", "trace:VIOLATION"),
+                        new Witness(List.of(0), List.of(StepOutcome.ASSERTION_FAILED), TraceOutcome.VIOLATION)),
+                Arguments.of(
+                        "program subject { shared int x = 0; thread 0 { atomic when (false) { x = 1; } } }",
+                        1L,
+                        List.of("state:0", "trace:DEADLOCK"),
+                        new Witness(List.of(), List.of(), TraceOutcome.DEADLOCK)),
+                Arguments.of(
+                        "program subject { shared int x = 0; thread 0 { while (true) limit 0 {} } }",
+                        1L,
+                        List.of("state:0", "trace:INCOMPLETE"),
+                        new Witness(List.of(), List.of(), TraceOutcome.INCOMPLETE)));
     }
 
     /** Captures public trace values without relying on object identity or explorer-generated expected data.
@@ -126,8 +150,9 @@ class DfsExplorerContractTest {
      * @return observed shared values in its visited configurations
      */
     private static Set<Integer> values(DfsResult result) {
-        return result.states().values().stream().map(config -> ((DynamicState) config.state()).getInt("x"))
-            .collect(Collectors.toSet());
+        return result.states().values().stream()
+                .map(config -> ((DynamicState) config.state()).getInt("x"))
+                .collect(Collectors.toSet());
     }
 
     /** Independent terminal evidence shape.
@@ -147,14 +172,16 @@ class DfsExplorerContractTest {
         /** Captures the current shared value at every newly visited configuration.
          * @param config visited source configuration
          */
-        @Override public void onStateVisited(Configuration config) {
+        @Override
+        public void onStateVisited(Configuration config) {
             events.add("state:" + ((DynamicState) config.state()).getInt("x"));
         }
 
         /** Captures terminal notification ordering and literal evidence values.
          * @param trace newly recorded trace
          */
-        @Override public void onTraceCreated(Trace trace) {
+        @Override
+        public void onTraceCreated(Trace trace) {
             events.add("trace:" + trace.outcome());
             witnesses.add(witness(trace));
         }

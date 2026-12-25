@@ -16,7 +16,7 @@ public final class PairState implements SharedState {
     /** Observed high. */
     private int observedHigh; // what T1 observed
     /** Observed low. */
-    private int observedLow;  // what T1 observed
+    private int observedLow; // what T1 observed
     /** Has observation. */
     private boolean hasObservation; // whether T1 has performed the read
 
@@ -167,9 +167,12 @@ public final class PairState implements SharedState {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof PairState that)) return false;
-        return high == that.high && low == that.low && control == that.control
-            && observedHigh == that.observedHigh && observedLow == that.observedLow
-            && hasObservation == that.hasObservation;
+        return high == that.high
+                && low == that.low
+                && control == that.control
+                && observedHigh == that.observedHigh
+                && observedLow == that.observedLow
+                && hasObservation == that.hasObservation;
     }
 
     /** {@inheritDoc} */
@@ -181,7 +184,8 @@ public final class PairState implements SharedState {
     /** {@inheritDoc} */
     @Override
     public String toString() {
-        return String.format("PairState{high=%d, low=%d, control=%b, observedHigh=%d, observedLow=%d, hasObservation=%b}",
-            high, low, control, observedHigh, observedLow, hasObservation);
+        return String.format(
+                "PairState{high=%d, low=%d, control=%b, observedHigh=%d, observedLow=%d, hasObservation=%b}",
+                high, low, control, observedHigh, observedLow, hasObservation);
     }
 }
