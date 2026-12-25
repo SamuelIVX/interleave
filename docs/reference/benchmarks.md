@@ -1,6 +1,6 @@
 # Benchmarks & Search Tradeoffs
 
-> **Note:** The table below is a **historical baseline** recorded on 2026-09-29 (before property-aware 13.08 reduction and the bytecode heap/DPOR profiles). A refreshed, multi-actor scaling table with JFR attribution is scheduled under `F03`/`D6` in the roadmap.
+> **Note:** The table below is a **historical baseline** recorded on 2026-09-29 (before property-aware 13.08 reduction and the bytecode heap/DPOR profiles). Further measurements and a ranked cost report are queued under [F03](../plans/bytecode-follow-ups.md).
 
 ## Historical Corpus Results (2026-09-29)
 
@@ -21,17 +21,21 @@ Exact store state counts; CBS runs at `K=2`.
 ## Search Mode Tradeoffs
 
 ### Bitstate (`--store bitstate`)
+
 - Bloom-filter visited set: **O(m)** bits vs **O(n)** exact state keys.
-- False positives can suppress unseen states (absence verdicts are `APPROXIMATE_PASS`, never `PASS`); false negatives cannot occur.
+- False positives can suppress unseen states; false negatives cannot occur.
+- **Verdicts:** source models, checked symmetry, and CBS bitstate runs emit `APPROXIMATE_PASS`. Legacy built-in bitstate `DFS`, `STATIC_POR`, and `DPOR` runs (without symmetry) retain `PASS` by design, but are still approximate and **not** exhaustive proofs.
 - Reports include bit density and estimated false-positive rate.
 - Defaults: `--bitstate-size 1000003 --bitstate-k 4`.
 
 ### Context-Bounded Search (`--strategy CONTEXT_BOUNDED --max-preemptions K`)
+
 - Counts only **preemptive** context switches away from a still-enabled thread (forced switches after block/exit are free).
 - Deduplicates states by `(config, lastThreadId)` with minimum cost, so CBS can visit *more* configurations than plain DFS at `K=2`.
 - CLI enforces `--store exact` when `K > 2` (or with `--iterative-deepening` above `K=2`).
 
 ### Bytecode Profile Measurements
+
 See individual measurement ledgers under [`docs/measurements/`](../measurements/):
 - [94B — reference vs batched execution](../measurements/94B-bytecode-concurrency.md)
 - [95 — heap & sharedness costs](../measurements/95-bytecode-heap.md)

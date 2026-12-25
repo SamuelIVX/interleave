@@ -3,6 +3,7 @@
 Navigation map for `docs/`, separating **user guidance** from **immutable engineering records** and **planning documents**.
 
 ## 1. User Guides & Examples
+
 Start here when writing or running models:
 - [Project README](../README.md) — overview, support matrix, and quickstarts
 - [Bytecode examples](../examples/bytecode/README.md) — compiled Java 17–26 models (`LostUpdate`, `TwoLockDeadlock`, `WidePrimitives`, `HeapPublication`, `ResourceCleanup`, `CoreLibrary`, `AtomicCounter`)
@@ -12,6 +13,7 @@ Start here when writing or running models:
 - [Static trace visualizer](visualizer.html) — zero-build HTML/CSS/JS trace viewer (`docs/visualizer-normalize-check.mjs`, `docs/visualizer-e2e.mjs`)
 
 ## 2. Reference & Active Contracts
+
 Canonical definitions of semantics, formats, and vocabulary:
 - [Domain vocabulary (`CONTEXT.md`)](../CONTEXT.md) — actors, scheduling transitions, instruction fuel, cutoffs, sharedness history, strategy products
 - [JSON & `.ilv` format reference](reference/json-formats.md) — typed/declarative schemas, 19 step types, `.ilv` limits
@@ -22,11 +24,13 @@ Canonical definitions of semantics, formats, and vocabulary:
 - [Resource prefix contract](plans/resource-prefix-contract.md) — `MAX_STATES`/`MAX_TIME` captured execution prefixes
 
 ## 3. Immutable Engineering Records
+
 Historical specifications and measurement ledgers — **do not delete or rewrite history**:
 - [`docs/specs/active/`](specs/active/) — 174 Markdown specification files + 1 mutation-evidence JSON (`test-quality-mutations.json`) covering Specs 01–136
 - [`docs/measurements/`](measurements/) — 80 per-phase verification, JPF compatibility, and mutation-hardening ledgers (including `mutation-hardening-inventory.csv`)
 
 ## 4. Plans & Roadmaps
+
 | Document | Lifecycle | Purpose |
 |---|---|---|
 | [bytecode-follow-ups.md](plans/bytecode-follow-ups.md) | **Active** | Consolidated `F01–F16` bytecode queue |

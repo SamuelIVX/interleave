@@ -15,9 +15,9 @@ Built toward an **eventual real-Java checker** — target bytecode is parsed via
 | **Static POR** | Yes (opt-in observations) | Yes | Not yet |
 | **DPOR** | Yes | Yes | Restricted (forward `int`/`boolean` + static fields; conservative DFS fallback otherwise) |
 | **Thread symmetry reduction** | Certified declarative JSON | Yes (exact & bitstate) | Not yet |
-| **Bitstate (approximate)** | Yes (`APPROXIMATE_PASS`) | Yes | Yes (one run-owned filter) |
-| **Strict trace replay & viewer** | Yes | Yes | Yes (artifact-bound SC5/SC6) |
-| **Key limits today** | 5 typed state types / sandboxed DSL | 8 threads, 64 actions/thread, bounded `while` | Fixed actors (≤8), no `<clinit>` / `wait`/`notify` / `Thread.*` / `java.util.concurrent`, `javac` 17–26 only, no weak memory (JMM) |
+| **Bitstate (approximate)** | Yes (`PASS` on legacy DFS/POR/DPOR; `APPROXIMATE_PASS` on CBS/declarative symmetry) | Yes (`APPROXIMATE_PASS`) | Yes (`APPROXIMATE_PASS`, one run-owned filter) |
+| **Trace replay & viewer** | Step-outcome replay (does not verify terminal verdict or disabled choices) | Source replay & viewer | Strict artifact-bound replay (SC5/SC6) |
+| **Key limits today** | 5 typed state types / sandboxed DSL | 8 threads, 64 actions/thread, bounded `while` | Fixed actors (≤8), no `<clinit>` / `wait`/`notify` / `Thread.*`, no `java.util.concurrent` outside narrow `AtomicInteger`/`AtomicBoolean`/`AtomicReference`, `javac` 17–26 only, no weak memory (JMM) |
 
 See [docs/plans/bytecode-contract.md](docs/plans/bytecode-contract.md) for the full released bytecode profile and exclusions.
 
@@ -98,7 +98,7 @@ if (result.hasViolation()) {
 }
 ```
 
-Use JSON (`toJson()` / `fromJson()`) for portable artifacts — native Java object streams (`Serializable`) are build-specific.
+Use JSON for portable artifacts — native Java object streams (`Serializable`) are build-specific. `TraceRecord.fromJson()` imports **bytecode** trace records only (not source traces); `TestResult` exposes `toJson()` for export but has no matching `fromJson()`.
 
 ---
 

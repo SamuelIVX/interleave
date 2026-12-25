@@ -46,7 +46,9 @@ elif mode == "exact_deadlock":
 elif mode == "ilv_pass":
     exact = [r for r in rows if r.get("storeType") == "EXACT"]
     bitstate = [r for r in rows if r.get("storeType") == "BITSTATE"]
-    if not exact or any(r.get("verdict") != "PASS" for r in exact):
+    if not exact or not bitstate:
+        sys.exit(f"{label}: expected both EXACT and BITSTATE rows, got exact={len(exact)} bitstate={len(bitstate)}")
+    if any(r.get("verdict") != "PASS" for r in exact):
         sys.exit(f"{label}: expected all EXACT rows to be PASS, got {exact!r}")
     if any(r.get("verdict") != "APPROXIMATE_PASS" for r in bitstate):
         sys.exit(f"{label}: expected all BITSTATE rows to be APPROXIMATE_PASS, got {bitstate!r}")
@@ -76,16 +78,16 @@ echo "==> [3/4] .ilv source quickstart (atomic-increment.ilv)"
 check_json_file "atomic-increment.ilv" "ilv_pass" "$TMP_DIR/ilv.json"
 
 echo "==> [4/4] Bytecode quickstarts (LostUpdate + TwoLockDeadlock)"
-rm -rf build/bytecode-examples
-mkdir -p build/bytecode-examples
-javac --release 17 -g -cp "$JAR" -d build/bytecode-examples \
+CLASSES_DIR="$TMP_DIR/bytecode-examples"
+mkdir -p "$CLASSES_DIR"
+javac --release 17 -g -cp "$JAR" -d "$CLASSES_DIR" \
   examples/bytecode/LostUpdate.java \
   examples/bytecode/TwoLockDeadlock.java
 
-./gradlew "${GRADLE_FLAGS[@]}" -q run --args='--bytecode examples.bytecode.LostUpdate --class-path build/bytecode-examples --strategy DFS --store exact --json' > "$TMP_DIR/bytecode-lost.json"
+./gradlew "${GRADLE_FLAGS[@]}" -q run --args="--bytecode examples.bytecode.LostUpdate --class-path $CLASSES_DIR --strategy DFS --store exact --json" > "$TMP_DIR/bytecode-lost.json"
 check_json_file "examples.bytecode.LostUpdate" "exact_violation" "$TMP_DIR/bytecode-lost.json"
 
-./gradlew "${GRADLE_FLAGS[@]}" -q run --args='--bytecode examples.bytecode.TwoLockDeadlock --class-path build/bytecode-examples --strategy DFS --store exact --json' > "$TMP_DIR/bytecode-deadlock.json"
+./gradlew "${GRADLE_FLAGS[@]}" -q run --args="--bytecode examples.bytecode.TwoLockDeadlock --class-path $CLASSES_DIR --strategy DFS --store exact --json" > "$TMP_DIR/bytecode-deadlock.json"
 check_json_file "examples.bytecode.TwoLockDeadlock" "exact_deadlock" "$TMP_DIR/bytecode-deadlock.json"
 
 echo "Smoke quickstarts OK"
