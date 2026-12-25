@@ -35,9 +35,12 @@ jobs:
 
           errors = []
 
-          # 1. No broken relative Markdown links
+          # 1. No broken relative Markdown links (skip fenced/inline code; resolve reference defs)
           md_files = subprocess.check_output(["git", "ls-files", "*.md"], text=True).splitlines()
-          link_re = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+          inline_link_re = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+          ref_def_re = re.compile(r"^\s{0,3}\[([^\]]+)\]:\s*(\S+)")
+          ref_use_re = re.compile(r"\[([^\]]+)\]\[([^\]]*)\]")
+          fence_re = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 
           def extract_target(raw):
               raw = raw.strip()
@@ -48,16 +51,59 @@ jobs:
                   dest = raw.split(None, 1)[0] if raw else ""
               return dest.split("#", 1)[0]
 
+          def strip_inline_code(line):
+              out, i, n = [], 0, len(line)
+              while i < n:
+                  if line[i] == "`":
+                      j = i
+                      while j < n and line[j] == "`":
+                          j += 1
+                      tick = line[i:j]
+                      end = line.find(tick, j)
+                      if end != -1:
+                          i = end + len(tick)
+                          continue
+                  out.append(line[i])
+                  i += 1
+              return "".join(out)
+
+          def collect_targets(text):
+              targets, refs, uses = [], {}, []
+              fence_char, fence_len = None, 0
+              for lineno, raw_line in enumerate(text.splitlines(), 1):
+                  fm = fence_re.match(raw_line)
+                  if fm:
+                      marker = fm.group(1)
+                      if fence_char is None:
+                          fence_char, fence_len = marker[0], len(marker)
+                      elif marker[0] == fence_char and len(marker) >= fence_len and not raw_line[fm.end():].strip():
+                          fence_char, fence_len = None, 0
+                      continue
+                  if fence_char is not None:
+                      continue
+                  def_m = ref_def_re.match(raw_line)
+                  if def_m:
+                      refs[def_m.group(1).strip().lower()] = extract_target(def_m.group(2))
+                      continue
+                  line = strip_inline_code(raw_line)
+                  for m in inline_link_re.finditer(line):
+                      targets.append((lineno, extract_target(m.group(1))))
+                  for m in ref_use_re.finditer(line):
+                      label = (m.group(2) or m.group(1)).strip().lower()
+                      uses.append((lineno, label))
+              for lineno, label in uses:
+                  if label in refs:
+                      targets.append((lineno, refs[label]))
+              return targets
+
           for f in md_files:
               with open(f, encoding="utf-8", errors="replace") as fh:
-                  for i, line in enumerate(fh, 1):
-                      for m in link_re.finditer(line):
-                          target = extract_target(m.group(1))
-                          if not target or target.startswith(("http://", "https://", "mailto:", "file://")):
-                              continue
-                          resolved = os.path.normpath(os.path.join(os.path.dirname(f), target))
-                          if not os.path.exists(resolved):
-                              errors.append(f"broken link: {f}:{i} -> {target}")
+                  for i, target in collect_targets(fh.read()):
+                      if not target or target.startswith(("http://", "https://", "mailto:", "file://")):
+                          continue
+                      resolved = os.path.normpath(os.path.join(os.path.dirname(f), target))
+                      if not os.path.exists(resolved):
+                          errors.append(f"broken link: {f}:{i} -> {target}")
 
           # 2. No committed stray binaries (allow only gradle-wrapper.jar)
           allowed_binaries = {"gradle/wrapper/gradle-wrapper.jar"}
