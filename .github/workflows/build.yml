@@ -137,8 +137,50 @@ jobs:
           print(f"Hygiene OK ({len(md_files)} markdown files checked)")
           PY
 
+  changes:
+    name: Detect relevant changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Classify changed files
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ] || [ -z "$BASE_SHA" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          if [ -z "$changed" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          code=false
+          while IFS= read -r file; do
+            case "$file" in
+              *.md|LICENSE|.gitignore|.github/ISSUE_TEMPLATE/*) ;;
+              *) code=true; break ;;
+            esac
+          done <<< "$changed"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Detected code=$code"
+
   visualizer:
     name: Visualizer compatibility
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     # Includes cold browser/OS setup and Java report generation before browser assertions.
     timeout-minutes: 15
@@ -189,6 +231,8 @@ jobs:
 
   build:
     name: Build
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -226,6 +270,8 @@ jobs:
     # reviewer reading the checks list would otherwise assume the gate covers one class.
     # Not a required status check (main has no branch protection), so renaming breaks nothing.
     name: Mutation
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -287,8 +333,8 @@ jobs:
 
   affected:
     name: Affected mutation (paired or explicit profile transition)
-    needs: [build, mutation]
-    if: github.event_name == 'pull_request'
+    needs: [changes, build, mutation]
+    if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
     uses: ./.github/workflows/affected-mutation.yml
     with:
       base: ${{ github.event.pull_request.base.sha }}

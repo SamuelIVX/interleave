@@ -176,7 +176,7 @@ This project is spec-driven: each spec defines requirements, tests, design, cons
 
 Specs: [`docs/specs/active`](docs/specs/active)
 
-Specs 1–7 were the original 7-spec foundation. The repository now spans 175 spec files, including Specs 8–10 (corpus mining, JSON DSL core, and invariants), Spec 11 ([`11-context-bounded`](docs/specs/active/11-context-bounded/README.md)) for CBS, Spec 12 ([`12-mutation-hardening`](docs/specs/active/12-mutation-hardening/README.md)) for PIT hardening and the assertion-backed ratchet, Spec 13 ([`13-deferred-debt`](docs/specs/active/13-deferred-debt/README.md)) for deferred debt closure, Spec 16 for `.ilv` source models, Specs 75–93 for symmetry reduction, and Specs 94A–136 for bounded bytecode checking and mutation/CLI hardening.
+Specs 1–7 were the original 7-spec foundation. The repository now spans 174 Markdown spec files and one JSON mutation-evidence file under `docs/specs/active`, including Specs 8–10 (corpus mining, JSON DSL core, and invariants), Spec 11 ([`11-context-bounded`](docs/specs/active/11-context-bounded/README.md)) for CBS, Spec 12 ([`12-mutation-hardening`](docs/specs/active/12-mutation-hardening/README.md)) for PIT hardening and the assertion-backed ratchet, Spec 13 ([`13-deferred-debt`](docs/specs/active/13-deferred-debt/README.md)) for deferred debt closure, Spec 16 for `.ilv` source models, Specs 75–93 for symmetry reduction, and Specs 94A–136 for bounded bytecode checking and mutation/CLI hardening.
 
 The historical verification recorded in [13.10](docs/specs/active/13-deferred-debt/10-parallel-ci-and-documentation.md)
 passes 526 tests and PIT at 255/268, with zero timeout or execution-error statuses. PR #45’s final
