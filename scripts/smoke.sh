@@ -11,14 +11,19 @@ if [ "${CI:-}" != "true" ]; then
   GRADLE_FLAGS+=(--max-workers=1 -PpitestThreads=1)
 fi
 
-check_json() {
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+check_json_file() {
   local label="$1"
   local mode="$2"
-  local payload="$3"
-  python3 - "$label" "$mode" "$payload" <<'PY'
+  local path="$3"
+  python3 - "$label" "$mode" "$path" <<'PY'
 import json, sys
 
-label, mode, raw = sys.argv[1], sys.argv[2], sys.argv[3]
+label, mode, path = sys.argv[1], sys.argv[2], sys.argv[3]
+with open(path, encoding="utf-8") as fh:
+    raw = fh.read()
 data = json.loads(raw)
 if data.get("soundness") is not True:
     sys.exit(f"{label}: expected soundness=true, got {data.get('soundness')!r}")
@@ -63,12 +68,12 @@ fi
 echo "Using jar: $JAR"
 
 echo "==> [2/4] Built-in corpus quickstart (lost-update)"
-out_builtin="$(./gradlew "${GRADLE_FLAGS[@]}" -q run --args='lost-update --strategy DFS --store exact --json')"
-check_json "lost-update" "exact_violation" "$out_builtin"
+./gradlew "${GRADLE_FLAGS[@]}" -q run --args='lost-update --strategy DFS --store exact --json' > "$TMP_DIR/lost-update.json"
+check_json_file "lost-update" "exact_violation" "$TMP_DIR/lost-update.json"
 
 echo "==> [3/4] .ilv source quickstart (atomic-increment.ilv)"
-out_ilv="$(./gradlew "${GRADLE_FLAGS[@]}" -q run --args='--source examples/programs/atomic-increment.ilv --json')"
-check_json "atomic-increment.ilv" "ilv_pass" "$out_ilv"
+./gradlew "${GRADLE_FLAGS[@]}" -q run --args='--source examples/programs/atomic-increment.ilv --json' > "$TMP_DIR/ilv.json"
+check_json_file "atomic-increment.ilv" "ilv_pass" "$TMP_DIR/ilv.json"
 
 echo "==> [4/4] Bytecode quickstarts (LostUpdate + TwoLockDeadlock)"
 rm -rf build/bytecode-examples
@@ -77,10 +82,10 @@ javac --release 17 -g -cp "$JAR" -d build/bytecode-examples \
   examples/bytecode/LostUpdate.java \
   examples/bytecode/TwoLockDeadlock.java
 
-out_lost="$(./gradlew "${GRADLE_FLAGS[@]}" -q run --args='--bytecode examples.bytecode.LostUpdate --class-path build/bytecode-examples --strategy DFS --store exact --json')"
-check_json "examples.bytecode.LostUpdate" "exact_violation" "$out_lost"
+./gradlew "${GRADLE_FLAGS[@]}" -q run --args='--bytecode examples.bytecode.LostUpdate --class-path build/bytecode-examples --strategy DFS --store exact --json' > "$TMP_DIR/bytecode-lost.json"
+check_json_file "examples.bytecode.LostUpdate" "exact_violation" "$TMP_DIR/bytecode-lost.json"
 
-out_deadlock="$(./gradlew "${GRADLE_FLAGS[@]}" -q run --args='--bytecode examples.bytecode.TwoLockDeadlock --class-path build/bytecode-examples --strategy DFS --store exact --json')"
-check_json "examples.bytecode.TwoLockDeadlock" "exact_deadlock" "$out_deadlock"
+./gradlew "${GRADLE_FLAGS[@]}" -q run --args='--bytecode examples.bytecode.TwoLockDeadlock --class-path build/bytecode-examples --strategy DFS --store exact --json' > "$TMP_DIR/bytecode-deadlock.json"
+check_json_file "examples.bytecode.TwoLockDeadlock" "exact_deadlock" "$TMP_DIR/bytecode-deadlock.json"
 
 echo "Smoke quickstarts OK"
