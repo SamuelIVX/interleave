@@ -40,6 +40,8 @@ Historical specifications and measurement ledgers — **do not delete or rewrite
 |---|---|---|
 | [bytecode-follow-ups.md](plans/bytecode-follow-ups.md) | **Active** | Consolidated `F01–F16` bytecode queue |
 | [future-work.md](plans/future-work.md) | **Active** | High-level roadmap & parked items |
+| [adr-juc-synchronizers.md](plans/adr-juc-synchronizers.md) | **Accepted ADR** | `java.util.concurrent` locks/synchronizers deferred until after `E1`/`F08`/`D3` |
+| [adr-progress-properties.md](plans/adr-progress-properties.md) | **Accepted ADR** | Livelock, starvation & liveness explicit non-goal (`9-F8` / `F16`) |
 | [viz-security-hardening.md](plans/viz-security-hardening.md) | Reference / Active | Security posture for static trace viewer |
 | [post-task10-follow-ups.md](plans/post-task10-follow-ups.md) | Historical (complete) | Post-#10 bundles A–L2 (merged) |
 | [bytecode-specification-review.md](plans/bytecode-specification-review.md) | Historical record | Authoring review for Specs 94A–101 |
