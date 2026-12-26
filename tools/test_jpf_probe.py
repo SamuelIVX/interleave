@@ -200,6 +200,27 @@ search finished: synthetic
         with self.assertRaises(ValueError):
             probe.normalize_interleave('lost-update', dict(data, limitExceeded=True))
 
+    def test_expanded_comparisons_table_matches_fixtures(self):
+        """Every registered comparison fixture has Fixture.java and JpfMain.java and normalizes cleanly."""
+        self.assertEqual(12, len(probe.COMPARISONS))
+        comp_root = probe.INPUTS / 'comparison'
+        actual_dirs = sorted(p.name for p in comp_root.iterdir() if p.is_dir())
+        self.assertEqual(sorted(probe.COMPARISONS.keys()), actual_dirs)
+        for name in probe.COMPARISONS:
+            self.assertTrue((comp_root / name / 'Fixture.java').is_file(), name)
+            self.assertTrue((comp_root / name / 'JpfMain.java').is_file(), name)
+        guarded_jpf = 'NORMALIZED:FINAL:2\nsearch: maxDepth=64,constraints=0\nsearch finished: synthetic\n'
+        self.assertEqual(probe.expected_observation('guarded-increment'),
+                         probe.normalize_jpf('guarded-increment', guarded_jpf))
+        with self.assertRaises(ValueError):
+            probe.normalize_jpf('guarded-increment',
+                                guarded_jpf + 'error #1: gov.nasa.jpf.vm.NoUncaughtExceptionsProperty "boom"\n')
+        arr_jpf = ('NORMALIZED:FINAL:2\nNORMALIZED:FINAL:1\n'
+                   'error #1: gov.nasa.jpf.vm.NoUncaughtExceptionsProperty "java.lang.AssertionError: array-slot-race"\n'
+                   'search: maxDepth=64,constraints=0\nsearch finished: synthetic\n')
+        self.assertEqual(probe.expected_observation('array-slot-race'),
+                         probe.normalize_jpf('array-slot-race', arr_jpf))
+
 
 if __name__ == '__main__':
     unittest.main()

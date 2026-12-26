@@ -363,7 +363,7 @@ pitest {
     // Re-run any surprising survivor before believing it.
     //
     // Fuller write-up, including the status-by-status kill classes and the accounting rule, is
-    // `docs/specs/active/12-mutation-hardening/06-mutation-ratchet.md` -- six statuses score as
+    // `docs/specs/archive/02-hardening-and-debt/12-mutation-hardening/06-mutation-ratchet.md` -- six statuses score as
     // detected and only one of them is an assertion. Spec 12.06 landed that gate: the
     // `mutationRatchet` task below counts every non-KILLED status as a survivor and fails on
     // TIMED_OUT, MEMORY_ERROR, NON_VIABLE and RUN_ERROR.

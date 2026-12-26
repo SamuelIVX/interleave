@@ -1,0 +1,32 @@
+/** JPF-only thread adapter; excludes startup/join/printing from normalized actor outcomes. */
+public class JpfMain {
+    static class Actor0 extends Thread {
+        final Fixture fixture;
+        /** Binds the first fixed actor. @param f shared fixture */
+        Actor0(Fixture f) { super("actor0"); fixture = f; }
+        /** Invokes the corresponding shared actor body. */
+        public void run() { fixture.first(); }
+    }
+    static class Actor1 extends Thread {
+        final Fixture fixture;
+        /** Binds the second fixed actor. @param f shared fixture */
+        Actor1(Fixture f) { super("actor1"); fixture = f; }
+        /** Invokes the corresponding shared actor body. */
+        public void run() { fixture.second(); }
+    }
+    /**
+     * Runs JPF-only thread startup and joins, printing completion when no deadlock occurs.
+     *
+     * @param args unused arguments
+     * @throws InterruptedException if joining an actor thread is interrupted
+     */
+    public static void main(String[] args) throws InterruptedException {
+        Fixture fixture = new Fixture();
+        Thread first = new Actor0(fixture), second = new Actor1(fixture);
+        first.start();
+        second.start();
+        first.join();
+        second.join();
+        System.out.println("NORMALIZED:COMPLETED");
+    }
+}

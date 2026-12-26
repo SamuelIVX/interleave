@@ -31,7 +31,7 @@ Canonical definitions of semantics, formats, and vocabulary:
 ## 3. Immutable Engineering Records
 
 Historical specifications and measurement ledgers — **do not delete or rewrite history**:
-- [`docs/specs/`](specs/README.md) — [`active/`](specs/active/) for draft/in-progress specs; [`archive/`](specs/archive/) for completed Specs 01–136 (174 archived Markdown specs + `test-quality-mutations.json`)
+- [`docs/specs/`](specs/README.md) — [`active/`](specs/active/) for draft/in-progress specs; [`archive/`](specs/archive/) for completed Specs 01–137 (175 archived Markdown specs + `test-quality-mutations.json`)
 - [`docs/measurements/`](measurements/README.md) — 80 per-phase verification, JPF compatibility, and mutation-hardening ledgers (including `mutation-hardening-inventory.csv`)
 - [`tools/`](../tools/README.md) — CI-first mutation tooling, JPF differential probe harness, and Python unit tests
 
@@ -43,7 +43,8 @@ Historical specifications and measurement ledgers — **do not delete or rewrite
 | [future-work.md](plans/future-work.md) | **Active** | High-level roadmap & parked items |
 | [adr-juc-synchronizers.md](plans/adr-juc-synchronizers.md) | **Accepted ADR** | `java.util.concurrent` locks/synchronizers deferred until after `E1`/`F08`/`D3` |
 | [adr-progress-properties.md](plans/adr-progress-properties.md) | **Accepted ADR** | Livelock, starvation & liveness explicit non-goal (`9-F8` / `F16`) |
-| [137-bytecode-clinit-allowlist.md](specs/active/137-bytecode-clinit-allowlist.md) | **Draft spec** | Conservative side-effect-free `<clinit>` allowlist (`E1` / `F06` stage 1) |
+| [jpf-comparison-protocol.md](plans/jpf-comparison-protocol.md) | **Active** | 12-model JPF differential comparison protocol (`D2`) |
+| [137-bytecode-clinit-allowlist.md](specs/archive/06-bytecode-hardening/137-bytecode-clinit-allowlist.md) | **Shipped (PR #210)** | Conservative side-effect-free `<clinit>` allowlist (`E1` / `F06` stage 1) |
 | [viz-security-hardening.md](plans/viz-security-hardening.md) | Reference / Active | Security posture for static trace viewer |
 | [post-task10-follow-ups.md](plans/post-task10-follow-ups.md) | Historical (complete) | Post-#10 bundles A–L2 (merged) |
 | [bytecode-specification-review.md](plans/bytecode-specification-review.md) | Historical record | Authoring review for Specs 94A–101 |
