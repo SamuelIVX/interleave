@@ -31,7 +31,7 @@ Canonical definitions of semantics, formats, and vocabulary:
 ## 3. Immutable Engineering Records
 
 Historical specifications and measurement ledgers — **do not delete or rewrite history**:
-- [`docs/specs/active/`](specs/active/) — 174 Markdown specification files + 1 mutation-evidence JSON (`test-quality-mutations.json`) covering Specs 01–136
+- [`docs/specs/`](specs/README.md) — [`active/`](specs/active/) for draft/in-progress specs; [`archive/`](specs/archive/) for completed Specs 01–136 (174 archived Markdown specs + `test-quality-mutations.json`)
 - [`docs/measurements/`](measurements/) — 80 per-phase verification, JPF compatibility, and mutation-hardening ledgers (including `mutation-hardening-inventory.csv`)
 
 ## 4. Plans & Roadmaps

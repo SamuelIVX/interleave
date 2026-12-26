@@ -6,7 +6,7 @@
 Fresh main baseline `9a5adb9` and final B4 implementation use the same compiler/instruction targets,
 operators and target tests. Final raw outcomes are compiler **859/910 K + 29 S + 22 NC** and
 instruction **210/214 K + 4 S**, zero resource/run errors. Dispositions do not count as kills.
-See [Spec 82](../specs/active/82-guarded-nested-atomics.md) for execution/admission contracts and commands.
+See [Spec 82](../specs/archive/04-symmetry-and-prefixes/82-guarded-nested-atomics.md) for execution/admission contracts and commands.
 
 ## Population and lineage
 

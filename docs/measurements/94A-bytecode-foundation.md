@@ -4,7 +4,7 @@
 ## Scope and baseline
 
 94A implements the internal loader/owned-state/instruction seams in
-[Spec94A](../specs/active/94A-bytecode-foundation.md) under the
+[Spec94A](../specs/archive/05-bytecode-profile/94A-bytecode-foundation.md) under the
 [shared contract](../plans/bytecode-contract.md). All production types remain package-private.
 Protocol annotations exist only in tests. There is no bytecode runner, CLI selector, concurrent
 search, check execution, public witness/replay/report or viewer support in this milestone.

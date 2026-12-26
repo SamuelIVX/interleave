@@ -1,7 +1,7 @@
 <!-- Exact mutation probes and independent membership enumeration. -->
 # CLI and runner evidence
 
-[Spec 135](../specs/active/135-cli-runner-boundaries.md) starts at merged
+[Spec 135](../specs/archive/06-bytecode-hardening/135-cli-runner-boundaries.md) starts at merged
 PR #198 (`39309f3`). Its [validated candidate](https://github.com/SamuelIVX/interleave/actions/runs/50973957980)
 recorded 9,762 kills, 152 survivors and 36 uncovered identities. It already
 caught the true return in `BytecodeRuntime.lambda$run$2` at index 21 through

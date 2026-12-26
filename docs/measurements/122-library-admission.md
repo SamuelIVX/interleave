@@ -1,7 +1,7 @@
 <!-- Scoped comparison and dispositions for the first library analysis bundle. -->
 # Library ownership and escape evidence
 
-[Spec 122](../specs/active/122-library-admission.md) starts from merged PR #185
+[Spec 122](../specs/archive/06-bytecode-hardening/122-library-admission.md) starts from merged PR #185
 at `7024afb128c0f97c14093e5b5d2188cb5943585f`. BytecodeLibraryAnalysis matches
 the original census source at `7a5316bb900af804862df3d9349ba343c8e17547`.
 All 71 survivors and 14 uncovered identities still had those statuses on main.

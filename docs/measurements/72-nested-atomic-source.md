@@ -85,7 +85,7 @@ No repeat CLI or mutation run for this documentation-only closeout.
 ## Retained block residual mapping
 
 All entries below are raw SURVIVED under NonVoidMethodCallMutator in block `(ZI)List`.
-The [Spec 56 staging arguments](../specs/active/56-source-block-contracts.md) and
+The [Spec 56 staging arguments](../specs/archive/03-source-dsl-and-contracts/56-source-block-contracts.md) and
 [Spec 71 CALL-path argument](71-source-helpers.md) still apply to validated source and single
 mutants; flattening inner atomic syntax introduces no new private node variant.
 

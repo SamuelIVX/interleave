@@ -9,7 +9,7 @@ without invoking their callbacks. Only absent or compiler-built shared SourcePro
 Nested tid reads exclude an owner from grouping, including unused branches, array indices and
 assertions. Correctly bound non-grouped owners remain fixed and may observe their own tid.
 
-[Spec 76](../specs/active/76-source-symmetry-exact-search.md) states the initial-state, transition,
+[Spec 76](../specs/archive/04-symmetry-and-prefixes/76-source-symmetry-exact-search.md) states the initial-state, transition,
 property, termination/deadlock and representative-witness argument. It applies to supported pure
 source semantics, not arbitrary callbacks, reduced-strategy composition or a machine-checked proof.
 A checked explorer privately owns its orbit store and fresh DFS; callers cannot certify one

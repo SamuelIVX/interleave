@@ -1,7 +1,7 @@
 <!-- Group 7 bytecode search evidence on merged PR 190. -->
 # Bytecode search boundaries
 
-[Spec 127](../specs/active/127-bytecode-search.md) covers 138 historical
+[Spec 127](../specs/archive/06-bytecode-hardening/127-bytecode-search.md) covers 138 historical
 Group 7 identities. The four production sources are unchanged between
 the original `7a5316b` census and merged PR #190 at
 `da20d365721276fa550bba02c254fc281ef14725`.

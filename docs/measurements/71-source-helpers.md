@@ -82,7 +82,7 @@ and /private/tmp/interleave-helpers-default-final.xml.
 
 ## Retained residuals and applicability
 
-The [Spec 66 ledger](../specs/active/66-source-compiler-verification-closeout.md) remains the prior
+The [Spec 66 ledger](../specs/archive/03-source-dsl-and-contracts/66-source-compiler-verification-closeout.md) remains the prior
 compiler disposition map. Two raw REPEAT/WHILE unused-no-list survivors now kill: helper declaration
 validation walks both child lists, observing their non-null staging invariant. The remaining 24
 old survivors and 22 uncovered entries retain their scoped assumptions. CALL expansion is a separate

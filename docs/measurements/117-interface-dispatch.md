@@ -1,7 +1,7 @@
 <!-- Package two, first group of public resolution regressions. -->
 # Interface defaults and special calls
 
-[Spec 117](../specs/active/117-interface-dispatch.md) follows merged PR #180 at
+[Spec 117](../specs/archive/06-bytecode-hardening/117-interface-dispatch.md) follows merged PR #180 at
 `c14b5141940d4402a4a43a23b483f6839df2321c`. The 107 historical cases come from
 `calibration49044892743/census/outstanding-mutants.csv` at
 `7a5316bb900af804862df3d9349ba343c8e17547`. The four source files match that revision.

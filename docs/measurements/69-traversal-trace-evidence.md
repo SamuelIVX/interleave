@@ -150,7 +150,7 @@ work-count checks. The gain is avoided duplicate execution at trace emission, no
 Persistent metadata adds work on edges without terminal traces; retain the independent/context
 results above as the allocation/time tradeoff rather than claiming every model gets faster.
 Keep the optimization scoped to trace evidence; no DPOR representation/pruning changes are selected.
-Follow [Spec 69](../specs/active/69-traversal-trace-evidence.md) for correctness and gate details.
+Follow [Spec 69](../specs/archive/03-source-dsl-and-contracts/69-traversal-trace-evidence.md) for correctness and gate details.
 
 ## Integrated verification
 

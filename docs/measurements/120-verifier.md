@@ -1,7 +1,7 @@
 <!-- Scoped mutation evidence and equivalence arguments for BytecodeVerifier. -->
 # Monitor and control-flow evidence
 
-[Spec 120](../specs/active/120-verifier.md) starts from PR #183 at
+[Spec 120](../specs/archive/06-bytecode-hardening/120-verifier.md) starts from PR #183 at
 `383de29ddc169b05e37d370f193def058791988b`. Both verifier sources match the
 historical census at `7a5316bb900af804862df3d9349ba343c8e17547`. Its 170 open
 cases comprise 82 survivors and 25 uncovered in BytecodeVerifier, plus 62

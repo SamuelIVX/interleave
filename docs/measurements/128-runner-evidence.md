@@ -1,7 +1,7 @@
 <!-- Paired runner measurements and dispositions for the remaining Group 7 cases. -->
 # Runner evidence
 
-[Spec 128](../specs/active/128-runner-evidence.md) covers the remaining
+[Spec 128](../specs/archive/06-bytecode-hardening/128-runner-evidence.md) covers the remaining
 34 historical Group 7 identities. The comparison starts from PR #191
 at `ec91409be6a75354c760078898932d8b550b1232`. The runner source is
 unchanged since the original `7a5316b` census.

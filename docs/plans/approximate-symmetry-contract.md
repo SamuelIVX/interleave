@@ -20,9 +20,9 @@ reachable behavior; found observations must still come from actual concrete exec
 
 | Phase | Document | Owns | Release boundary |
 |---|---|---|---|
-| K1 / 89 | [Approximate DFS/static POR](../specs/active/89-approximate-symmetry-dfs-por.md) | Shared filter, checked-store/precision interfaces, run binding and key encoding; DFS/POR; initial consumers and compatibility | Explicit DFS/POR selections only for approximate symmetry |
-| K2 / 90 | [Approximate CBS](../specs/active/90-approximate-symmetry-cbs.md) | Cost membership, iterative termination/isolation, CBS metrics and consumers | Adds CBS; DPOR and an all-strategy request still reject |
-| K3 / 91 | [Approximate DPOR](../specs/active/91-approximate-symmetry-dpor.md) | Complete mapped sleep membership and final all-strategy consumers | Adds DPOR; strategy omission now supports all four |
+| K1 / 89 | [Approximate DFS/static POR](../specs/archive/04-symmetry-and-prefixes/89-approximate-symmetry-dfs-por.md) | Shared filter, checked-store/precision interfaces, run binding and key encoding; DFS/POR; initial consumers and compatibility | Explicit DFS/POR selections only for approximate symmetry |
+| K2 / 90 | [Approximate CBS](../specs/archive/04-symmetry-and-prefixes/90-approximate-symmetry-cbs.md) | Cost membership, iterative termination/isolation, CBS metrics and consumers | Adds CBS; DPOR and an all-strategy request still reject |
+| K3 / 91 | [Approximate DPOR](../specs/archive/04-symmetry-and-prefixes/91-approximate-symmetry-dpor.md) | Complete mapped sleep membership and final all-strategy consumers | Adds DPOR; strategy omission now supports all four |
 
 Implement in that order, one complete feature PR per phase. Later specs may update shared call
 sites only for their owned behavior. Do not publish an unused foundation in a separate PR.
@@ -174,10 +174,10 @@ required future work in each implementation phase; completed spec reviews do not
 
 ## References
 
-[Spec 76](../specs/active/76-source-symmetry-exact-search.md),
-[Spec 77](../specs/active/77-source-symmetry-strategy-composition.md),
-[Spec 81](../specs/active/81-aliased-source-symmetry.md),
-[Spec 84](../specs/active/84-certified-symmetry-backends.md), and
-[Spec 88](../specs/active/88-resource-prefix-presentation.md) retain their existing ownership.
+[Spec 76](../specs/archive/04-symmetry-and-prefixes/76-source-symmetry-exact-search.md),
+[Spec 77](../specs/archive/04-symmetry-and-prefixes/77-source-symmetry-strategy-composition.md),
+[Spec 81](../specs/archive/04-symmetry-and-prefixes/81-aliased-source-symmetry.md),
+[Spec 84](../specs/archive/04-symmetry-and-prefixes/84-certified-symmetry-backends.md), and
+[Spec 88](../specs/archive/04-symmetry-and-prefixes/88-resource-prefix-presentation.md) retain their existing ownership.
 [SPIN bitstate guidance](https://spinroot.com/spin/Man/Pan.html) supports the approximation distinction;
 it supplies no quantitative guarantee for this implementation's hash scheme.

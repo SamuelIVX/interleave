@@ -53,7 +53,7 @@ Optional scalar parameters capture entry values and one final return writes a sc
 Parameterized calls add entry/exit actions and consume formal slots within the eight-local cap;
 legacy zero-argument void calls retain body-only actions. Their bodies bind locals/tid to the caller.
 All expanded work limits remain. Calls inside atomic interiors, forward references and recursion
-are rejected. See `helper-values.ilv` and [Spec 83](../../docs/specs/active/83-bounded-helper-values.md).
+are rejected. See `helper-values.ilv` and [Spec 83](../../docs/specs/archive/04-symmetry-and-prefixes/83-bounded-helper-values.md).
 
 Unguarded nested atomic blocks share the outer action: inner closing braces do not commit writes
 or allow interleaving. A reached false inner guard disables the entire outer action and rolls back
@@ -71,4 +71,4 @@ omitted action; it does not establish anything about unexplored behavior.
 `guarded-nested-handoff.ilv` demonstrates whole-action disablement: a false inner guard rolls back
 prior tentative writes. The ready writer runs first, then the entire waiting outer action commits.
 The always property sees only counter 0 or 3. Guard failures/cutoffs reached before a false guard
-remain observable; see [Spec 82](../../docs/specs/active/82-guarded-nested-atomics.md).
+remain observable; see [Spec 82](../../docs/specs/archive/04-symmetry-and-prefixes/82-guarded-nested-atomics.md).

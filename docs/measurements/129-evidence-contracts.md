@@ -1,7 +1,7 @@
 <!-- Paired PIT results for the record validation portion of Group 8. -->
 # Bytecode evidence contracts
 
-[Spec 129](../specs/active/129-evidence-contracts.md) covers the 63
+[Spec 129](../specs/archive/06-bytecode-hardening/129-evidence-contracts.md) covers the 63
 location and evidence record cases from the original `7a5316b` census.
 The two production sources are unchanged on merged PR #192 at `6e1e9ee`.
 

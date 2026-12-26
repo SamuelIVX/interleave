@@ -8,7 +8,7 @@ syntax, CLI/report/wire contracts and trace execution are unchanged. No runtime 
 Deferred and unmet conditional work remains parked.
 
 A supplied partition is mathematical input, not evidence of behavioral interchangeability.
-[Spec 75](../specs/active/75-thread-symmetry-canonicalization.md) gives the conditional orbit lemma
+[Spec 75](../specs/archive/04-symmetry-and-prefixes/75-thread-symmetry-canonicalization.md) gives the conditional orbit lemma
 and separate initial-state/transition/property obligations for later search integration. Whole
 PC/local frames move together, shared values stay fixed, and scheduling keys map the last owner.
 Original-ID tie breaks select witnesses between equal frames. Immutable forward/inverse maps cover
@@ -81,7 +81,7 @@ pass. All 293 inherited semantic identities/statuses exactly match the fresh bas
 
 ## Six retained final residuals
 
-**Later assurance update:** [Spec 79](../specs/active/79-symmetry-comparator-context-assurance.md)
+**Later assurance update:** [Spec 79](../specs/archive/04-symmetry-and-prefixes/79-symmetry-comparator-context-assurance.md)
 kills the previously unproven `compareFrames /119/40` mutation with direct comparator-law
 regressions. The other five raw survivors remain. The six-entry table and figures below are the
 original Spec 75 snapshot; they are not a current-head census.

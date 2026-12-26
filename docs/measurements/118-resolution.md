@@ -1,7 +1,7 @@
 <!-- Exact public regressions and single-mutant arguments for the remaining package-two cohort. -->
 # Resolution and handler evidence
 
-[Spec 118](../specs/active/118-resolution.md) continues [the first dispatch group](117-interface-dispatch.md).
+[Spec 118](../specs/archive/06-bytecode-hardening/118-resolution.md) continues [the first dispatch group](117-interface-dispatch.md).
 The baseline is merged PR #181 at `032707424cbbc936c80fa0ba2c15444e1c08842b`.
 The fresh 561-identity baseline matches the entire preceding candidate by status and
 by class, method, descriptor, operator, ordered indexes and ordered blocks. It has

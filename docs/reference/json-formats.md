@@ -77,7 +77,7 @@ All step types accept an optional `thread` parameter (defaults to the owning thr
 
 ### Declarative (`format: "declarative"`)
 
-Threads are lists of `{guard, effects}` over declared `fields`/`locals`, with an optional invariant `{expr}` or `{all: [...]}` and `when: "final" | "always"` (default `"final"`). See [09-json-dsl-core.md](../specs/active/09-json-dsl-core.md) and [10-json-dsl-invariants.md](../specs/active/10-json-dsl-invariants.md).
+Threads are lists of `{guard, effects}` over declared `fields`/`locals`, with an optional invariant `{expr}` or `{all: [...]}` and `when: "final" | "always"` (default `"final"`). See [09-json-dsl-core.md](../specs/archive/01-core-engine/09-json-dsl-core.md) and [10-json-dsl-invariants.md](../specs/archive/01-core-engine/10-json-dsl-invariants.md).
 
 ```json
 {
@@ -113,7 +113,7 @@ Curated examples in `examples/programs/`:
 **Hard limits:** 1 MiB input · 8 threads · 64 expanded actions per thread · 64 private actions per atomic block · 5,000 expanded expression nodes. No host functions or I/O.
 
 - Examples: [examples/programs/README.md](../../examples/programs/README.md)
-- Language contract: [16-concurrent-program-parser/01-language-and-semantics.md](../specs/active/16-concurrent-program-parser/01-language-and-semantics.md)
+- Language contract: [16-concurrent-program-parser/01-language-and-semantics.md](../specs/archive/02-hardening-and-debt/16-concurrent-program-parser/01-language-and-semantics.md)
 - Library loader: `new SourceProgramLoader().loadFromFile(path)` in `dev.samhb.interleave.format`
-- Symmetry reduction: `--symmetry --store exact|bitstate` (see [Spec 77](../specs/active/77-source-symmetry-strategy-composition.md), [Spec 81](../specs/active/81-aliased-source-symmetry.md), [Spec 84](../specs/active/84-certified-symmetry-backends.md))
-- Cutoff simplification & resource prefixes: `--simplify-cutoff`, `--shortest-cutoff N`, `ResourcePrefix` (see [Specs 85–88](../specs/active/85-shortest-cutoff-subsequence.md))
+- Symmetry reduction: `--symmetry --store exact|bitstate` (see [Spec 77](../specs/archive/04-symmetry-and-prefixes/77-source-symmetry-strategy-composition.md), [Spec 81](../specs/archive/04-symmetry-and-prefixes/81-aliased-source-symmetry.md), [Spec 84](../specs/archive/04-symmetry-and-prefixes/84-certified-symmetry-backends.md))
+- Cutoff simplification & resource prefixes: `--simplify-cutoff`, `--shortest-cutoff N`, `ResourcePrefix` (see [Specs 85–88](../specs/archive/04-symmetry-and-prefixes/85-shortest-cutoff-subsequence.md))

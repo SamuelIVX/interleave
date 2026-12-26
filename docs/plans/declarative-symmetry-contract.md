@@ -13,8 +13,8 @@ not enable a feature. Implementation PRs update their spec, tests, measurements 
 
 | Phase | Document | Owns | Release boundary |
 |---|---|---|---|
-| L1 / 92 | [Certified declarative exact symmetry](../specs/active/92-certified-declarative-symmetry.md) | Loader certification, groups, exact strategy routing, positive-witness attestation and exact consumers | All four exact strategies; declarative approximate selection explicitly rejects |
-| L2 / 93 | [Approximate declarative symmetry](../specs/active/93-approximate-declarative-symmetry.md) | Approximate admission, product verification, precision labeling and final consumer matrix | Adds all four approximate strategies; complete B10 only after L2 merges |
+| L1 / 92 | [Certified declarative exact symmetry](../specs/archive/04-symmetry-and-prefixes/92-certified-declarative-symmetry.md) | Loader certification, groups, exact strategy routing, positive-witness attestation and exact consumers | All four exact strategies; declarative approximate selection explicitly rejects |
+| L2 / 93 | [Approximate declarative symmetry](../specs/archive/04-symmetry-and-prefixes/93-approximate-declarative-symmetry.md) | Approximate admission, product verification, precision labeling and final consumer matrix | Adds all four approximate strategies; complete B10 only after L2 merges |
 
 ## Selected model family and trust
 

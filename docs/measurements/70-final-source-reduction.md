@@ -60,7 +60,7 @@ its actual property; existing example/report/attestation tests also pass.
 Independent last-writer orders produce observed values {1,2}; forward branch choice produces {2,4}.
 An independent finite loop-state enumerator and hand schedules agree on COMPLETED, VIOLATION and
 INCOMPLETE for the competing-reset loop. Failure evidence retains existing phase/category/source
-semantics. This supplements the [Spec 70](../specs/active/70-final-source-property-reduction.md)
+semantics. This supplements the [Spec 70](../specs/archive/03-source-dsl-and-contracts/70-final-source-property-reduction.md)
 completion-gate/commutation argument; agreement between explorers alone is not the proof.
 
 ## Verification and limits

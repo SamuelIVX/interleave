@@ -3,7 +3,7 @@
 
 ## Status and boundaries
 
-Internal implementation under [Spec94B](../specs/active/94B-bytecode-concurrency.md) and the
+Internal implementation under [Spec94B](../specs/archive/05-bytecode-profile/94B-bytecode-concurrency.md) and the
 [shared contract](../plans/bytecode-contract.md). Exact DFS, pure checks, instruction-reference and
 conservatively batched execution are implemented. Both modes find genuine lost updates and monitor
 wait cycles. Local acceptance, measurement and review gates are complete; PR/CI/manual review remains

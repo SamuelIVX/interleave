@@ -1,7 +1,7 @@
 <!-- Public access-verifier regressions and single-mutation arguments for group three. -->
 # Access verification evidence
 
-[Spec 121](../specs/active/121-access-verifier.md) continues the
+[Spec 121](../specs/archive/06-bytecode-hardening/121-access-verifier.md) continues the
 [monitor comparison](120-verifier.md) from merged PR #184 at
 `c70dadef79c8ca8694247d916dcfdf24a99a2d3a`. The open set consisted of 60
 survivors and one uncovered mutation in BytecodeAccessVerifier.

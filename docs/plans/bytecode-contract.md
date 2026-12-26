@@ -33,16 +33,16 @@ tests, fixtures, documentation and consumers. A spec merge enables no capability
 
 | Phase | Specification | Complete delivery and release boundary |
 |---|---|---|
-| 94A | [Interpreter foundation](../specs/active/94A-bytecode-foundation.md) | Internal loader, owned state, single-actor execution/faults, fuel and setup lock references; JVM differential cases |
-| 94B | [Concurrent execution](../specs/active/94B-bytecode-concurrency.md) | Internal actors, monitors/cleanup, exact DFS, checks, reference/batching and measured feasibility gate |
-| 94C | [Initial public release](../specs/active/94C-bytecode-release.md) | BYTECODE evidence, strict replay, library/CLI, reports/viewer and complete lost-update/deadlock examples |
-| 95 | [Objects, arrays and dispatch](../specs/active/95-bytecode-heap.md) | Actor allocations, aliases, arrays, hierarchy/dispatch, publication and accounting |
-| 96 | [Exceptions](../specs/active/96-bytecode-exceptions.md) | General supported catch/finally, ordered handlers, unwinding, suppression and restricted try-with-resources |
-| 97 | [Primitives and core library](../specs/active/97-bytecode-core-library.md) | Remaining primitives, exact descriptor allowlist, deterministic intrinsic semantics |
-| 98 | [CBS](../specs/active/98-bytecode-cbs.md) | Exact context bounds, cost dominance, evidence and all consumers |
-| 99 | [Restricted DPOR](../specs/active/99-bytecode-dpor.md) | Admission/resource analysis, dependency/observation summaries, preservation argument, fallback and measured reduction |
-| 100 | [Narrow atomics](../specs/active/100-bytecode-atomics.md) | Integer/Boolean/Reference construction, get/set and strong CAS; cyclic retry fallback |
-| 101 | [Bitstate and completion](../specs/active/101-bytecode-bitstate.md) | One-filter approximate DFS/CBS/DPOR, full consumers, compiler/JPF evidence and scope closure |
+| 94A | [Interpreter foundation](../specs/archive/05-bytecode-profile/94A-bytecode-foundation.md) | Internal loader, owned state, single-actor execution/faults, fuel and setup lock references; JVM differential cases |
+| 94B | [Concurrent execution](../specs/archive/05-bytecode-profile/94B-bytecode-concurrency.md) | Internal actors, monitors/cleanup, exact DFS, checks, reference/batching and measured feasibility gate |
+| 94C | [Initial public release](../specs/archive/05-bytecode-profile/94C-bytecode-release.md) | BYTECODE evidence, strict replay, library/CLI, reports/viewer and complete lost-update/deadlock examples |
+| 95 | [Objects, arrays and dispatch](../specs/archive/05-bytecode-profile/95-bytecode-heap.md) | Actor allocations, aliases, arrays, hierarchy/dispatch, publication and accounting |
+| 96 | [Exceptions](../specs/archive/05-bytecode-profile/96-bytecode-exceptions.md) | General supported catch/finally, ordered handlers, unwinding, suppression and restricted try-with-resources |
+| 97 | [Primitives and core library](../specs/archive/05-bytecode-profile/97-bytecode-core-library.md) | Remaining primitives, exact descriptor allowlist, deterministic intrinsic semantics |
+| 98 | [CBS](../specs/archive/05-bytecode-profile/98-bytecode-cbs.md) | Exact context bounds, cost dominance, evidence and all consumers |
+| 99 | [Restricted DPOR](../specs/archive/05-bytecode-profile/99-bytecode-dpor.md) | Admission/resource analysis, dependency/observation summaries, preservation argument, fallback and measured reduction |
+| 100 | [Narrow atomics](../specs/archive/05-bytecode-profile/100-bytecode-atomics.md) | Integer/Boolean/Reference construction, get/set and strong CAS; cyclic retry fallback |
+| 101 | [Bitstate and completion](../specs/archive/05-bytecode-profile/101-bytecode-bitstate.md) | One-filter approximate DFS/CBS/DPOR, full consumers, compiler/JPF evidence and scope closure |
 
 97 uses the permitted split: primitive/slot execution with all consumers first, then finite-library
 semantics, concat and escape/clone proofs. Both remain owned by97;98 waits for the complete97 stage.
@@ -384,7 +384,7 @@ bootstrap support is restricted to 97's exact recipe; no general invokedynamic s
 
 ## Verification and measurement gates
 
-Separately selected [Spec 102](../specs/active/102-ci-first-mutation-verification.md) defines CI-first
+Separately selected [Spec 102](../specs/archive/06-bytecode-hardening/102-ci-first-mutation-verification.md) defines CI-first
 mutation verification. It is implemented, calibrated and adopted as recorded in
 [its implementation ledger](../measurements/102-ci-first-mutation-verification.md) and repository
 instructions. Fresh pinned-base/candidate remote evidence replaces prospective archive-before-edit

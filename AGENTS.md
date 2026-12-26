@@ -54,7 +54,7 @@ The paired affected CI workflow retains fresh baseline/candidate full builds, st
 and separate default/affected PIT. It validates immutable merge-candidate identity, completed reports
 and exact production/test/runtime inputs. Test edits require a fresh complete affected population;
 older focused reports cannot fill its acceptance aggregate. The default ratchet's equivalent-mutant
-policy remains intact. See [Spec 102](docs/specs/active/102-ci-first-mutation-verification.md) and its
+policy remains intact. See [Spec 102](docs/specs/archive/06-bytecode-hardening/102-ci-first-mutation-verification.md) and its
 [implementation ledger](docs/measurements/102-ci-first-mutation-verification.md).
 
 Sharded acceptance uses four fresh assignments per revision after calibration run 46558862949.
@@ -87,7 +87,7 @@ doubles, and nothing made it discoverable from the next spec needing the same de
 
 ## Working on the mutation specs
 
-`docs/specs/active/12-mutation-hardening/` is an active spec set. Three rules there are load-bearing
+`docs/specs/archive/02-hardening-and-debt/12-mutation-hardening/` is an active spec set. Three rules there are load-bearing
 and have been got wrong before:
 
 - **Measure the baseline on `main`, never carry a number forward from an older spec's notes.** Spec

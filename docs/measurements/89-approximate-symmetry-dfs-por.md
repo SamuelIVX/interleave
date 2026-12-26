@@ -6,7 +6,7 @@
 K1 implements owned approximate VALUE-orbit membership for source-certified DFS and static POR.
 Exact HASHED/ORDERED behavior remains available for all four strategies. Approximate CBS/DPOR
 and strategy-omitted approximate CLI selection reject; K2/K3 retain those responsibilities.
-See [Spec 89](../specs/active/89-approximate-symmetry-dfs-por.md) and the
+See [Spec 89](../specs/archive/04-symmetry-and-prefixes/89-approximate-symmetry-dfs-por.md) and the
 [shared contract](../plans/approximate-symmetry-contract.md).
 
 Fresh baseline: merged PR #131 at `6dd7445019076f511cb85d479aa7d1d69f71198e`, measured in an

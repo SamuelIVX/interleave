@@ -10,7 +10,7 @@ CBS policy and witness/resource semantics are retained. K3 merged in PR #134 at 
 B10 and parked roadmap items are not activated.
 
 Fresh baseline: merged K2 PR #133 at `b8e2fa1`. See
-[Spec 91](../specs/active/91-approximate-symmetry-dpor.md) and the
+[Spec 91](../specs/archive/04-symmetry-and-prefixes/91-approximate-symmetry-dpor.md) and the
 [B9 contract](../plans/approximate-symmetry-contract.md).
 
 ## Behavioral evidence

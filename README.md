@@ -121,7 +121,7 @@ Code formatting is enforced by **Spotless** (`palantir-java-format`, 120-char li
 - **JSON & `.ilv` format reference:** [docs/reference/json-formats.md](docs/reference/json-formats.md)
 - **Historical benchmarks & tradeoffs:** [docs/reference/benchmarks.md](docs/reference/benchmarks.md)
 - **Domain vocabulary:** [CONTEXT.md](CONTEXT.md)
-- **Specs & measurement ledgers:** [docs/specs/active](docs/specs/active) (174 Markdown specs + 1 mutation-evidence JSON) · [docs/measurements](docs/measurements)
+- **Specs & measurement ledgers:** [docs/specs](docs/specs/README.md) ([active](docs/specs/active) · [archive](docs/specs/archive)) · [docs/measurements](docs/measurements)
 - **Contributing / Security:** [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - **Roadmap:** [docs/plans/future-work.md](docs/plans/future-work.md) · [docs/plans/bytecode-follow-ups.md](docs/plans/bytecode-follow-ups.md)
 

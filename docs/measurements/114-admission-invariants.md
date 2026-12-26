@@ -6,7 +6,7 @@
 Baseline main is `5931a5d1fa1f515a0285aaf5d0e1dfabd7263a06` (merged PR177).
 Work is isolated in `interleave-mutation-admission-invariants` under
 `~/Developer/repos/worktrees`; the dirty canonical checkout is untouched.
-Nine public-boundary tests cover the contracts in [Spec114](../specs/active/114-admission-invariants.md).
+Nine public-boundary tests cover the contracts in [Spec114](../specs/archive/06-bytecode-hardening/114-admission-invariants.md).
 Production, every inherited test and the harness are unchanged.
 
 Sibling `interleave-114-evidence` retains baseline/candidate XML, frozen input maps,

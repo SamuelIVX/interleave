@@ -9,7 +9,7 @@ Exact early exit is preserved. The producing bound is an observation, not a prov
 minimum; resource limits and actual witness precedence remain intact. DPOR remains K3.
 
 Baseline is merged K1 PR #132 at `aba13cc`, measured in a separate detached worktree.
-[Spec 90](../specs/active/90-approximate-symmetry-cbs.md) and the
+[Spec 90](../specs/archive/04-symmetry-and-prefixes/90-approximate-symmetry-cbs.md) and the
 [set contract](../plans/approximate-symmetry-contract.md) own the approved semantics.
 
 ## Behavioral evidence

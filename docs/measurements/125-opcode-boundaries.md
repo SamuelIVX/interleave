@@ -1,7 +1,7 @@
 <!-- Group 5 paired evidence for opcode execution and observer work. -->
 # Opcode boundaries and observer work
 
-[Spec 125](../specs/active/125-opcode-boundaries.md) follows merged PR #188
+[Spec 125](../specs/archive/06-bytecode-hardening/125-opcode-boundaries.md) follows merged PR #188
 at `4058ee37cff0d1ed90d160fd1b40c9a7b328933a`. The four target sources
 are unchanged since the original `7a5316b` census. The baseline had exactly
 the remaining 50 Group 5 identities, with no inherited detections among them.

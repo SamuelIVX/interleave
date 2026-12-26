@@ -1,7 +1,7 @@
 <!-- Group 6 identity reconciliation and PR 189 review evidence. -->
 # Modeled library boundaries
 
-[Spec 126](../specs/active/126-modeled-libraries.md) covers all 170
+[Spec 126](../specs/archive/06-bytecode-hardening/126-modeled-libraries.md) covers all 170
 historical Group 6 identities in one comparison. The six target sources
 are unchanged between the original `7a5316b` census and merged PR #189
 at `72eb3ef6c00d13c1b74932d0d1fabf2d746baeb2`.

@@ -11,7 +11,7 @@ scoped R5/R7 were not evaluated. The separate default run **436/451 K + 15 S** p
 451 exact mutant identities/statuses matching the fresh baseline. Operators, targets, targetTests,
 floors, local worker limits and CI parallelism are unchanged.
 
-See [Spec 83](../specs/active/83-bounded-helper-values.md) for syntax, lifetime, state and admission
+See [Spec 83](../specs/archive/04-symmetry-and-prefixes/83-bounded-helper-values.md) for syntax, lifetime, state and admission
 contracts. K = KILLED, S = SURVIVED, NC = NO_COVERAGE; dispositions never change raw statuses.
 
 ## Population and lineage

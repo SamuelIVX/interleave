@@ -1,7 +1,7 @@
 <!-- Group 5 paired verification and equivalence proofs for ownership and canonical state. -->
 # State identity and shared ownership
 
-[Spec 124](../specs/active/124-state-sharing.md) covers the first 53 of
+[Spec 124](../specs/archive/06-bytecode-hardening/124-state-sharing.md) covers the first 53 of
 103 Group 5 mutants. Both target sources are unchanged since the original
 `7a5316b` census. The baseline is merged PR #187 at
 `df976a83c1dea539c62f1c7d54fb611e74f5fae0`.

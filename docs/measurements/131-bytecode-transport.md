@@ -1,7 +1,7 @@
 <!-- Paired mutation results for the remaining Group 8 cases. -->
 # Bytecode transport and replay
 
-[Spec 131](../specs/active/131-bytecode-transport.md) covers 74 historical
+[Spec 131](../specs/archive/06-bytecode-hardening/131-bytecode-transport.md) covers 74 historical
 cases on main at `7343134`. The comparison uses the same selector on both
 revisions. The pair predates the merge of #194, which changed the runner
 outside these seven targets. The integrated build includes #194.

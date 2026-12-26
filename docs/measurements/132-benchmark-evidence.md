@@ -1,7 +1,7 @@
 <!-- Mutation evidence and historical operation mapping for reports and benchmarks. -->
 # Benchmark and report evidence
 
-[Spec 132](../specs/active/132-benchmark-evidence.md) covers the 83
+[Spec 132](../specs/archive/06-bytecode-hardening/132-benchmark-evidence.md) covers the 83
 historical cases in the four report targets. Both scoped runs use the
 same operators, covering-test policy and parent tree from #195 at `3e123de`.
 The candidate counts and indexes refer to `a5fff98`, before the review
@@ -98,9 +98,9 @@ uncovered. The other 13 cases survive, including the unresolved store check.
   values. Lines 62, 65, 67 and 72 change optional Markdown blank lines.
   Each table already ends on a line boundary and an empty summary
   contributes no content. These arguments follow the value and content
-  contracts in [Spec 44](../specs/active/44-report-json-contracts.md),
-  [Spec 45](../specs/active/45-report-markdown-contracts.md) and
-  [Spec 78](../specs/active/78-report-string-escaping.md).
+  contracts in [Spec 44](../specs/archive/03-source-dsl-and-contracts/44-report-json-contracts.md),
+  [Spec 45](../specs/archive/03-source-dsl-and-contracts/45-report-markdown-contracts.md) and
+  [Spec 78](../specs/archive/04-symmetry-and-prefixes/78-report-string-escaping.md).
 - **Unresolved** — `runCbsIterative` (344) reverses which search mode
   checks store reuse. The harness supplies fresh stores, so the observed
   verdict remains unchanged. The identity set retains stores from earlier

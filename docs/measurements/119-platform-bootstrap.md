@@ -1,7 +1,7 @@
 <!-- First-load witnesses, operational lineage and the full hierarchy package comparison. -->
 # Platform metadata bootstrap evidence
 
-[Spec 119](../specs/active/119-platform-bootstrap.md) starts from merged PR #182,
+[Spec 119](../specs/archive/06-bytecode-hardening/119-platform-bootstrap.md) starts from merged PR #182,
 `95ff4f9c9c87bb4d96717ebe76968a92537981dd`. The
 [previous experiment](118-resolution.md) found 21 failures on a fresh load that
 disappeared after a correct load. Four other mutations lacked distinguishing

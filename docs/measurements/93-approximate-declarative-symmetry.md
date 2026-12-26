@@ -4,7 +4,7 @@
 ## Status and baseline
 
 L2 merged in PR #137 at **aebb9194d2cbd93a2086b38009cfe886dcd663d5**. **B10 is complete.**
-See [Spec 93](../specs/active/93-approximate-declarative-symmetry.md) and the
+See [Spec 93](../specs/archive/04-symmetry-and-prefixes/93-approximate-declarative-symmetry.md) and the
 [B10 contract](../plans/declarative-symmetry-contract.md). Roadmap #11/#12 and parked work stay excluded.
 
 Fresh baseline: merged L1 PR #136 at **013c9630e13b9835f435e4344837bf3b10e673db**, measured in an

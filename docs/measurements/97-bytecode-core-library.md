@@ -22,7 +22,7 @@ and inherited-kill preservation for97B remain unmeasured until its fresh paired 
 
 ### Exact registry, effects and payload ownership
 
-[Spec97's descriptor table](../specs/active/97-bytecode-core-library.md#descriptor-registry-and-intrinsic-cost-model)
+[Spec97's descriptor table](../specs/archive/05-bytecode-profile/97-bytecode-core-library.md#descriptor-registry-and-intrinsic-cost-model)
 remains the finite authoritative interface; the implementation does not infer support from JDK metadata.
 
 | Module/owner | Selected behavior | Fuel, payload and effects |
@@ -294,7 +294,7 @@ is not97B acceptance. No watcher follows publication; complete new-head CI remai
 ## Historical97A status and reproduction
 
 Original implementation began from freshly fetched merged main `cccd74197530689df6cd58a2883d90b1b90af983`
-(PR143/96). [Spec97](../specs/active/97-bytecode-core-library.md) and the
+(PR143/96). [Spec97](../specs/archive/05-bytecode-profile/97-bytecode-core-library.md) and the
 [shared contract](../plans/bytecode-contract.md) remain normative. This milestone is in progress;
 the primitive execution PR is in progress. Complete97 library/release acceptance is not claimed.98+/#11 and deferred work
 remain parked.

@@ -13,7 +13,7 @@ or run-error statuses. Scoped R5/R7 are not evaluated.
 The separate default gate is **436/451 K + 15 S**, R5/R6/R7 pass. All 451 exact baseline
 identities/statuses are unchanged. No mutation operators/filters/target tests/floors/resources,
 source caps, strategy/store algorithms or CI parallelism changed. Raw survivors remain survivors.
-See [Spec 85](../specs/active/85-shortest-cutoff-subsequence.md) for the selected I1 library contract;
+See [Spec 85](../specs/archive/04-symmetry-and-prefixes/85-shortest-cutoff-subsequence.md) for the selected I1 library contract;
 I2 CLI proof presentation remains pending.
 
 ## Independent oracles and proof limits

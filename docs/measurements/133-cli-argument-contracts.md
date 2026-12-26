@@ -1,7 +1,7 @@
 <!-- CLI census from the validated aggregate on the Group 9 merge tree. -->
 # CLI coverage before argument hardening
 
-[Spec 133](../specs/active/133-cli-argument-contracts.md) starts from
+[Spec 133](../specs/archive/06-bytecode-hardening/133-cli-argument-contracts.md) starts from
 [run 50940181774](https://github.com/SamuelIVX/interleave/actions/runs/50940181774).
 The validated candidate at `2b46c7b` and merged `10d774f` have the same Git
 tree. In the mutation-validated artifact, filter the rows of each aggregate

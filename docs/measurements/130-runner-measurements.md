@@ -1,7 +1,7 @@
 <!-- Scoped mutation evidence for the runner follow-up. -->
 # Runner heap measurements and cutoff history
 
-[Spec 130](../specs/active/130-runner-measurements.md) revisits the 17
+[Spec 130](../specs/archive/06-bytecode-hardening/130-runner-measurements.md) revisits the 17
 [open runner cases](128-runner-evidence.md#unresolved-cases). Run on
 merged #193 (`7343134cde6a08852f11b2aaba3e7b35a6b9f2b4`) and the candidate
 with the same operators and covering-test policy.

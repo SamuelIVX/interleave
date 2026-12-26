@@ -11,7 +11,7 @@ net gain was 145. The candidate had 9,761 kills, 153 survivors and 36 uncovered.
 
 In shard 2, removing `String.startsWith` from `BytecodeLoader.validateCall`
 at index 345, block 107 disabled rejection of unsupported platform methods
-before virtual dispatch. The [original test](../specs/active/114-admission-invariants.md)
+before virtual dispatch. The [original test](../specs/archive/06-bytecode-hardening/114-admission-invariants.md)
 caught it on the baseline. It survived all 81 covering tests on the candidate.
 The compiled loader bytes were identical. Both test lists included
 `unsupportedPlatformCallsNeedNoConcreteAlternative`.
@@ -35,7 +35,7 @@ fixture the original test caught the mutant nine times. The new test caught
 it all 12 times because the mutated loader accepted the model. These are
 isolated probes, separate from fresh paired CI.
 
-The [comparison rule](../specs/active/102-ci-first-mutation-verification.md)
+The [comparison rule](../specs/archive/06-bytecode-hardening/102-ci-first-mutation-verification.md)
 keeps unresolved bootstrap data visible for review. Replaying the archived
 aggregates and classes with `tools/mutation.py compare` gave these results.
 

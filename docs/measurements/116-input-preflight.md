@@ -11,7 +11,7 @@ thresholds and timeouts are unchanged.
 
 The approved plan allocated **232 original outstanding identities** to loader/input:
 209 in BytecodeLoader/BytecodeLoadException, plus23 in BytecodeInput. The first209
-were fully dispositioned by [Spec115](../specs/active/115-loader-closeout.md). The earlier complete
+were fully dispositioned by [Spec115](../specs/archive/06-bytecode-hardening/115-loader-closeout.md). The earlier complete
 diagnostic census at revision `7a5316bb900af804862df3d9349ba343c8e17547` owns the23
 preflight anchors: eight SURVIVED and15 NO_COVERAGE. Its sibling evidence is
 `interleave-101-evidence/calibration49044892743/census/outstanding-mutants.csv`.

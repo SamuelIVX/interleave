@@ -9,7 +9,7 @@ checkout's uncommitted work is preserved. Spec102's adopted fresh paired CI supp
 base/candidate acceptance census. Local scoped feedback is not that census.
 
 The new behavior is the exact AtomicInteger/AtomicBoolean/AtomicReference constructors, get, set
-and strong compareAndSet specified in [Spec100](../specs/active/100-bytecode-atomics.md). No host
+and strong compareAndSet specified in [Spec100](../specs/archive/05-bytecode-profile/100-bytecode-atomics.md). No host
 target execution, weak-memory behavior, wider atomic API, new search strategy or new resource limit
 is introduced. Spec101 remains unstarted.
 

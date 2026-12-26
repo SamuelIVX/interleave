@@ -6,7 +6,7 @@
 Implementation is based on freshly fetched merged main `6a571844df9f4580dec8f57cd0acf01dcbe3fa06`
 (PR142/95). Local runtime, independent-oracle, consumer and mutation acceptance checks pass.
 CI/manual review and merge acceptance remain pending; 97+ is outside this delivery.
-[Spec 96](../specs/active/96-bytecode-exceptions.md) and the [shared contract](../plans/bytecode-contract.md)
+[Spec 96](../specs/archive/05-bytecode-profile/96-bytecode-exceptions.md) and the [shared contract](../plans/bytecode-contract.md)
 remain normative. #11 and deferred work stay parked.
 
 Feature checkout: sibling `interleave-bytecode-exceptions`, branch `feat/bytecode-exceptions`.

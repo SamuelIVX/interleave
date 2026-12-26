@@ -39,7 +39,7 @@ Requested execution sampling period is 1 ms. Each case warms for two seconds, ca
 100 ms (cap 256 searches), measures five plain batches, then runs a separate three-second JFR phase.
 The small static-POR case reaches the cap before 100 ms; interpret its short batches accordingly.
 Fixture and strategy order rotate together across forks. Validation/replay is outside timing;
-result consumption and constant-time counter checks are inside. See [Spec 68](../specs/active/68-trace-and-sleep-context-profiling.md).
+result consumption and constant-time counter checks are inside. See [Spec 68](../specs/archive/03-source-dsl-and-contracts/68-trace-and-sleep-context-profiling.md).
 
 | Measured class | SHA-256 |
 |---|---|

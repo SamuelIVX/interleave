@@ -5,7 +5,7 @@
 
 L1 merged in PR #136 at `013c9630e13b9835f435e4344837bf3b10e673db`. B10 subsequently completed
 with L2 / PR #137 at `aebb919`; see the [L2 ledger](93-approximate-declarative-symmetry.md).
-Its measured release explicitly gates approximate declarative admission; L2 separately lifts that gate. See [Spec 92](../specs/active/92-certified-declarative-symmetry.md)
+Its measured release explicitly gates approximate declarative admission; L2 separately lifts that gate. See [Spec 92](../specs/archive/04-symmetry-and-prefixes/92-certified-declarative-symmetry.md)
 and the [set contract](../plans/declarative-symmetry-contract.md).
 
 The fresh baseline is merged spec PR #135 at `c8ee55373701d0a7f131c752397460a61217aaf4`, measured

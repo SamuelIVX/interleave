@@ -1,7 +1,7 @@
 <!-- Final dispositions for the library admission group. -->
 # Library joins and analysis progress
 
-[Spec 123](../specs/active/123-library-joins.md) follows merged PR #186 at
+[Spec 123](../specs/archive/06-bytecode-hardening/123-library-joins.md) follows merged PR #186 at
 `b0e6982711ae7cbbafa6a52ff836b83e719c5141`. Six tests cover the six open
 cases from [Spec 122](122-library-admission.md) and a seventh case previously
 classified as equivalent. The correction concerns a JVM-valid check the

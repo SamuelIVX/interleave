@@ -3,7 +3,7 @@
 
 ## TL;DR
 
-[Spec 86](../specs/active/86-shortest-cutoff-cli.md) implements B7 / I2 on merged I1
+[Spec 86](../specs/archive/04-symmetry-and-prefixes/86-shortest-cutoff-cli.md) implements B7 / I2 on merged I1
 PR #127 at `fc10c62`. Fresh baseline build/strict Javadoc and **1,811 tests** pass.
 Final integrated build/strict Javadoc and **1,815 tests** pass, zero failures/errors/skips.
 All **23 new payload-helper mutants are KILLED**. CLI process tests do not provide in-process

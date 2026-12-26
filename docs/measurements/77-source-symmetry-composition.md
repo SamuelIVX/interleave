@@ -110,7 +110,7 @@ each in static POR and DFS. Method/descriptor/mutator/description/status residua
 exactly with fresh baselines. Census artifacts are under
 `/private/tmp/interleave-symmetry-composition-search-identity.txt`.
 
-**Later triage:** [Spec 80](../specs/active/80-explorer-residual-triage.md) remeasures these three
+**Later triage:** [Spec 80](../specs/archive/04-symmetry-and-prefixes/80-explorer-residual-triage.md) remeasures these three
 explorers at merged main `b51fcf7`, reconciles all 34 residuals with Specs 30–39 and records their
 contract limits and reopening owners. The historical snapshot below stays unchanged; Spec 80
 does not credit dispositions as kills or claim universal equivalence.

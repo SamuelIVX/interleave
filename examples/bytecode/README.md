@@ -49,7 +49,7 @@ floating division produces IEEE values. Primitive field/return narrowing follows
 invocation arguments retain their computational values. Raw constant-pool floating bits survive
 transport without conversion through potentially NaN-collapsing Class-File API numeric accessors.
 Arithmetic/FP-width conversion NaNs use profile-canonical positive quiet bits for replay across
-hosts; FNEG/DNEG flip sign bits directly. Transport never canonicalizes payloads. The exact finite library descriptors in [Spec97](../../docs/specs/active/97-bytecode-core-library.md#descriptor-registry-and-intrinsic-cost-model) are now supported; unsupported overloads still reject before exploration.
+hosts; FNEG/DNEG flip sign bits directly. Transport never canonicalizes payloads. The exact finite library descriptors in [Spec97](../../docs/specs/archive/05-bytecode-profile/97-bytecode-core-library.md#descriptor-registry-and-intrinsic-cost-model) are now supported; unsupported overloads still reject before exploration.
 
 `HeapPublication.java` demonstrates a published cycle with an aliased array and interface check:
 
@@ -234,7 +234,7 @@ javac --release 17 -g -cp build/libs/interleave-0.1.0.jar -d build/bytecode-exam
 ```
 
 AtomicInteger, AtomicBoolean and AtomicReference support only default/value constructors, `get`,
-`set` and strong `compareAndSet`, with the exact descriptors in [Spec100](../../docs/specs/active/100-bytecode-atomics.md#acceptance-criteria).
+`set` and strong `compareAndSet`, with the exact descriptors in [Spec100](../../docs/specs/archive/05-bytecode-profile/100-bytecode-atomics.md#acceptance-criteria).
 Each invocation is indivisible and costs two instruction-fuel units; failed CAS still reads and costs
 two units. An allocation costs one allocation and two cells (header plus payload), permanently
 charged to its allocator. AtomicReference compares identity, including null; successful replacements into a shared receiver

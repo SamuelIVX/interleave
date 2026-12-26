@@ -3,7 +3,7 @@
 
 ## Scope
 
-Continue the approved loader/input work after [Spec114](../specs/active/114-admission-invariants.md).
+Continue the approved loader/input work after [Spec114](../specs/archive/06-bytecode-hardening/114-admission-invariants.md).
 Baseline is merged PR178, main `d279ec373a9b87d10b8ca617040f1b46601c1f30`.
 Use isolated `interleave-mutation-loader-closeout` beneath `~/Developer/repos/worktrees`.
 The canonical checkout remains dirty and untouched. `CONTEXT.md` retains vocabulary

@@ -3,7 +3,7 @@
 
 ## TL;DR
 
-[Spec 87](../specs/active/87-resource-prefix-evidence.md) implements approved B8 choice A / J1 on
+[Spec 87](../specs/archive/04-symmetry-and-prefixes/87-resource-prefix-evidence.md) implements approved B8 choice A / J1 on
 merged I2 PR #128 at `2f578cf`. Baseline build/strict Javadoc and **1,815 tests** pass. Integrated
 feature checks pass **1,852 tests** with zero failures/errors/skips. No previous tests were removed.
 

@@ -15,7 +15,7 @@ shard artifacts were available; later jobs may add evidence. Partial full-refere
 diagnostic observations, not complete mutation censuses. Raw evidence lives outside Git in sibling
 `interleave-101-evidence/calibration48355964366`.
 
-The [Spec102 contract](../specs/active/102-ci-first-mutation-verification.md) requires a fresh
+The [Spec102 contract](../specs/archive/06-bytecode-hardening/102-ci-first-mutation-verification.md) requires a fresh
 unsharded reference and two fresh four-shard trials on the same revision/protocol. Tests, mutation
 operators and honest non-kill accounting must remain intact. Removing the reference or accepting
 partial logs would change the question instead of solving it.

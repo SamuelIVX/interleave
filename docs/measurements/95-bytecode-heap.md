@@ -5,7 +5,7 @@
 
 Implementation is based on freshly fetched merged main `5385a3c` (PR141/94C).
 Local acceptance results and remaining publication gates are recorded below. Public semantics are defined by
-[Spec95](../specs/active/95-bytecode-heap.md) and the [shared contract](../plans/bytecode-contract.md).
+[Spec95](../specs/archive/05-bytecode-profile/95-bytecode-heap.md) and the [shared contract](../plans/bytecode-contract.md).
 No96+ behavior, bytecode reduction or JPF compatibility is claimed.
 
 Baseline is an untouched detached checkout, sibling `interleave-95-baseline`. Mutation XML, final

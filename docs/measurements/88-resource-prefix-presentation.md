@@ -3,7 +3,7 @@
 
 ## Revision and scope
 
-[Spec 88](../specs/active/88-resource-prefix-presentation.md) implements approved B8/J2 against
+[Spec 88](../specs/archive/04-symmetry-and-prefixes/88-resource-prefix-presentation.md) implements approved B8/J2 against
 fresh merged main `9abbc4f` (PR #129). The baseline includes its test-latch review fix. The selected
 scope is actual captured-prefix JSON, explicitly computed replay JSON, optional result JSON, and
 the existing viewer. No shortening, new CLI, source-cap change, dependency, or mutation-policy change.

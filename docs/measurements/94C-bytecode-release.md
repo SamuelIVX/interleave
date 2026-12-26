@@ -3,7 +3,7 @@
 
 ## Status and baseline
 
-Local implementation and acceptance checks complete under [Spec94C](../specs/active/94C-bytecode-release.md) and the
+Local implementation and acceptance checks complete under [Spec94C](../specs/archive/05-bytecode-profile/94C-bytecode-release.md) and the
 [shared contract](../plans/bytecode-contract.md). PR140/94B merged at
 `6eb939ea19c3938db8052fc1b32d8f157fc913c7`, verified against remote main before creating the isolated
 `feat/bytecode-public-release` checkout. The original dirty checkout and prior worktrees are preserved.

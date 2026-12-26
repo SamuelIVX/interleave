@@ -51,7 +51,7 @@ Reproduce the scoped check with all eligible covering tests.
 python3 -B tools/mutation.py local --classes 'dev.samhb.interleave.bytecode.BytecodeExplorer,dev.samhb.interleave.report.BenchmarkHarness'
 ```
 
-The [Spec 136](../specs/active/136-validation-order.md) harness change
+The [Spec 136](../specs/archive/06-bytecode-hardening/136-validation-order.md) harness change
 requires candidate-only CI validation. Local results do not establish
 paired preservation, full calibration or closure of the separate CLI census.
 

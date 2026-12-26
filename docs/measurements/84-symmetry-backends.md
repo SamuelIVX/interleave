@@ -22,7 +22,7 @@ Scoped R6 passes. Scoped R5/R7 are not evaluated; the separate default gate is r
 No timeout, memory, nonviable or run-error outcome is counted as a kill. No operator, target-test,
 floor, resource-bound or CI change. Default **436/451 K + 15 S** passes R5/R6/R7, with all 451
 exact identities/statuses matching the fresh baseline. All 33 raw residuals remain below; no new backend mutation survives.
-See [Spec 84](../specs/active/84-certified-symmetry-backends.md) for exactness and ownership contracts.
+See [Spec 84](../specs/archive/04-symmetry-and-prefixes/84-certified-symmetry-backends.md) for exactness and ownership contracts.
 
 ## Lineage rather than population arithmetic
 
