@@ -9,7 +9,7 @@ Interleave's bounded bytecode profile currently models `synchronized` monitors a
 
 ## Decision
 
-1. **Do not model higher-level `java.util.concurrent` classes yet.** They remain explicitly rejected with guidance to use `synchronized` monitors, documented in [docs/diagnostics.md](../diagnostics.md).
+1. **Do not model higher-level `java.util.concurrent` classes yet.** They remain explicitly rejected during loading. For **mutual exclusion** only, [guides/bytecode-authoring.md](../guides/bytecode-authoring.md) recommends `synchronized` monitors; blocking `Condition`/latch coordination is not directly replaceable until `wait`/`notify` (`F08`) is modeled.
 2. **Prerequisites before revisiting:**
    - `E1` (side-effect-free `<clinit>` allowlist),
    - `F08` (`wait`/`notify`/`notifyAll` wait-set semantics — directly informs `Condition`), and
@@ -19,4 +19,4 @@ Interleave's bounded bytecode profile currently models `synchronized` monitors a
 ## Consequences
 
 - Keeps the current SC interpreter small, auditable, and strictly replayable.
-- Users get a clear rejection code and remedy (`synchronized` monitors) instead of silent mismodeling.
+- Users receive a clear rejection code (see [docs/diagnostics.md](../diagnostics.md)) instead of silent mismodeling; mutual-exclusion cases can use `synchronized` monitors, while blocking coordination waits for `F08`.

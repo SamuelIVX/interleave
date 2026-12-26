@@ -51,10 +51,10 @@ jobs:
             -DfuzzCount="$INPUT_COUNT"
 
       - name: Upload failing seed metadata
-        if: failure()
+        if: ${{ always() && job.status != 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: fuzz-failure-seed
+          name: fuzz-failure-seed-${{ github.run_attempt }}
           path: |
             fuzz-run.txt
             build/test-results/test/

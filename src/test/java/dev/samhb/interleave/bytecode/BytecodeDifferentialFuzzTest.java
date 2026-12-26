@@ -41,8 +41,8 @@ final class BytecodeDifferentialFuzzTest {
      */
     @Test
     void randomizedConcurrentFixturesAgreeAcrossModesStrategiesAndBitstate(@TempDir Path tempDir) throws IOException {
-        long seed = Long.getLong("fuzzSeed", 20261225L);
-        int count = Integer.getInteger("fuzzCount", 16);
+        long seed = parseLongProperty("fuzzSeed", 20261225L);
+        int count = parseIntProperty("fuzzCount", 16);
         assertTrue(count > 0 && count <= 500, "fuzzCount must be in 1..500");
 
         int observedViolations = 0;
@@ -80,7 +80,11 @@ final class BytecodeDifferentialFuzzTest {
             assertTrue(dporExact.exhaustive(), "DPOR traversal was not exhaustive: " + context);
             assertEquals(refOutcomes, outcomesOf(dporExact), "REFERENCE vs DPOR outcome mismatch: " + context);
 
-            // 3. Public DFS vs DPOR verdicts must match.
+            // 3. Public DFS and DPOR verdicts must match the exhaustive reference outcomes.
+            boolean expectedViolation = refOutcomes.stream()
+                    .anyMatch(o -> o.kind() == BytecodeExplorer.Kind.CHECK_FALSE
+                            || o.kind() == BytecodeExplorer.Kind.UNCAUGHT_EXCEPTION);
+            boolean expectedDeadlock = refOutcomes.stream().anyMatch(o -> o.kind() == BytecodeExplorer.Kind.DEADLOCK);
             TestResult dfsResult = InterleaveRunner.builder()
                     .strategy(Strategy.DFS)
                     .maxStates(50_000)
@@ -91,14 +95,16 @@ final class BytecodeDifferentialFuzzTest {
                     .maxStates(50_000)
                     .build()
                     .runBytecode(program);
+            assertEquals(expectedViolation, dfsResult.hasViolation(), "DFS violation vs reference: " + context);
+            assertEquals(expectedViolation, dporResult.hasViolation(), "DPOR violation vs reference: " + context);
             assertEquals(
-                    dfsResult.hasViolation(), dporResult.hasViolation(), "DFS vs DPOR violation mismatch: " + context);
+                    expectedDeadlock, !dfsResult.deadlockedTraces().isEmpty(), "DFS deadlock vs reference: " + context);
             assertEquals(
-                    !dfsResult.deadlockedTraces().isEmpty(),
+                    expectedDeadlock,
                     !dporResult.deadlockedTraces().isEmpty(),
-                    "DFS vs DPOR deadlock mismatch: " + context);
+                    "DPOR deadlock vs reference: " + context);
 
-            // 4. Bitstate must never report an irreproducible violation/deadlock.
+            // 4. Bitstate must never report an irreproducible violation/deadlock; replay every witness.
             TestResult bitstateResult = InterleaveRunner.builder()
                     .strategy(Strategy.DFS)
                     .bytecodeBitstate(1_000_003, 4)
@@ -107,20 +113,54 @@ final class BytecodeDifferentialFuzzTest {
                     .runBytecode(program);
             if (bitstateResult.hasViolation()) {
                 observedViolations++;
-                assertTrue(dfsResult.hasViolation(), "Irreproducible BITSTATE violation: " + context);
-                TraceRecord record = bitstateResult.failingTraces().getFirst();
-                assertNotNull(new TraceReplayer().replayBytecode(program, TraceRecord.fromJson(record.toJson())));
+                assertTrue(expectedViolation, "Irreproducible BITSTATE violation: " + context);
+                for (TraceRecord record : bitstateResult.failingTraces()) {
+                    assertNotNull(new TraceReplayer().replayBytecode(program, TraceRecord.fromJson(record.toJson())));
+                }
             }
             if (!bitstateResult.deadlockedTraces().isEmpty()) {
-                assertTrue(!dfsResult.deadlockedTraces().isEmpty(), "Irreproducible BITSTATE deadlock: " + context);
-                TraceRecord record = bitstateResult.deadlockedTraces().getFirst();
-                assertNotNull(new TraceReplayer().replayBytecode(program, TraceRecord.fromJson(record.toJson())));
+                assertTrue(expectedDeadlock, "Irreproducible BITSTATE deadlock: " + context);
+                for (TraceRecord record : bitstateResult.deadlockedTraces()) {
+                    assertNotNull(new TraceReplayer().replayBytecode(program, TraceRecord.fromJson(record.toJson())));
+                }
             }
         }
         // When running a full batch, ensure at least one generated check actually violated and exercised replay.
         if (count >= 4) {
             assertTrue(observedViolations > 0, "Expected at least one violating fixture in seed=" + seed);
         }
+    }
+
+    /**
+     * Strictly parses a base-10 {@code long} system property, returning {@code defaultValue} only
+     * when the property is absent. Rejects blank, octal, malformed, or overflowing values.
+     *
+     * @param name system property name
+     * @param defaultValue fallback used strictly when the property is unset
+     * @return parsed base-10 value
+     */
+    static long parseLongProperty(String name, long defaultValue) {
+        String raw = System.getProperty(name);
+        if (raw == null) {
+            return defaultValue;
+        }
+        return Long.parseLong(raw.trim());
+    }
+
+    /**
+     * Strictly parses a base-10 {@code int} system property, returning {@code defaultValue} only
+     * when the property is absent. Rejects blank, octal, malformed, or overflowing values.
+     *
+     * @param name system property name
+     * @param defaultValue fallback used strictly when the property is unset
+     * @return parsed base-10 value
+     */
+    static int parseIntProperty(String name, int defaultValue) {
+        String raw = System.getProperty(name);
+        if (raw == null) {
+            return defaultValue;
+        }
+        return Integer.parseInt(raw.trim());
     }
 
     /**
