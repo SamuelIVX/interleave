@@ -93,7 +93,8 @@ Expand `interleave`'s bytecode admission profile (`BYTECODE-SC-7`+) to cover the
     - `ops[5]`: `ICONST_0`.
     - `ops[6]`: `PUTSTATIC` targeting own-class `static final boolean $assertionsDisabled` (`ACC_STATIC | ACC_FINAL`, descriptor `Z`).
   - In `validate(...)`, start the straight-line loop at `startIndex = assertionPrefixEnd(code, fields)`.
-  - In `execute(...)`, when `startIndex == 7`, write `state.statics.put(assertFieldId, new BytecodeState.Int(0))`. If `ops.get(7)` is a lone `RETURN`, continue to the next class; otherwise start the frame at `ops.get(7).bci()` and step through `OpcodeExecutor`.
+  - In `execute(...)`, when `startIndex == 7`, write `state.statics.put(assertFieldId, new BytecodeState.Int(0))`, start the frame at `ops.get(7).bci()`, and step the remaining instructions (including the terminal `RETURN`) through `OpcodeExecutor` under the setup budget.
+  - `validate(...)` forbids any subsequent `PUTSTATIC` targeting `$assertionsDisabled` after the recognized prefix, and requires `ACC_STATIC | ACC_FINAL | ACC_SYNTHETIC` on `$assertionsDisabled` while accepting `LDC` of the owning class or any enclosing class prefix (`Outer` for `Outer$Inner`).
 - **Stage 1 (`BytecodePlatform`):**
   - Add `"java/lang/AssertionError"` to `ADMITTED`. `BytecodePlatform.constructible` and `throwableIntrinsic` automatically admit `AssertionError.<init>()V`, `<init>(Ljava/lang/String;)V`, etc.
 
@@ -101,7 +102,7 @@ Expand `interleave`'s bytecode admission profile (`BYTECODE-SC-7`+) to cover the
 
 - Spec 137 (`BYTECODE-SC-7` straight-line `<clinit>`) is merged in PR #210. `[verified]`
 - `javac --release 17` emits the exact 7-instruction assertion-status prefix for `assert`. `[verified]`
-- `BytecodePlatform.ADMITTED` includes `java/lang/Error` and `java/lang/Throwable` but not `java/lang/AssertionError`. `[verified]`
+- `BytecodePlatform.ADMITTED` includes `java/lang/Error`, `java/lang/Throwable`, and (as of this PR) `java/lang/AssertionError`. `[verified]`
 - `BytecodeThrowables.baseCells` and `throwableIntrinsic` automatically recognize any `Throwable` subtype added to `ADMITTED`. `[verified]`
 
 ## Tests

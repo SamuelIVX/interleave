@@ -305,6 +305,102 @@ final class BytecodeClinitTest {
         assertClinitRejected(dir);
     }
 
+    /**
+     * Verifies a nested helper class using {@code assert} (where {@code javac} emits
+     * {@code LDC Fixture.class} for {@code Fixture$Helper}) is admitted and throws
+     * {@code java/lang/AssertionError} when false.
+     *
+     * @throws Exception if compiling the test fixture fails
+     */
+    @Test
+    void admitsNestedAssertionHelperUsingEnclosingClassLiteral() throws Exception {
+        Path dir = compile(temp.resolve("nested-assert"), "Fixture", """
+                import dev.samhb.interleave.bytecode.*;
+                @Model
+                public class Fixture {
+                    static class Helper {
+                        static void check(int x) { assert x > 0; }
+                    }
+                    private int x = 0;
+                    @Actor(id = 0) public void a() { Helper.check(x); }
+                    @Actor(id = 1) public void b() {}
+                }
+                """);
+        BytecodeProgram program = BytecodeLoader.load(dir, "Fixture", BytecodeLimits.defaults());
+        assertEquals("BYTECODE-SC-7", program.profileVersion());
+        TestResult result = InterleaveRunner.builder()
+                .strategy(Strategy.DFS)
+                .maxStates(50_000)
+                .build()
+                .runBytecode(program);
+        assertTrue(result.hasViolation());
+        assertEquals(
+                "java/lang/AssertionError",
+                result.failingTraces()
+                        .getFirst()
+                        .bytecodeEvidence()
+                        .terminal()
+                        .fault()
+                        .type());
+    }
+
+    /**
+     * Verifies an ordinary (non-synthetic) {@code static final boolean $assertionsDisabled} field
+     * initialized with own-class {@code desiredAssertionStatus()} is rejected with
+     * {@code BC-UNSUPPORTED-CLINIT}.
+     *
+     * @throws Exception if compiling the test fixture fails
+     */
+    @Test
+    void rejectsOwnClassNonSyntheticAssertionsDisabledField() throws Exception {
+        Path dir = compile(temp.resolve("non-synthetic-assert-field"), "Fixture", """
+                import dev.samhb.interleave.bytecode.*;
+                @Model
+                public class Fixture {
+                    static final boolean $assertionsDisabled = !Fixture.class.desiredAssertionStatus();
+                    @Actor(id = 0) public void a() { if ($assertionsDisabled) return; }
+                    @Actor(id = 1) public void b() {}
+                }
+                """);
+        assertClinitRejected(dir);
+    }
+
+    /**
+     * Verifies a handcrafted {@code <clinit>} that overwrites {@code $assertionsDisabled} with
+     * {@code iconst_1} after a valid assertion-status prefix is rejected with
+     * {@code BC-UNSUPPORTED-CLINIT}.
+     *
+     * @throws Exception if compiling or transforming the test fixture fails
+     */
+    @Test
+    void rejectsPostPrefixOverwriteOfAssertionsDisabled() throws Exception {
+        Path dir = compile(temp.resolve("assert-overwrite"), "Fixture", """
+                import dev.samhb.interleave.bytecode.*;
+                @Model
+                public class Fixture {
+                    private int x = 0;
+                    @Actor(id = 0) public void a() { assert x > 0; }
+                    @Actor(id = 1) public void b() {}
+                }
+                """);
+        var cf = java.lang.classfile.ClassFile.of();
+        var fixtureDesc = java.lang.constant.ClassDesc.of("Fixture");
+        var boolDesc = java.lang.constant.ConstantDescs.CD_boolean;
+        var initDesc = java.lang.constant.MethodTypeDesc.ofDescriptor("()V");
+        byte[] original = Files.readAllBytes(dir.resolve("Fixture.class"));
+        byte[] transformed = cf.transformClass(
+                cf.parse(original),
+                java.lang.classfile.ClassTransform.transformingMethodBodies(
+                        m -> m.methodName().equalsString("<clinit>"), (builder, element) -> {
+                            if (element instanceof java.lang.classfile.instruction.ReturnInstruction) {
+                                builder.iconst_1().putstatic(fixtureDesc, "$assertionsDisabled", boolDesc);
+                            }
+                            builder.with(element);
+                        }));
+        Files.write(dir.resolve("Fixture.class"), transformed);
+        assertClinitRejected(dir);
+    }
+
     @Test
     void rejectsCrossClassStaticAccessAndOversizedArray() throws Exception {
         Path crossRead = compileMultiple(

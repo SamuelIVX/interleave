@@ -5,6 +5,7 @@ package dev.samhb.interleave.bytecode;
 
 import static java.lang.classfile.ClassFile.ACC_FINAL;
 import static java.lang.classfile.ClassFile.ACC_STATIC;
+import static java.lang.classfile.ClassFile.ACC_SYNTHETIC;
 
 import java.lang.classfile.Opcode;
 import java.lang.classfile.TypeKind;
@@ -258,6 +259,9 @@ final class BytecodeClinit {
                     FieldInstruction field = (FieldInstruction) op.instruction();
                     String owner = field.owner().asInternalName();
                     if (!owner.equals(code.id.owner())) throw reject(code, bci);
+                    if (startIndex == 7
+                            && field.name().stringValue().equals("$assertionsDisabled")
+                            && field.type().stringValue().equals("Z")) throw reject(code, bci);
                     var id = new BytecodeProgram.FieldId(
                             owner, field.name().stringValue(), field.type().stringValue());
                     var decl = fields.get(id);
@@ -289,7 +293,6 @@ final class BytecodeClinit {
             if (startIndex == 7) {
                 var assertField = new BytecodeProgram.FieldId(name, "$assertionsDisabled", "Z");
                 state.statics.put(assertField, new BytecodeState.Int(0));
-                if (ops.get(startIndex).instruction().opcode() == Opcode.RETURN) continue;
             }
             state.start(BytecodeState.SETUP, clinit, java.util.List.of());
             if (startIndex == 7)
@@ -341,7 +344,7 @@ final class BytecodeClinit {
         if (op0.opcode() != Opcode.LDC && op0.opcode() != Opcode.LDC_W) return 0;
         if (!(op0 instanceof ConstantInstruction.LoadConstantInstruction ldc)
                 || !(ldc.constantValue() instanceof java.lang.constant.ClassDesc desc)) return 0;
-        if (!desc.descriptorString().equals("L" + code.id.owner() + ";")) return 0;
+        if (!isSelfOrEnclosingClass(code.id.owner(), desc.descriptorString())) return 0;
         if (!(ops.get(1).instruction() instanceof InvokeInstruction invoke)
                 || invoke.opcode() != Opcode.INVOKEVIRTUAL
                 || !invoke.owner().asInternalName().equals("java/lang/Class")
@@ -362,8 +365,28 @@ final class BytecodeClinit {
                 || !put.type().stringValue().equals("Z")) return 0;
         var id = new BytecodeProgram.FieldId(code.id.owner(), "$assertionsDisabled", "Z");
         var decl = fields.get(id);
-        if (decl == null || (decl.flags() & (ACC_STATIC | ACC_FINAL)) != (ACC_STATIC | ACC_FINAL)) return 0;
+        if (decl == null
+                || (decl.flags() & (ACC_STATIC | ACC_FINAL | ACC_SYNTHETIC))
+                        != (ACC_STATIC | ACC_FINAL | ACC_SYNTHETIC)) return 0;
         return 7;
+    }
+
+    /**
+     * Checks whether {@code descriptor} names {@code owner} itself or one of its enclosing classes
+     * (matching {@code javac}'s emitted {@code LDC Outer.class} for nested assertion helpers).
+     *
+     * @param owner internal name of the class declaring {@code <clinit>}
+     * @param descriptor class literal descriptor from {@code LDC}
+     * @return {@code true} if {@code descriptor} matches {@code owner} or an enclosing prefix
+     */
+    private static boolean isSelfOrEnclosingClass(String owner, String descriptor) {
+        if (descriptor.equals("L" + owner + ";")) return true;
+        int sep = owner.indexOf('$');
+        while (sep > 0) {
+            if (descriptor.equals("L" + owner.substring(0, sep) + ";")) return true;
+            sep = owner.indexOf('$', sep + 1);
+        }
+        return false;
     }
 
     /** Validates value, index, and array receiver for a primitive array store. */
