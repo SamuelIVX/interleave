@@ -17,6 +17,7 @@ final class BytecodePlatform {
             "java/util/concurrent/atomic/AtomicReference",
             "java/lang/StringBuilder",
             "java/lang/Object",
+            "java/lang/Enum",
             "java/lang/Integer",
             "java/lang/Boolean",
             "java/lang/Byte",

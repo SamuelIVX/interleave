@@ -45,11 +45,18 @@ class BytecodeCompilerMatrixTest {
     @Test
     void unsupportedCompilerConstructsStayRejected(@TempDir Path directory) throws Exception {
         var rejected = Map.of(
-                "enum",
-                        "enum Kind {A,B} @Model public class Fixture {public Fixture(){} @Actor(id=0)public void actor(){Kind k=Kind.A;}}",
                 "record",
-                        "record Item(int x){} @Model public class Fixture {public Fixture(){} @Actor(id=0)public void actor(){Item i=new Item(1);}}");
+                "record Item(int x){} @Model public class Fixture {public Fixture(){} @Actor(id=0)public void actor(){Item i=new Item(1);}}");
         for (int release : new int[] {17, 21, 26}) {
+            var enumClasses = BytecodeFixtures.compile(
+                    directory.resolve("enum" + release),
+                    release,
+                    "enum Kind {A,B} @Model public class Fixture {public int ord;public Fixture(){} @Actor(id=0)public void actor(){ord=Kind.B.ordinal();}}");
+            var enumProgram = BytecodeProgramLoader.load(enumClasses, "Fixture");
+            assertEquals(
+                    new BytecodeState.Int(1),
+                    BytecodeFixtures.run(enumProgram, enumProgram.initialState(), 0)
+                            .fixtureField("ord"));
             var assertClasses = BytecodeFixtures.compile(
                     directory.resolve("assertions" + release),
                     release,

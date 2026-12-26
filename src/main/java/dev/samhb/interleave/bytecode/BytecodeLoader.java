@@ -600,7 +600,8 @@ final class BytecodeLoader {
         ClassModel type = ClassFile.of().parse(input);
         if (!type.thisClass().asInternalName().equals(name))
             throw problem("MALFORMED", "Class name/path mismatch", null);
-        if ((type.flags().flagsMask() & (ACC_ANNOTATION | ACC_ENUM | ACC_MODULE)) != 0)
+        if ((type.flags().flagsMask() & (ACC_ANNOTATION | ACC_MODULE)) != 0
+                || ((type.flags().flagsMask() & ACC_ENUM) != 0 && !BytecodeEnum.isSimpleEnum(type)))
             throw problem("UNSUPPORTED", "Unsupported application class kind", null);
         annotationPlacement(type, name.equals(model) ? Set.of("Model") : Set.of());
         classes.put(name, type);
