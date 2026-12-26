@@ -87,6 +87,8 @@ tasks.named<JacocoReport>("jacocoTestReport") {
 
 tasks.test {
     dependsOn(mutationHarnessJar, tasks.jar)
+    System.getProperty("fuzzSeed")?.let { systemProperty("fuzzSeed", it) }
+    System.getProperty("fuzzCount")?.let { systemProperty("fuzzCount", it) }
     doFirst {
         systemProperty("interleave.releaseJar", tasks.jar.get().archiveFile.get().asFile.absolutePath)
         systemProperty("interleave.mutationHarnessJar", mutationHarnessJar.get().archiveFile.get().asFile.absolutePath)
