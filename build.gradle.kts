@@ -8,6 +8,7 @@ plugins {
     `java-library`
     `maven-publish`
     java
+    jacoco
     application
     // Newest published release, and the only one that can be used here at all.
     //
@@ -75,6 +76,14 @@ val mutationHarnessJavadoc = tasks.register<Javadoc>("mutationHarnessJavadoc") {
     destinationDir = layout.buildDirectory.dir("docs/mutationHarnessJavadoc").get().asFile
 }
 tasks.javadoc { dependsOn(mutationHarnessJavadoc) }
+
+tasks.named<JacocoReport>("jacocoTestReport") {
+    dependsOn(tasks.test)
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+}
 
 tasks.test {
     dependsOn(mutationHarnessJar, tasks.jar)
