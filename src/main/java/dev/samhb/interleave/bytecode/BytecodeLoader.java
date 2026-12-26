@@ -234,6 +234,7 @@ final class BytecodeLoader {
                 visited.clear();
             }
         } while (!pending.isEmpty());
+        BytecodeClinit.validateAll(methods, fields, limits);
         validateHierarchy();
         // Parsing is not verification. Never let the default reflection resolver participate.
         var verifier = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(this::hierarchy));
@@ -265,6 +266,7 @@ final class BytecodeLoader {
                 intrinsics);
         BytecodeLibraryAnalysis.validate(program);
         var state = BytecodeState.beforeSetup(program);
+        state = BytecodeClinit.execute(program, state);
         state.start(BytecodeState.SETUP, methods.get(constructor), List.of(BytecodeState.FIXTURE));
         while (state.executions.get(BytecodeState.SETUP).phase != BytecodeState.Phase.TERMINATED) {
             state = OpcodeExecutor.step(program, state, BytecodeState.SETUP).state();
@@ -643,8 +645,10 @@ final class BytecodeLoader {
                 var code = new BytecodeMethod(name, method, constants.get(name));
                 if (code.ops.size() != 1
                         || code.ops.firstEntry().getValue().instruction().opcode() != Opcode.RETURN
-                        || !code.code.exceptionHandlers().isEmpty())
-                    throw problem("UNSUPPORTED", "Executable application <clinit>", code.location(0));
+                        || !code.code.exceptionHandlers().isEmpty()) {
+                    BytecodeClinit.validateLocal(code, fields);
+                    methods.put(code.id, code);
+                }
             }
         }
         return type;
@@ -876,7 +880,7 @@ final class BytecodeLoader {
         try {
             var digest = MessageDigest.getInstance("SHA-256");
             var sink = new DataOutputStream(new DigestOutputStream(OutputStream.nullOutputStream(), digest));
-            sink.writeUTF(BytecodeProgram.profileVersion(intrinsics));
+            sink.writeUTF(BytecodeProgram.profileVersion(intrinsics, BytecodeClinit.hasExecutableClinit(methods)));
             sink.writeInt(bytes.size());
             for (var entry : bytes.entrySet()) {
                 byte[] name = entry.getKey().getBytes(java.nio.charset.StandardCharsets.UTF_8);

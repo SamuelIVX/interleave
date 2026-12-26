@@ -138,7 +138,7 @@ public final class BytecodeProgram {
     /** Returns the frozen execution-profile version used to authenticate evidence.
      * @return bounded sequentially consistent profile identifier */
     public String profileVersion() {
-        return profileVersion(intrinsics);
+        return profileVersion(intrinsics, BytecodeClinit.hasExecutableClinit(methods));
     }
 
     /** Selects an additive atomic profile while preserving existing artifact fingerprints.
@@ -146,6 +146,14 @@ public final class BytecodeProgram {
      * @return exact semantic profile identifier */
     static String profileVersion(Set<BytecodeMethod.Id> intrinsics) {
         return intrinsics.stream().anyMatch(BytecodeAtomics::handles) ? "BYTECODE-SC-6" : PROFILE_VERSION;
+    }
+
+    /** Selects an additive profile when admitted executable static initializers are present.
+     * @param intrinsics closed admitted platform operations
+     * @param executableClinit whether at least one admitted non-empty {@code <clinit>} is loaded
+     * @return exact semantic profile identifier */
+    static String profileVersion(Set<BytecodeMethod.Id> intrinsics, boolean executableClinit) {
+        return executableClinit ? "BYTECODE-SC-7" : profileVersion(intrinsics);
     }
 
     /** Returns the immutable selected execution allowances.
