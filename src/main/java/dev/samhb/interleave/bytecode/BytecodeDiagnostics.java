@@ -182,7 +182,12 @@ public final class BytecodeDiagnostics {
                     "BC-LIMIT-WRAPPER-CACHE",
                     "LIMIT",
                     "Wrapper cache exceeds setup cell allowance",
-                    "Increase BytecodeLimits.setupHeapCells."));
+                    "Increase BytecodeLimits.setupHeapCells."),
+            new Entry(
+                    "BC-LIMIT-LIBRARY-ANALYSIS",
+                    "LIMIT",
+                    "Library allocation-flow analysis budget exceeded",
+                    "Simplify deep local/stack origin propagation or split large helper methods; see Spec 138."));
 
     /** Prevents instantiation of this static catalog. */
     private BytecodeDiagnostics() {}

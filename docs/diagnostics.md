@@ -45,3 +45,4 @@ Stable codes and actionable remedies for `UNSUPPORTED` and `LIMIT` diagnostics t
 | `BC-LIMIT-SUPPRESSION-CELLS` | Empty suppression constant exceeds setup cells | Increase `BytecodeLimits.setupHeapCells`. |
 | `BC-LIMIT-STRING-CONSTANTS` | String constants exceed String/setup allowance | Increase `BytecodeLimits.maxStringLength` or `setupHeapCells`, or shorten literals. |
 | `BC-LIMIT-WRAPPER-CACHE` | Wrapper cache exceeds setup cell allowance | Increase `BytecodeLimits.setupHeapCells`. |
+| `BC-LIMIT-LIBRARY-ANALYSIS` | Library allocation-flow analysis budget exceeded | Simplify deep local/stack origin propagation or split large helper methods (Spec 138). |

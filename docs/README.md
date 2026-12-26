@@ -44,6 +44,7 @@ Historical specifications and measurement ledgers — **do not delete or rewrite
 | [adr-juc-synchronizers.md](plans/adr-juc-synchronizers.md) | **Accepted ADR** | `java.util.concurrent` locks/synchronizers deferred until after `E1`/`F08`/`D3` |
 | [adr-progress-properties.md](plans/adr-progress-properties.md) | **Accepted ADR** | Livelock, starvation & liveness explicit non-goal (`9-F8` / `F16`) |
 | [jpf-comparison-protocol.md](plans/jpf-comparison-protocol.md) | **Active** | 12-model JPF differential comparison protocol (`D2`) |
+| [138-library-analysis-budget.md](specs/active/138-library-analysis-budget.md) | **Active** | Bounded library allocation-flow analysis (`F05`) |
 | [137-bytecode-clinit-allowlist.md](specs/archive/06-bytecode-hardening/137-bytecode-clinit-allowlist.md) | **Shipped (PR #210)** | Conservative side-effect-free `<clinit>` allowlist (`E1` / `F06` stage 1) |
 | [viz-security-hardening.md](plans/viz-security-hardening.md) | Reference / Active | Security posture for static trace viewer |
 | [post-task10-follow-ups.md](plans/post-task10-follow-ups.md) | Historical (complete) | Post-#10 bundles A–L2 (merged) |

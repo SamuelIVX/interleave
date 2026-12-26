@@ -50,24 +50,97 @@ final class BytecodeLibraryAnalysis {
     private final Map<Origin, Set<Integer>> writers = new HashMap<>();
     /** All clone source obligations. */
     private final Map<Clone, Set<Origin>> clones = new HashMap<>();
+    /** Maximum worklist pops permitted during one whole-program allocation-flow validation. */
+    static final int MAX_WORKLIST_STEPS = 200_000;
+    /** Maximum cumulative origin entries produced by joins during one validation. */
+    static final long MAX_JOIN_ORIGINS = 2_000_000L;
+    /** Maximum cumulative frame slots (including primitive slots) copied during one validation. */
+    static final long MAX_FRAME_SLOTS = 2_000_000L;
+    /** Internal fail-closed budget tracker; never enters canonical state or modeled fuel. */
+    private static final class Budget {
+        /** Remaining worklist step ceiling. */
+        private final int maxSteps;
+        /** Remaining cumulative joined-origin ceiling. */
+        private final long maxOrigins;
+        /** Remaining cumulative frame-slot copy ceiling. */
+        private final long maxSlots;
+        /** Executed worklist pops. */
+        private int steps;
+        /** Cumulative joined origin count. */
+        private long origins;
+        /** Cumulative copied frame-slot count. */
+        private long slots;
+        /** Creates a fresh budget for one validation call.
+         * @param maxSteps worklist step ceiling
+         * @param maxOrigins cumulative joined-origin ceiling
+         * @param maxSlots cumulative frame-slot copy ceiling */
+        Budget(int maxSteps, long maxOrigins, long maxSlots) {
+            this.maxSteps = maxSteps;
+            this.maxOrigins = maxOrigins;
+            this.maxSlots = maxSlots;
+        }
+        /** Charges one popped BCI worklist step. */
+        void step() {
+            if (++steps > maxSteps) throw limit();
+        }
+        /** Charges origin entries produced by a union join.
+         * @param count non-negative joined origin count */
+        void chargeOrigins(int count) {
+            origins += count;
+            if (origins > maxOrigins) throw limit();
+        }
+        /** Charges frame slots (including primitive slots) before copying a frame.
+         * @param count non-negative local plus stack slot count */
+        void chargeSlots(int count) {
+            slots += count;
+            if (slots > maxSlots) throw limit();
+        }
+        /** Builds the canonical fail-closed load diagnostic for budget exhaustion. */
+        private static BytecodeLoadException limit() {
+            return BytecodeLoader.problem("LIMIT", "Library allocation-flow analysis budget exceeded", null);
+        }
+    }
     /** Frozen interpreted methods and closed dispatch metadata. */
     private final BytecodeProgram program;
     /** Whether any cross-method/heap summary grew during the current pass. */
     private boolean changed;
+    /** Internal worklist and origin budget for this validation pass. */
+    private final Budget budget;
     /** Creates one isolated whole-program fixed-point computation.
-     * @param program frozen metadata before setup */
-    private BytecodeLibraryAnalysis(BytecodeProgram program) {
+     * @param program frozen metadata before setup
+     * @param budget internal fail-closed analysis budget */
+    private BytecodeLibraryAnalysis(BytecodeProgram program, Budget budget) {
         this.program = program;
+        this.budget = budget;
     }
 
     /** Proves local builders and non-racy clone sources before any setup/search execution.
      * @param program closed validated artifact
-     * @throws BytecodeLoadException when escape or possible concurrent mutation is not excluded */
+     * @throws BytecodeLoadException when escape, concurrent mutation, or budget exhaustion occurs */
     static void validate(BytecodeProgram program) {
+        validate(program, MAX_WORKLIST_STEPS, MAX_JOIN_ORIGINS, MAX_FRAME_SLOTS);
+    }
+
+    /** Proves local builders and non-racy clone sources under explicit internal budgets.
+     * @param program closed validated artifact
+     * @param maxSteps maximum worklist pops permitted
+     * @param maxOrigins maximum cumulative joined origins permitted
+     * @throws BytecodeLoadException when escape, concurrent mutation, or budget exhaustion occurs */
+    static void validate(BytecodeProgram program, int maxSteps, long maxOrigins) {
+        validate(program, maxSteps, maxOrigins, MAX_FRAME_SLOTS);
+    }
+
+    /** Proves local builders and non-racy clone sources under explicit internal budgets.
+     * @param program closed validated artifact
+     * @param maxSteps maximum worklist pops permitted
+     * @param maxOrigins maximum cumulative joined origins permitted
+     * @param maxSlots maximum cumulative copied frame slots permitted
+     * @throws BytecodeLoadException when escape, concurrent mutation, or budget exhaustion occurs */
+    static void validate(BytecodeProgram program, int maxSteps, long maxOrigins, long maxSlots) {
         boolean needed = program.intrinsics.stream()
                 .anyMatch(id -> BytecodeBuilders.handles(id) || id.owner().startsWith("["));
         if (!needed) return;
-        var analysis = new BytecodeLibraryAnalysis(program);
+        var analysis = new BytecodeLibraryAnalysis(program, new Budget(maxSteps, maxOrigins, maxSlots));
         for (String name : program.classes) {
             var clinit = program.methods.get(new BytecodeMethod.Id(name, "<clinit>", "()V"));
             if (clinit != null) analysis.add(new Work(clinit.id, BytecodeState.SETUP), List.of());
@@ -113,19 +186,21 @@ final class BytecodeLibraryAnalysis {
             return;
         }
         var joined = new ArrayList<Value>();
-        for (int i = 0; i < prior.size(); i++) joined.add(join(prior.get(i), arguments.get(i)));
+        for (int i = 0; i < prior.size(); i++) joined.add(join(prior.get(i), arguments.get(i), budget));
         if (!joined.equals(prior)) {
             inputs.put(work, List.copyOf(joined));
             changed = true;
         }
     }
-    /** Joins possible allocations at an already verified computational width.
+    /** Joins possible allocations at an already verified computational width, charging the budget.
      * @param a first value
      * @param b second value
+     * @param budget internal fail-closed analysis budget
      * @return union at the same verified width */
-    private static Value join(Value a, Value b) {
+    private static Value join(Value a, Value b, Budget budget) {
         var set = new HashSet<>(a.origins());
         set.addAll(b.origins());
+        if (budget != null && !set.isEmpty()) budget.chargeOrigins(set.size());
         return new Value(set, a.width());
     }
     /** Creates an untracked value with its verified computational width.
@@ -171,7 +246,7 @@ final class BytecodeLibraryAnalysis {
         boolean grew = false;
         for (var entry : incoming.locals.entrySet()) {
             var old = prior.locals.get(entry.getKey());
-            var next = old == null ? entry.getValue() : join(old, entry.getValue());
+            var next = old == null ? entry.getValue() : join(old, entry.getValue(), null);
             if (!next.equals(old)) {
                 prior.locals.put(entry.getKey(), next);
                 grew = true;
@@ -179,7 +254,7 @@ final class BytecodeLibraryAnalysis {
         }
         for (int i = 0; i < prior.stack.size(); i++) {
             var old = prior.stack.get(i);
-            var next = join(old, incoming.stack.get(i));
+            var next = join(old, incoming.stack.get(i), null);
             if (!next.equals(old)) {
                 prior.stack.set(i, next);
                 grew = true;
@@ -201,8 +276,10 @@ final class BytecodeLibraryAnalysis {
         }
         merge(states, queue, 0, initial);
         while (!queue.isEmpty()) {
+            budget.step();
             int bci = queue.removeFirst();
             var before = states.get(bci);
+            budget.chargeSlots(before.locals.size() + before.stack.size());
             var frame = before.copy();
             var op = method.ops.get(bci);
             var instruction = op.instruction();
@@ -218,7 +295,7 @@ final class BytecodeLibraryAnalysis {
                 if (returned.typeKind() != TypeKind.VOID) {
                     var value = frame.pop();
                     var prior = returns.get(work);
-                    var next = prior == null ? value : join(prior, value);
+                    var next = prior == null ? value : join(prior, value, budget);
                     if (!next.equals(prior)) {
                         returns.put(work, next);
                         changed = true;
@@ -269,7 +346,7 @@ final class BytecodeLibraryAnalysis {
                     var value = frame.pop();
                     if (escaped.addAll(value.origins())) changed = true;
                     var prior = fields.getOrDefault(id, type(field.type().stringValue()));
-                    var next = join(prior, value);
+                    var next = join(prior, value, budget);
                     if (!next.equals(prior)) {
                         fields.put(id, next);
                         changed = true;
@@ -298,7 +375,8 @@ final class BytecodeLibraryAnalysis {
                 var source = frame.pop();
                 var result = type(array.typeKind().upperBound().descriptorString());
                 if (code == Opcode.AALOAD)
-                    for (var origin : source.origins()) result = join(result, elements.getOrDefault(origin, ONE));
+                    for (var origin : source.origins())
+                        result = join(result, elements.getOrDefault(origin, ONE), budget);
                 frame.stack.add(result);
             } else if (instruction instanceof TypeCheckInstruction) {
                 if (code == Opcode.INSTANCEOF) {
@@ -350,7 +428,7 @@ final class BytecodeLibraryAnalysis {
      * @param value stored element */
     private void element(Origin origin, Value value) {
         var prior = elements.getOrDefault(origin, ONE);
-        var next = join(prior, value);
+        var next = join(prior, value, budget);
         if (!next.equals(prior)) {
             elements.put(origin, next);
             changed = true;
@@ -379,20 +457,20 @@ final class BytecodeLibraryAnalysis {
             result = new Value(Set.of(), 1);
             for (var source : receiver.origins()) {
                 var target = allocated(work, op.bci(), source.type());
-                result = join(result, target);
+                result = join(result, target, budget);
                 for (var copy : target.origins()) element(copy, elements.getOrDefault(source, ONE));
             }
         } else {
             var resolved = program.hierarchy.method(owner, name, descriptor);
             if (resolved.owner().equals("java/util/concurrent/atomic/AtomicReference")) {
                 var slot = BytecodeAtomics.payload(resolved.owner());
-                if (name.equals("get")) result = join(result, fields.getOrDefault(slot, ONE));
+                if (name.equals("get")) result = join(result, fields.getOrDefault(slot, ONE), budget);
                 else if (!args.isEmpty()) {
                     // Both CAS branches are possible statically; runtime publication stays success-only.
                     var value = args.getLast();
                     if (escaped.addAll(value.origins())) changed = true;
                     var prior = fields.getOrDefault(slot, ONE);
-                    var next = join(prior, value);
+                    var next = join(prior, value, budget);
                     if (!next.equals(prior)) {
                         fields.put(slot, next);
                         changed = true;
@@ -430,7 +508,8 @@ final class BytecodeLibraryAnalysis {
                                 result,
                                 returns.getOrDefault(
                                         called,
-                                        type(invoke.typeSymbol().returnType().descriptorString())));
+                                        type(invoke.typeSymbol().returnType().descriptorString())),
+                                budget);
                     }
             }
         }
