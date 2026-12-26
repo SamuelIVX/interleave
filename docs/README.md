@@ -33,6 +33,7 @@ Canonical definitions of semantics, formats, and vocabulary:
 Historical specifications and measurement ledgers — **do not delete or rewrite history**:
 - [`docs/specs/`](specs/README.md) — [`active/`](specs/active/) for draft/in-progress specs; [`archive/`](specs/archive/) for completed Specs 01–136 (174 archived Markdown specs + `test-quality-mutations.json`)
 - [`docs/measurements/`](measurements/README.md) — 80 per-phase verification, JPF compatibility, and mutation-hardening ledgers (including `mutation-hardening-inventory.csv`)
+- [`tools/`](../tools/README.md) — CI-first mutation tooling, JPF differential probe harness, and Python unit tests
 
 ## 4. Plans & Roadmaps
 

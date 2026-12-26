@@ -87,7 +87,7 @@ doubles, and nothing made it discoverable from the next spec needing the same de
 
 ## Working on the mutation specs
 
-`docs/specs/archive/02-hardening-and-debt/12-mutation-hardening/` is an active spec set. Three rules there are load-bearing
+`docs/specs/archive/02-hardening-and-debt/12-mutation-hardening/` is the archived mutation-hardening spec set. Three rules there are load-bearing
 and have been got wrong before:
 
 - **Measure the baseline on `main`, never carry a number forward from an older spec's notes.** Spec
