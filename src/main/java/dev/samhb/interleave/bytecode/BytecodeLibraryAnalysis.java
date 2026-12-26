@@ -313,7 +313,7 @@ final class BytecodeLibraryAnalysis {
             initial.locals.put(slot, argument);
             slot += argument.width();
         }
-        merge(states, queue, 0, initial);
+        merge(states, queue, BytecodeClinit.startBci(method, program.fields), initial);
         while (!queue.isEmpty()) {
             budget.step();
             int bci = queue.removeFirst();

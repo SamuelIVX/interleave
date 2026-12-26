@@ -195,21 +195,114 @@ final class BytecodeClinitTest {
                     @Actor(id = 1) public void b() {}
                 }
                 """);
-        Path assertDir = compile(temp.resolve("reject-assert-stmt"), "Fixture", """
+    }
+
+    /**
+     * Verifies {@code assert cond;} executes deterministically enabled ({@code -ea}), passing when
+     * true and throwing a modeled {@code java/lang/AssertionError} when false (Spec 139 Stage 1).
+     *
+     * @throws Exception if compiling the test fixtures fails
+     */
+    @Test
+    void admitsAssertStatementWhenTrueAndThrowsAssertionErrorWhenFalse() throws Exception {
+        Path passDir = compile(temp.resolve("assert-pass"), "Fixture", """
                 import dev.samhb.interleave.bytecode.*;
                 @Model
                 public class Fixture {
-                    private int x;
-                    @Actor(id = 0) public void a() { assert x >= 0; }
+                    private int x = 1;
+                    @Actor(id = 0) public void a() { assert x > 0; }
                     @Actor(id = 1) public void b() {}
                 }
                 """);
-        var assertError = assertThrows(
-                BytecodeLoadException.class,
-                () -> BytecodeLoader.load(assertDir, "Fixture", BytecodeLimits.defaults()));
-        assertEquals("UNSUPPORTED", assertError.category());
-        assertEquals("BC-UNSUPPORTED-CLINIT", assertError.code());
-        assertEquals("<clinit>", assertError.location().name());
+        BytecodeProgram passProgram = BytecodeLoader.load(passDir, "Fixture", BytecodeLimits.defaults());
+        assertEquals("BYTECODE-SC-7", passProgram.profileVersion());
+        TestResult passResult = InterleaveRunner.builder()
+                .strategy(Strategy.DFS)
+                .maxStates(50_000)
+                .build()
+                .runBytecode(passProgram);
+        assertFalse(passResult.hasIncomplete());
+        assertFalse(passResult.hasViolation());
+
+        Path failDir = compile(temp.resolve("assert-fail"), "Fixture", """
+                import dev.samhb.interleave.bytecode.*;
+                @Model
+                public class Fixture {
+                    private int x = 0;
+                    @Actor(id = 0) public void a() { assert x > 0; }
+                    @Actor(id = 1) public void b() {}
+                }
+                """);
+        BytecodeProgram failProgram = BytecodeLoader.load(failDir, "Fixture", BytecodeLimits.defaults());
+        assertEquals("BYTECODE-SC-7", failProgram.profileVersion());
+        TestResult failResult = InterleaveRunner.builder()
+                .strategy(Strategy.DFS)
+                .maxStates(50_000)
+                .build()
+                .runBytecode(failProgram);
+        assertTrue(failResult.hasViolation());
+        assertEquals(
+                "java/lang/AssertionError",
+                failResult
+                        .failingTraces()
+                        .getFirst()
+                        .bytecodeEvidence()
+                        .terminal()
+                        .fault()
+                        .type());
+    }
+
+    /**
+     * Verifies an assertion-status {@code <clinit>} prefix followed by a straight-line
+     * {@code static final Object LOCK = new Object();} both initializes cleanly and enforces mutual
+     * exclusion (Spec 139 Stage 1).
+     *
+     * @throws Exception if compiling the test fixture fails
+     */
+    @Test
+    void admitsAssertCombinedWithStaticFinalObjectLock() throws Exception {
+        Path dir = compile(temp.resolve("assert-and-lock"), "Fixture", """
+                import dev.samhb.interleave.bytecode.*;
+                @Model
+                public class Fixture {
+                    private static final Object LOCK = new Object();
+                    private int count;
+                    @Actor(id = 0) public void a() { synchronized (LOCK) { count = count + 1; assert count >= 1; } }
+                    @Actor(id = 1) public void b() { synchronized (LOCK) { count = count + 1; assert count >= 1; } }
+                    @Check public boolean ok() { return count == 2; }
+                }
+                """);
+        BytecodeProgram program = BytecodeLoader.load(dir, "Fixture", BytecodeLimits.defaults());
+        assertEquals("BYTECODE-SC-7", program.profileVersion());
+        TestResult result = InterleaveRunner.builder()
+                .strategy(Strategy.DFS)
+                .maxStates(50_000)
+                .build()
+                .runBytecode(program);
+        assertFalse(result.hasIncomplete());
+        assertFalse(result.hasViolation());
+    }
+
+    /**
+     * Verifies a {@code <clinit>} calling {@code desiredAssertionStatus()} on another class or
+     * writing a non-assertion field still rejects with {@code BC-UNSUPPORTED-CLINIT}.
+     *
+     * @throws Exception if compiling the test fixtures fails
+     */
+    @Test
+    void rejectsSpoofedDesiredAssertionStatusClinit() throws Exception {
+        Path dir = compileMultiple(
+                temp.resolve("assert-spoof"),
+                List.of(new Source("Other", "public class Other {}"), new Source("Fixture", """
+                                import dev.samhb.interleave.bytecode.*;
+                                @Model
+                                public class Fixture {
+                                    static final boolean $assertionsDisabled = !Other.class.desiredAssertionStatus();
+                                    @Actor(id = 0) public void a() { if ($assertionsDisabled) return; }
+                                    @Actor(id = 1) public void b() {}
+                                }
+                                """)));
+        assertClinitRejected(dir);
     }
 
     @Test
