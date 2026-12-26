@@ -14,7 +14,7 @@ Stable codes and actionable remedies for `UNSUPPORTED` and `LIMIT` diagnostics t
 | `BC-UNSUPPORTED-CONCAT-CONST` | Unsupported constant in concat recipe | Use only `String` or primitive constants in concatenation recipes. |
 | `BC-UNSUPPORTED-RECORD` | Java `record` metadata attribute | Use a plain `final` class with explicit fields instead of a record. |
 | `BC-UNSUPPORTED-METHOD-MODIFIER` | Reachable `native`, `abstract`, or `bridge` method | Replace with a concrete Java method body; native methods are not interpreted. |
-| `BC-UNSUPPORTED-PLATFORM-ALLOC` | Platform allocation outside exception/atomic profiles | Allocate application classes or supported exception/atomic types only. |
+| `BC-UNSUPPORTED-PLATFORM-ALLOC` | Platform allocation outside supported constructors | Allocate application classes, supported exception/atomic types, `String`, or actor-local `StringBuilder`. |
 | `BC-UNSUPPORTED-ARRAY-OP` | Unsupported array operation | Use primitive/reference load/store/length and proven-local `clone()` only. |
 | `BC-UNSUPPORTED-INIT-CAUSE` | Call to `Throwable.initCause` | Pass the cause to a supported exception constructor instead. |
 | `BC-UNSUPPORTED-PLATFORM-OP` | Platform method outside Spec 97/100 allowlist | Replace with an application helper or a supported descriptor; no host fallback is allowed. |

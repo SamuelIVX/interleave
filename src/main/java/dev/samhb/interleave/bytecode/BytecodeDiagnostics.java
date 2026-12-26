@@ -55,7 +55,7 @@ public final class BytecodeDiagnostics {
                     "BC-UNSUPPORTED-PLATFORM-ALLOC",
                     "UNSUPPORTED",
                     "Platform allocation is outside the exception profile",
-                    "Allocate application classes or supported exception/atomic types only."),
+                    "Allocate application classes, supported exception/atomic types, String, or actor-local StringBuilder."),
             new Entry(
                     "BC-UNSUPPORTED-ARRAY-OP",
                     "UNSUPPORTED",

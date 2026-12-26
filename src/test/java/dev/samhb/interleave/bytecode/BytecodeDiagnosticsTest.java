@@ -18,6 +18,10 @@ import org.junit.jupiter.api.Test;
 
 /** Contract tests for stable bytecode diagnostic codes, remedies, and documentation sync. */
 final class BytecodeDiagnosticsTest {
+    private static final Pattern ANY_CALL_PATTERN =
+            Pattern.compile("\\b(?:BytecodeLoader\\.)?problem\\s*\\(\\s*([^,)]+)(?:,\\s*([^,)]+))?|"
+                    + "\\bnew\\s+BytecodeLoadException\\s*\\(\\s*([^,)]+)(?:,\\s*([^,)]+))?");
+    private static final Pattern STRING_LITERAL = Pattern.compile("^\"([^\"]*)\"");
     private static final Pattern THROW_PATTERN =
             Pattern.compile("(?:BytecodeLoader\\.)?problem\\(\\s*\"(UNSUPPORTED|LIMIT)\",\\s*\"([^\"]+)\"|"
                     + "new BytecodeLoadException\\(\\s*\"(UNSUPPORTED|LIMIT)\",\\s*\"([^\"]+)\"");
@@ -43,17 +47,35 @@ final class BytecodeDiagnosticsTest {
         try (Stream<Path> files = Files.list(sourceDir)) {
             for (Path file : files.filter(p -> p.toString().endsWith(".java")).toList()) {
                 String content = Files.readString(file);
-                Matcher matcher = THROW_PATTERN.matcher(content);
-                while (matcher.find()) {
-                    String category = matcher.group(1) != null ? matcher.group(1) : matcher.group(3);
-                    String message = matcher.group(2) != null ? matcher.group(2) : matcher.group(4);
-                    BytecodeDiagnostics.Entry entry = BytecodeDiagnostics.lookup(category, message);
-                    assertNotNull(entry, "Uncataloged " + category + " in " + file.getFileName() + ": " + message);
+                Matcher any = ANY_CALL_PATTERN.matcher(content);
+                while (any.find()) {
+                    String rawCat = (any.group(1) != null ? any.group(1) : any.group(3)).trim();
+                    String rawMsg = any.group(2) != null ? any.group(2) : any.group(4);
+                    // Skip BytecodeLoader.problem's own declaration and forwarding return.
+                    if (file.getFileName().toString().equals("BytecodeLoader.java")
+                            && (rawCat.equals("String category") || rawCat.equals("category"))) {
+                        continue;
+                    }
+                    Matcher catLit = STRING_LITERAL.matcher(rawCat);
+                    assertTrue(
+                            catLit.find(), "Unclassified diagnostic category in " + file.getFileName() + ": " + rawCat);
+                    String category = catLit.group(1);
+                    if (!category.equals("UNSUPPORTED") && !category.equals("LIMIT")) {
+                        continue;
+                    }
+                    assertNotNull(rawMsg, "Missing message argument in " + file.getFileName());
+                    Matcher msgLit = STRING_LITERAL.matcher(rawMsg.trim());
+                    assertTrue(
+                            msgLit.find(),
+                            "Unclassified " + category + " message in " + file.getFileName() + ": " + rawMsg.trim());
+                    BytecodeDiagnostics.Entry entry = BytecodeDiagnostics.lookup(category, msgLit.group(1));
+                    assertNotNull(
+                            entry, "Uncataloged " + category + " in " + file.getFileName() + ": " + msgLit.group(1));
                     sites++;
                 }
             }
         }
-        assertTrue(sites >= 25, "Expected at least 25 cataloged diagnostic sites, found " + sites);
+        assertTrue(sites >= 34, "Expected at least 34 cataloged diagnostic sites, found " + sites);
     }
 
     @Test
