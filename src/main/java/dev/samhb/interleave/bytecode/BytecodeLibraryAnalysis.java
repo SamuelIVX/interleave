@@ -118,7 +118,20 @@ final class BytecodeLibraryAnalysis {
      * @param program closed validated artifact
      * @throws BytecodeLoadException when escape, concurrent mutation, or budget exhaustion occurs */
     static void validate(BytecodeProgram program) {
-        validate(program, MAX_WORKLIST_STEPS, MAX_JOIN_ORIGINS, MAX_FRAME_SLOTS);
+        boolean needed = program.intrinsics.stream()
+                .anyMatch(id -> BytecodeBuilders.handles(id) || id.owner().startsWith("["));
+        if (!needed) return;
+        var analysis =
+                new BytecodeLibraryAnalysis(program, new Budget(MAX_WORKLIST_STEPS, MAX_JOIN_ORIGINS, MAX_FRAME_SLOTS));
+        analysis.seed();
+        do {
+            analysis.changed = false;
+            for (var work : List.copyOf(analysis.inputs.keySet())) analysis.method(work);
+            for (var origin : List.copyOf(analysis.escaped))
+                if (analysis.escaped.addAll(
+                        analysis.elements.getOrDefault(origin, ONE).origins())) analysis.changed = true;
+        } while (analysis.changed);
+        analysis.verifyPostconditions();
     }
 
     /** Proves local builders and non-racy clone sources under explicit internal budgets.
@@ -141,15 +154,7 @@ final class BytecodeLibraryAnalysis {
                 .anyMatch(id -> BytecodeBuilders.handles(id) || id.owner().startsWith("["));
         if (!needed) return;
         var analysis = new BytecodeLibraryAnalysis(program, new Budget(maxSteps, maxOrigins, maxSlots));
-        for (String name : program.classes) {
-            var clinit = program.methods.get(new BytecodeMethod.Id(name, "<clinit>", "()V"));
-            if (clinit != null) analysis.add(new Work(clinit.id, BytecodeState.SETUP), List.of());
-        }
-        analysis.add(
-                new Work(new BytecodeMethod.Id(program.model, "<init>", "()V"), BytecodeState.SETUP), List.of(ONE));
-        for (int actor = 0; actor < program.actors.size(); actor++)
-            analysis.add(new Work(program.actors.get(actor), actor), List.of(ONE));
-        for (var check : program.checks) analysis.add(new Work(check.method(), BytecodeState.OBSERVER), List.of(ONE));
+        analysis.seed();
         do {
             analysis.changed = false;
             for (var work : List.copyOf(analysis.inputs.keySet())) analysis.method(work);
@@ -157,17 +162,33 @@ final class BytecodeLibraryAnalysis {
                 if (analysis.escaped.addAll(
                         analysis.elements.getOrDefault(origin, ONE).origins())) analysis.changed = true;
         } while (analysis.changed);
-        for (var origin : analysis.escaped)
+        analysis.verifyPostconditions();
+    }
+
+    /** Seeds admitted initializers, constructor, actors, and checks for fixed-point analysis. */
+    private void seed() {
+        for (String name : program.classes) {
+            var clinit = program.methods.get(new BytecodeMethod.Id(name, "<clinit>", "()V"));
+            if (clinit != null) add(new Work(clinit.id, BytecodeState.SETUP), List.of());
+        }
+        add(new Work(new BytecodeMethod.Id(program.model, "<init>", "()V"), BytecodeState.SETUP), List.of(ONE));
+        for (int actor = 0; actor < program.actors.size(); actor++)
+            add(new Work(program.actors.get(actor), actor), List.of(ONE));
+        for (var check : program.checks) add(new Work(check.method(), BytecodeState.OBSERVER), List.of(ONE));
+    }
+
+    /** Rejects escaped {@code StringBuilder} instances and shared-writable array clones after convergence. */
+    private void verifyPostconditions() {
+        for (var origin : escaped)
             if (origin.type().equals("java/lang/StringBuilder"))
                 throw BytecodeLoader.problem(
                         "UNSUPPORTED",
                         "Cannot prove StringBuilder remains actor/setup-local",
                         program.methods.get(origin.method()).location(origin.bci()));
-        analysis.clones.forEach((clone, sources) -> {
+        clones.forEach((clone, sources) -> {
             for (var source : sources)
-                if (!(source.owner() == clone.owner() && !analysis.escaped.contains(source))
-                        && analysis.writers.getOrDefault(source, Set.of()).stream()
-                                .anyMatch(owner -> owner >= 0))
+                if (!(source.owner() == clone.owner() && !escaped.contains(source))
+                        && writers.getOrDefault(source, Set.of()).stream().anyMatch(owner -> owner >= 0))
                     throw BytecodeLoader.problem(
                             "UNSUPPORTED",
                             "Cannot prove array clone source free of concurrent mutation",
