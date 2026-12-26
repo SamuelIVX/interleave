@@ -118,7 +118,7 @@ class BytecodeDeclarationTest {
                             })));
             assertTrue(parser.verify(input).isEmpty(), "Initializer fixture must be valid bytecode");
             Files.write(classes.resolve("Fixture.class"), input);
-            if (shape == 0) assertDoesNotThrow(() -> load(classes, "Fixture"));
+            if (shape <= 1) assertDoesNotThrow(() -> load(classes, "Fixture"));
             else {
                 var failure = assertThrows(BytecodeLoadException.class, () -> load(classes, "Fixture"));
                 assertEquals("UNSUPPORTED", failure.category());

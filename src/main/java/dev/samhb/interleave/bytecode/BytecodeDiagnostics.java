@@ -105,7 +105,7 @@ public final class BytecodeDiagnostics {
                     "BC-UNSUPPORTED-CLINIT",
                     "UNSUPPORTED",
                     "Executable application <clinit>",
-                    "Move static field initialization (e.g. locks, arrays) into the fixture constructor, and replace assert with @Check."),
+                    "Only straight-line constants, plain new Object(), 1D primitive arrays, and own-class PUTSTATIC are admitted (Spec 137)."),
             new Entry(
                     "BC-UNSUPPORTED-COMP-TYPE",
                     "UNSUPPORTED",

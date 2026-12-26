@@ -143,22 +143,42 @@ class BytecodeArtifactIdentityTest {
         }
     }
 
-    /** Numeric pool decoding must not replace the explicit executable-initializer rejection with an NPE.
+    /** Numeric pool decoding succeeds for admitted straight-line initializers and still rejects calls cleanly.
      * @param directory compiler workspace
      * @throws Exception for fixture failures */
     @Test
     void numericInitializersRetainTheirUnsupportedDiagnostic(@TempDir Path directory) throws Exception {
         for (String declaration : List.of("double value=9.25;", "long value=123456789L;")) {
+            boolean isDouble = declaration.startsWith("double");
             var classes = BytecodeFixtures.compile(
-                    directory.resolve(declaration.startsWith("double") ? "double" : "long"),
+                    directory.resolve(isDouble ? "double" : "long"),
                     26,
                     "@Model public class Fixture{static " + declaration
                             + "public Fixture(){}@Actor(id=0)public void actor(){}}");
-            var failure = assertThrows(BytecodeLoadException.class, () -> load(classes, "Fixture"));
-            assertEquals("UNSUPPORTED", failure.category());
-            assertTrue(failure.getMessage().contains("Executable application <clinit>"), failure.getMessage());
-            assertEquals(new BytecodeLocation("Fixture", "<clinit>", "()V", 0), failure.location());
+            var program = load(classes, "Fixture");
+            assertEquals("BYTECODE-SC-7", program.profileVersion());
+            var fieldId = new BytecodeProgram.FieldId("Fixture", "value", isDouble ? "D" : "J");
+            var decoded = program.initialState().statics.get(fieldId);
+            if (isDouble) {
+                var bits = assertInstanceOf(BytecodeState.DoubleBits.class, decoded);
+                assertEquals(9.25, Double.longBitsToDouble(bits.bits()));
+            } else {
+                var val = assertInstanceOf(BytecodeState.LongValue.class, decoded);
+                assertEquals(123456789L, val.value());
+            }
         }
+        var rejected = BytecodeFixtures.compile(
+                directory.resolve("rejected"),
+                26,
+                "@Model public class Fixture{static double value=Math.sqrt(9.25);"
+                        + "public Fixture(){}@Actor(id=0)public void actor(){}}");
+        var failure = assertThrows(BytecodeLoadException.class, () -> load(rejected, "Fixture"));
+        assertEquals("UNSUPPORTED", failure.category());
+        assertTrue(failure.getMessage().contains("Executable application <clinit>"), failure.getMessage());
+        assertEquals("Fixture", failure.location().owner());
+        assertEquals("<clinit>", failure.location().name());
+        assertEquals("()V", failure.location().descriptor());
+        assertEquals(3, failure.location().bci());
     }
 
     /** Public evidence and the first failed check use canonical names, independently of declaration order.

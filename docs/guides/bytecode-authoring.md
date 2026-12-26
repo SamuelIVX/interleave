@@ -44,9 +44,9 @@ javac --release 17 -g -cp build/libs/interleave-0.1.0.jar -d build/my-model Coun
 | Idiom | Status | What to do instead |
 |---|---|---|
 | Fixture-constructor fields (`this.lock = new Object();`) | **Accepted** | Preferred pattern for shared locks and state |
-| `static final Object LOCK = new Object();` | **Rejected** (`<clinit>`) | Move lock allocation into the fixture constructor |
+| `static final Object LOCK = new Object();` | **Admitted** (Spec 137, `BYTECODE-SC-7`) | Straight-line own-class static initialization executed during setup |
 | Java `assert expr;` | **Rejected** (`<clinit>` `$assertionsDisabled`) | Use `@Check` methods returning `boolean` |
-| Static arrays / enum initializers | **Rejected** (`<clinit>`) | Initialize arrays/constants in the fixture constructor |
+| Static 1D primitive arrays (`static final int[] T = {1, 2};`) | **Admitted** (Spec 137, `BYTECODE-SC-7`) | Length must be constant and `<= maxArrayLength`; enum initializers remain rejected |
 | `synchronized` blocks & methods, reentrant locks | **Accepted** | Modeled with deadlock detection and monitor cleanup |
 | `wait()` / `notify()` / `notifyAll()` | **Rejected** | Not yet modeled (queued under `F08`) |
 | `AtomicInteger`, `AtomicBoolean`, `AtomicReference` (`get`/`set`/`compareAndSet`) | **Accepted** (`SC6`) | Exact descriptors only; no weak CAS or callbacks |

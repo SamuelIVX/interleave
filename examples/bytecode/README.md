@@ -28,9 +28,9 @@ symmetry selections reject before invoking callbacks. JSON records retain BYTECO
 method/descriptor/BCI locations, with compiler lines when available. Recompile with `-g:none` to omit
 line tables; replay remains based on exact artifact bytes and real BCIs.
 
-Use fixture-constructor fields for locks. A declaration such as `static final Object LOCK=new Object()`
-requires executable `<clinit>` and rejects, as do ordinary static arrays, enum initialization and
-compiler-generated assertion-status setup. Use declared `@Check` methods instead of Java `assert`.
+Straight-line `static final Object` locks and 1D primitive arrays are admitted under `BYTECODE-SC-7`
+(Spec 137). Executable `<clinit>` outside that allowlist (branches, calls, handlers, enums, and
+compiler-generated assertion-status setup) is rejected; use declared `@Check` methods instead of Java `assert`.
 Restricted DPOR and narrow SC atomics are implemented; owned bytecode bitstate is also supported across DFS/CBS/DPOR. Weak memory remains unselected. Compiler-generated synchronized
 cleanup is supported; runtime null/division faults remain modeled behavior rather than loader errors.
 

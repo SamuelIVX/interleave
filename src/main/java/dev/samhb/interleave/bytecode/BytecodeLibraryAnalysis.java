@@ -68,6 +68,10 @@ final class BytecodeLibraryAnalysis {
                 .anyMatch(id -> BytecodeBuilders.handles(id) || id.owner().startsWith("["));
         if (!needed) return;
         var analysis = new BytecodeLibraryAnalysis(program);
+        for (String name : program.classes) {
+            var clinit = program.methods.get(new BytecodeMethod.Id(name, "<clinit>", "()V"));
+            if (clinit != null) analysis.add(new Work(clinit.id, BytecodeState.SETUP), List.of());
+        }
         analysis.add(
                 new Work(new BytecodeMethod.Id(program.model, "<init>", "()V"), BytecodeState.SETUP), List.of(ONE));
         for (int actor = 0; actor < program.actors.size(); actor++)

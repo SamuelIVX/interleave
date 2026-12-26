@@ -85,7 +85,7 @@ final class BytecodeDiagnosticsTest {
         assertEquals("BC-UNSUPPORTED-CLINIT", clinit.code());
         assertNotNull(clinit.hint());
         assertTrue(clinit.getMessage().contains("BC-UNSUPPORTED-CLINIT"));
-        assertTrue(clinit.getMessage().contains("fixture constructor"));
+        assertTrue(clinit.getMessage().contains("Spec 137"));
 
         BytecodeLoadException malformed = new BytecodeLoadException("MALFORMED", "Bad class header", null);
         assertNull(malformed.code());
