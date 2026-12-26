@@ -177,16 +177,37 @@ jobs:
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "Detected code=$code"
 
-  smoke-and-macos:
-    name: Smoke & macOS compatibility (${{ matrix.os }})
+  smoke:
+    name: Smoke quickstarts (ubuntu-latest)
     needs: [changes]
     if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "26"
+          cache: gradle
+
+      - name: Run quickstart smoke test
+        env:
+          CI: "true"
+        run: ./scripts/smoke.sh
+
+  macos:
+    name: macOS compatibility (macos-latest)
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true' && github.event_name != 'pull_request'
+    runs-on: macos-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
 
     steps:
       - name: Checkout Code
@@ -202,7 +223,6 @@ jobs:
           cache: gradle
 
       - name: Run check on macOS
-        if: matrix.os == 'macos-latest'
         run: ./gradlew check --no-daemon
 
       - name: Run quickstart smoke test
