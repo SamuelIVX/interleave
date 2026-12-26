@@ -12,7 +12,7 @@ import java.util.*;
  * <p>{@link #enabledThreadIds()}, {@link #allTerminated()} and {@link #isDeadlockCandidate()} are
  * computed from the program counters by {@link #derive} and cannot be set independently. Callers that
  * recompute them from components risk disagreeing with the configuration they are holding — see
- * {@code docs/specs/active/13-deferred-debt/03-canonical-configuration-key.md}, which records two
+ * {@code docs/specs/archive/02-hardening-and-debt/13-deferred-debt/03-canonical-configuration-key.md}, which records two
  * derivations that had already drifted apart.
  *
  * <p>A finished exploration is not a deadlock: {@code isDeadlockCandidate()} is false once every thread

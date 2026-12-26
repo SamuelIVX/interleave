@@ -135,20 +135,54 @@ def wait_graphs(text: str) -> list[list[list[int]]]:
     return [[list(edge) for edge in graph] for graph in sorted(graphs)]
 
 
+COMPARISONS = {
+    'lost-update': {'final_values': [1, 2], 'completed': True, 'false_checks': ['Fixture.valid()Z'], 'wait_graphs': [], 'check_error': 'lost-update'},
+    'deadlock': {'final_values': [], 'completed': True, 'false_checks': [], 'wait_graphs': [[[0, 1], [1, 0]]], 'check_error': None},
+    'guarded-increment': {'final_values': [2], 'completed': True, 'false_checks': [], 'wait_graphs': [], 'check_error': None},
+    'write-write-race': {'final_values': [1, 2], 'completed': True, 'false_checks': [], 'wait_graphs': [], 'check_error': None},
+    'message-passing': {'final_values': [0, 42], 'completed': True, 'false_checks': [], 'wait_graphs': [], 'check_error': None},
+    'dekker-sc': {'final_values': [0, 1], 'completed': True, 'false_checks': [], 'wait_graphs': [], 'check_error': None},
+    'peterson-sc': {'final_values': [0, 1], 'completed': True, 'false_checks': [], 'wait_graphs': [], 'check_error': None},
+    'reentrant-lock': {'final_values': [2], 'completed': True, 'false_checks': [], 'wait_graphs': [], 'check_error': None},
+    'clinit-lock-deadlock': {'final_values': [], 'completed': True, 'false_checks': [], 'wait_graphs': [[[0, 1], [1, 0]]], 'check_error': None},
+    'clinit-guarded-counter': {'final_values': [2], 'completed': True, 'false_checks': [], 'wait_graphs': [], 'check_error': None},
+    'array-slot-race': {'final_values': [1, 2], 'completed': True, 'false_checks': ['Fixture.valid()Z'], 'wait_graphs': [], 'check_error': 'array-slot-race'},
+    'volatile-flag': {'final_values': [0, 7], 'completed': True, 'false_checks': [], 'wait_graphs': [], 'check_error': None},
+}
+
+
+def expected_observation(name: str) -> dict:
+    """Return the normalized expected outcome contract for one registered comparison fixture."""
+    spec = COMPARISONS[name]
+    return {k: spec[k] for k in ('final_values', 'completed', 'false_checks', 'wait_graphs')}
+
+
 def normalize_jpf(name: str, text: str) -> dict:
     """Project genuine complete JPF outputs to the common actor/property observation vocabulary."""
     checked(search_completed(text), 'JPF search stopped or lacks completion/constraint evidence')
+    spec = COMPARISONS[name]
+    is_deadlock = bool(spec['wait_graphs'])
+    check_error = spec['check_error']
     errors = re.findall(r'^error #\d+: ([^ ]+) "([^\n]*)', text, re.M)
-    allowed = ('gov.nasa.jpf.vm.NoUncaughtExceptionsProperty' if name == 'lost-update'
-               else 'gov.nasa.jpf.vm.NotDeadlockedProperty')
-    checked(all(kind == allowed for kind, _ in errors), 'Unexpected JPF failure class')
-    if name == 'lost-update':
-        checked(all('AssertionError: lost-update' in message for _, message in errors), 'Unexpected JPF exception')
+    if check_error is not None:
+        checked(all(kind == 'gov.nasa.jpf.vm.NoUncaughtExceptionsProperty' for kind, _ in errors),
+                'Unexpected JPF failure class')
+        checked(all(f'AssertionError: {check_error}' in message for _, message in errors),
+                'Unexpected JPF exception')
+    elif is_deadlock:
+        checked(all(kind == 'gov.nasa.jpf.vm.NotDeadlockedProperty' for kind, _ in errors),
+                'Unexpected JPF failure class')
+    else:
+        checked(not errors, 'Unexpected JPF failure class')
+    values = sorted({int(value) for value in re.findall(r'NORMALIZED:FINAL:(-?\d+)', text)})
+    completed = ('NORMALIZED:COMPLETED' in text if is_deadlock
+                 else f'NORMALIZED:FINAL:{max(spec["final_values"])}' in text if check_error is not None
+                 else bool(values))
     return {
-        'final_values': sorted({int(value) for value in re.findall(r'NORMALIZED:FINAL:(-?\d+)', text)}),
-        'completed': 'NORMALIZED:FINAL:2' in text if name == 'lost-update' else 'NORMALIZED:COMPLETED' in text,
-        'false_checks': ['Fixture.valid()Z'] if name == 'lost-update' and errors else [],
-        'wait_graphs': wait_graphs(text) if name == 'deadlock' else [],
+        'final_values': values,
+        'completed': completed,
+        'false_checks': list(spec['false_checks']) if check_error is not None and errors else [],
+        'wait_graphs': wait_graphs(text) if is_deadlock else [],
     }
 
 
@@ -156,18 +190,22 @@ def normalize_interleave(name: str, data: dict) -> dict:
     """Project exact interpreter evidence, rejecting missing/approximate/incomplete observations."""
     checked(data.get('storeType') == 'EXACT', 'Cross-tool reference must use exact storage')
     checked(not data.get('limitExceeded') and not data.get('incompleteTraces'), 'Interleave comparison is incomplete')
+    spec = COMPARISONS[name]
+    tracks_value = bool(spec['final_values'])
+    passing_value = max(spec['final_values']) if spec['check_error'] is not None else None
     values, checks, graphs = set(), set(), set()
     for bucket in ('completedTraces', 'failingTraces', 'deadlockedTraces'):
         for trace in data.get(bucket, []):
             evidence = trace['bytecodeEvidence']
-            if name == 'lost-update':
+            if tracks_value:
                 fields = [value for key, value in evidence['snapshots'][-1]['fields'].items()
                           if key.endswith('.Fixture.value:I')]
                 checked(len(fields) == 1 and fields[0]['type'] == 'INT', 'Missing typed final counter')
                 value = int(fields[0]['raw'])
-                checked((bucket == 'completedTraces' and value == 2)
-                        or (bucket == 'failingTraces' and value == 1),
-                        'Unexpected lost-update outcome/value association')
+                if passing_value is not None:
+                    checked((bucket == 'completedTraces' and value == passing_value)
+                            or (bucket == 'failingTraces' and value != passing_value),
+                            'Unexpected outcome/value association for ' + name)
                 values.add(value)
             if bucket == 'failingTraces':
                 terminal = evidence['terminal']
@@ -237,7 +275,7 @@ def experiment(args: argparse.Namespace, report: dict) -> None:
                      str(INPUTS / 'CompareInterleave.java')], args.output / 'compile-adapter.log', timeout)
     if status:
         raise Blocked('Interleave public API classes unavailable for the comparison adapter')
-    for name in ('lost-update', 'deadlock'):
+    for name in COMPARISONS:
         classes = args.output / name
         classes.mkdir(exist_ok=True)
         status, _ = run([str(args.compiler_home / 'bin/javac'), '--release', str(manifest['common_release']), '-g',
@@ -250,9 +288,7 @@ def experiment(args: argparse.Namespace, report: dict) -> None:
         status, raw = run([str(args.compiler_home / 'bin/java'), f'-Xmx{manifest["max_heap_mib"]}m', '-cp', str(adapter) + os.pathsep + args.interleave_classpath,
                            'CompareInterleave', str(classes)], args.output / (name + '-interleave.log'), manifest['comparison_timeout_seconds'], stdout_only=True)
         checked(status == 0, 'Interleave comparison process failed')
-        expected = {'final_values': [1, 2] if name == 'lost-update' else [], 'completed': True,
-                    'false_checks': ['Fixture.valid()Z'] if name == 'lost-update' else [],
-                    'wait_graphs': [] if name == 'lost-update' else [[[0, 1], [1, 0]]]}
+        expected = expected_observation(name)
         jpf, interleave = normalize_jpf(name, text), normalize_interleave(name, json.loads(raw))
         checked(jpf == interleave == expected, 'Normalized common observations diverged or lost an expected outcome')
         report['comparisons'].append({'fixture': name, 'fixture_class_sha256': digest(classes / 'Fixture.class'),

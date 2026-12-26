@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
  * <p>Spec 12.05 originally expected these mutants to be killed by adding a 3-thread corpus program, on
  * the theory that a uniformly 2-thread corpus left too few distinct {@code (config, lastThreadId,
  * preemption)} triples for wrong dominance to be observable. **Measurement refuted that.** See
- * {@code docs/specs/active/12-mutation-hardening/05-corpus-coverage.md}: with and without
+ * {@code docs/specs/archive/02-hardening-and-debt/12-mutation-hardening/05-corpus-coverage.md}: with and without
  * {@code lost-update-3t}, PIT reports 105 mutants and identical statuses for all of them. So the corpus
  * program is kept as a genuine coverage improvement, and the mutants are closed here by asserting the
  * contracts directly instead.

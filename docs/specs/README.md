@@ -4,7 +4,7 @@ Specifications are separated into **active** (draft or in-progress) and **archiv
 
 ## Active
 
-- [`active/`](active/) — draft and in-progress specifications (currently [`137-bytecode-clinit-allowlist.md`](active/137-bytecode-clinit-allowlist.md))
+- [`active/`](active/) — draft and in-progress specifications (currently empty; Spec 137 merged in PR #210)
 
 ## Archive
 
@@ -17,4 +17,4 @@ Historical specifications and mutation-evidence records — **do not delete or r
 | [`archive/03-source-dsl-and-contracts/`](archive/03-source-dsl-and-contracts/) | Specs 21–70 | Source scalar/array expressions, soundness & verdict contracts, DPOR contracts, report/trace contracts, compiler/parser verification closeout |
 | [`archive/04-symmetry-and-prefixes/`](archive/04-symmetry-and-prefixes/) | Specs 71–93 | Bounded helpers, nested atomics, thread symmetry canonicalization/search/composition, shortest cutoff, resource prefixes, declarative symmetry |
 | [`archive/05-bytecode-profile/`](archive/05-bytecode-profile/) | Specs 94A–101 | Bytecode foundation, concurrency, release, heap, exceptions, core library, CBS, DPOR, atomics, bitstate |
-| [`archive/06-bytecode-hardening/`](archive/06-bytecode-hardening/) | Specs 102–136 | CI-first mutation, loader/verifier/dispatch/library/search/evidence/CLI hardening (note: no Spec 134) |
+| [`archive/06-bytecode-hardening/`](archive/06-bytecode-hardening/) | Specs 102–137 | CI-first mutation, loader/verifier/dispatch/library/search/evidence/CLI hardening, and bounded `<clinit>` allowlist (note: no Spec 134) |

@@ -1,0 +1,71 @@
+name: JPF Differential Comparison
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  jpf-compare:
+    name: Compare 12 matched fixtures vs pinned JPF
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout interleave
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Checkout pinned jpf-core
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: javapathfinder/jpf-core
+          ref: 6964d9b27065a778b988ebf619e8c66b9a797ec5
+          path: external/jpf-core
+          persist-credentials: false
+
+      - name: Setup JDK 17 (JPF host)
+        id: jdk17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build pinned jpf-core
+        working-directory: external/jpf-core
+        env:
+          JAVA_HOME: ${{ steps.jdk17.outputs.path }}
+        run: ./gradlew --max-workers=1 --no-daemon buildJars
+
+      - name: Setup JDK 26 (compiler and interleave)
+        id: jdk26
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "26"
+          cache: gradle
+
+      - name: Build interleave runtime distribution
+        env:
+          JAVA_HOME: ${{ steps.jdk26.outputs.path }}
+        run: ./gradlew --max-workers=1 --no-daemon installDist
+
+      - name: Run 12-model JPF differential comparison
+        run: |
+          CP=$(find build/install/interleave/lib -maxdepth 1 -name '*.jar' | sort | paste -sd: -)
+          python3 tools/jpf_probe.py \
+            --jpf-home external/jpf-core \
+            --jdk-home "${{ steps.jdk17.outputs.path }}" \
+            --compiler-home "${{ steps.jdk26.outputs.path }}" \
+            --interleave-classpath "$CP" \
+            --output build/jpf-comparison
+
+      - name: Upload comparison report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: jpf-comparison-${{ github.run_attempt }}
+          path: build/jpf-comparison/comparison.json
+          if-no-files-found: warn
