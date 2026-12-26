@@ -37,7 +37,7 @@ jobs:
         working-directory: external/jpf-core
         env:
           JAVA_HOME: ${{ steps.jdk17.outputs.path }}
-        run: ./gradlew --max-workers=1 --no-daemon buildJars
+        run: ./gradlew --no-daemon buildJars
 
       - name: Setup JDK 26 (compiler and interleave)
         id: jdk26
@@ -50,7 +50,7 @@ jobs:
       - name: Build interleave runtime distribution
         env:
           JAVA_HOME: ${{ steps.jdk26.outputs.path }}
-        run: ./gradlew --max-workers=1 --no-daemon installDist
+        run: ./gradlew --no-daemon installDist
 
       - name: Run 12-model JPF differential comparison
         run: |
