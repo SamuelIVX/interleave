@@ -136,8 +136,7 @@ final class BytecodeClinitTest {
         var tightCells = new BytecodeLimits(256, 128, 8192, 32, 64, 256, 4096, 128, 10, 1024);
         var cellFailure =
                 assertThrows(BytecodeLoadException.class, () -> BytecodeLoader.load(dir, "Fixture", tightCells));
-        assertTrue(
-                cellFailure.category().equals("SETUP") || cellFailure.category().equals("LIMIT"));
+        assertEquals("SETUP", cellFailure.category());
     }
 
     @Test
@@ -209,10 +208,8 @@ final class BytecodeClinitTest {
                 BytecodeLoadException.class,
                 () -> BytecodeLoader.load(assertDir, "Fixture", BytecodeLimits.defaults()));
         assertEquals("UNSUPPORTED", assertError.category());
-        assertTrue(
-                "BC-UNSUPPORTED-CLINIT".equals(assertError.code())
-                        || "BC-UNSUPPORTED-PLATFORM-META".equals(assertError.code()),
-                assertError.code());
+        assertEquals("BC-UNSUPPORTED-CLINIT", assertError.code());
+        assertEquals("<clinit>", assertError.location().name());
     }
 
     @Test
@@ -281,6 +278,74 @@ final class BytecodeClinitTest {
         BytecodeProgram p2 = BytecodeLoader.load(dir2, "Fixture", BytecodeLimits.defaults());
         assertEquals(p1.artifactDigest(), p2.artifactDigest());
         assertArrayEquals(p1.initialState().canonicalBytes(), p2.initialState().canonicalBytes());
+        var alphaRef = assertInstanceOf(
+                BytecodeState.Ref.class,
+                p1.initialState().statics.get(new BytecodeProgram.FieldId("Alpha", "L", "Ljava/lang/Object;")));
+        var betaRef = assertInstanceOf(
+                BytecodeState.Ref.class,
+                p1.initialState().statics.get(new BytecodeProgram.FieldId("Beta", "L", "Ljava/lang/Object;")));
+        assertTrue(alphaRef.sequence() < betaRef.sequence(), "Alpha.<clinit> must allocate before Beta.<clinit>");
+    }
+
+    @Test
+    void nullReferenceArrayFieldsAreAdmitted() throws Exception {
+        Path dir = compile(temp.resolve("null-ref-arrays"), "Fixture", """
+                import dev.samhb.interleave.bytecode.*;
+                @Model
+                public class Fixture {
+                    private static final Object[] NONE = null;
+                    private static final int[][] MATRIX = null;
+
+                    @Actor(id = 0)
+                    public void a() { Object[] x = NONE; int[][] m = MATRIX; if (x != null || m != null) return; }
+
+                    @Actor(id = 1)
+                    public void b() {}
+                }
+                """);
+        BytecodeProgram program = BytecodeLoader.load(dir, "Fixture", BytecodeLimits.defaults());
+        assertEquals("BYTECODE-SC-7", program.profileVersion());
+        assertEquals(
+                BytecodeState.NULL,
+                program.initialState()
+                        .statics
+                        .get(new BytecodeProgram.FieldId("Fixture", "NONE", "[Ljava/lang/Object;")));
+        assertEquals(
+                BytecodeState.NULL,
+                program.initialState().statics.get(new BytecodeProgram.FieldId("Fixture", "MATRIX", "[[I")));
+    }
+
+    @Test
+    void rejectsHandcraftedNonStandardObjectConstruction() throws Exception {
+        var cf = java.lang.classfile.ClassFile.of();
+        var objectDesc = java.lang.constant.ClassDesc.of("java.lang.Object");
+        var initDesc = java.lang.constant.MethodTypeDesc.ofDescriptor("()V");
+        for (int shape = 0; shape < 2; shape++) {
+            int selected = shape;
+            Path dir = compile(temp.resolve("bad-new-" + shape), "Fixture", """
+                    import dev.samhb.interleave.bytecode.*;
+                    @Model
+                    public class Fixture {
+                        @Actor(id = 0) public void a() {}
+                        @Actor(id = 1) public void b() {}
+                    }
+                    """);
+            byte[] original = Files.readAllBytes(dir.resolve("Fixture.class"));
+            byte[] transformed = cf.transformClass(
+                    cf.parse(original),
+                    java.lang.classfile.ClassTransform.endHandler(builder -> builder.withMethodBody(
+                            "<clinit>", initDesc, java.lang.classfile.ClassFile.ACC_STATIC, code -> {
+                                code.new_(objectDesc);
+                                if (selected == 0) {
+                                    code.pop();
+                                } else {
+                                    code.invokespecial(objectDesc, "<init>", initDesc);
+                                }
+                                code.return_();
+                            })));
+            Files.write(dir.resolve("Fixture.class"), transformed);
+            assertClinitRejected(dir);
+        }
     }
 
     private void assertRejectedClinit(String label, String source) throws Exception {

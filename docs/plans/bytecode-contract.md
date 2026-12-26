@@ -83,11 +83,16 @@ and possible dispatch targets; runtime values do not excuse unsupported reachabl
 methods may remain unsupported unless hierarchy validity or class initialization requires inspection.
 No filesystem access or resolution occurs during exploration/replay after loading the frozen artifact.
 
-Reject application `<clinit>` with executable behavior; an absent or return-only initializer is allowed.
-Supported ConstantValue fields initialize without execution; otherwise static fields have JVM default
-values. Ordinary static Object locks, static arrays, enum machinery and assertion-status initialization
-usually need executable `<clinit>` and reject. Initialize instance locks in the fixture constructor and
-use declared checks instead of Java assertions. This remains true in later phases; no initializer allowlist.
+Admit application `<clinit>` only when it is absent, return-only, or within the Spec 137 bounded straight-line
+allowlist (`BYTECODE-SC-7`): empty exception handlers, trailing `RETURN`, constants/stack ops, plain
+`NEW java/lang/Object; DUP; INVOKESPECIAL java/lang/Object.<init>()V`, 1D primitive `NEWARRAY` with constant
+length `<= maxArrayLength` and primitive array stores, and own-class static `PUTSTATIC`. Admitted initializers
+run deterministically in ascending lexicographical order of binary class internal name strictly through
+`OpcodeExecutor` before the fixture constructor `<init>()V`, charging setup budgets (`SETUP` on exhaustion).
+Supported `ConstantValue` fields initialize without execution; otherwise static fields have JVM default values.
+Enum machinery, Java assertion-status setup, branches, loops, handlers, cross-class static accesses, helper
+calls, and arbitrary constructors reject with `BC-UNSUPPORTED-CLINIT`. Initialize unsupported state in the
+fixture constructor and use declared `@Check` methods instead of Java assertions.
 
 94C introduces `dev.samhb.interleave.format.BytecodeProgramLoader`:
 

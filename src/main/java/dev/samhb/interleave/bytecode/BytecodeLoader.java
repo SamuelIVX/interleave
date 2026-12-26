@@ -645,7 +645,10 @@ final class BytecodeLoader {
                 var code = new BytecodeMethod(name, method, constants.get(name));
                 if (code.ops.size() != 1
                         || code.ops.firstEntry().getValue().instruction().opcode() != Opcode.RETURN
-                        || !code.code.exceptionHandlers().isEmpty()) methods.put(code.id, code);
+                        || !code.code.exceptionHandlers().isEmpty()) {
+                    BytecodeClinit.validateLocal(code, fields);
+                    methods.put(code.id, code);
+                }
             }
         }
         return type;

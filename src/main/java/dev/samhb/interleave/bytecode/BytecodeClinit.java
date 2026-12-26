@@ -26,7 +26,7 @@ final class BytecodeClinit {
      * Abstract operand-stack entry used during conservative {@code <clinit>} admission.
      */
     private sealed interface Slot
-            permits IntSlot, LongSlot, FloatSlot, DoubleSlot, NullSlot, StringSlot, UninitObj, Obj, ArraySlot {
+            permits IntSlot, LongSlot, FloatSlot, DoubleSlot, NullSlot, StringSlot, Obj, ArraySlot {
         /**
          * Returns whether this value occupies two JVM operand-stack slots.
          *
@@ -54,9 +54,6 @@ final class BytecodeClinit {
 
     /** {@code java.lang.String} literal slot. */
     private record StringSlot() implements Slot {}
-
-    /** Freshly allocated, uninitialized {@code java/lang/Object} token. */
-    private record UninitObj(int id) implements Slot {}
 
     /** Initialized {@code java/lang/Object} reference slot. */
     private record Obj() implements Slot {}
@@ -88,7 +85,20 @@ final class BytecodeClinit {
     }
 
     /**
-     * Validates every non-empty {@code <clinit>} in {@code methods} against the Spec 137 allowlist.
+     * Performs class-local opcode and shape validation for one non-empty {@code <clinit>} before
+     * call-graph discovery inspects actor references.
+     *
+     * @param code decoded {@code <clinit>} method
+     * @param fields field declarations populated for at least the owning class
+     * @throws BytecodeLoadException with {@code UNSUPPORTED} ({@code BC-UNSUPPORTED-CLINIT}) on rejection
+     */
+    static void validateLocal(BytecodeMethod code, Map<BytecodeProgram.FieldId, BytecodeProgram.Field> fields) {
+        validate(code, fields, null);
+    }
+
+    /**
+     * Validates every non-empty {@code <clinit>} in {@code methods} against the Spec 137 allowlist,
+     * including {@code maxArrayLength} bounds.
      *
      * @param methods validated reachable methods plus candidate {@code <clinit>} bodies
      * @param fields resolved field declarations across all loaded classes
@@ -105,11 +115,12 @@ final class BytecodeClinit {
     }
 
     /**
-     * Validates one non-empty {@code <clinit>} body.
+     * Validates one non-empty {@code <clinit>} body. When {@code limits} is {@code null}, checks all
+     * class-local rules (leaving only {@code maxArrayLength} for the post-discovery pass).
      *
      * @param code decoded {@code <clinit>} method
      * @param fields resolved field declarations
-     * @param limits configured execution limits
+     * @param limits configured execution limits, or {@code null} for class-local preflight
      */
     private static void validate(
             BytecodeMethod code, Map<BytecodeProgram.FieldId, BytecodeProgram.Field> fields, BytecodeLimits limits) {
@@ -117,9 +128,10 @@ final class BytecodeClinit {
             throw reject(code, 0);
         }
         int lastBci = code.ops.lastKey();
+        var ops = new java.util.ArrayList<>(code.ops.values());
         Deque<Slot> stack = new ArrayDeque<>();
-        int nextObjId = 0;
-        for (BytecodeMethod.Op op : code.ops.values()) {
+        for (int index = 0; index < ops.size(); index++) {
+            BytecodeMethod.Op op = ops.get(index);
             int bci = op.bci();
             Opcode opcode = op.instruction().opcode();
             if (opcode == Opcode.RETURN) {
@@ -204,29 +216,30 @@ final class BytecodeClinit {
                 }
                 case NEW -> {
                     NewObjectInstruction alloc = (NewObjectInstruction) op.instruction();
-                    if (!alloc.className().asInternalName().equals("java/lang/Object")) {
+                    if (!alloc.className().asInternalName().equals("java/lang/Object") || index + 2 >= ops.size()) {
                         throw reject(code, bci);
                     }
-                    stack.push(new UninitObj(nextObjId++));
-                }
-                case INVOKESPECIAL -> {
-                    InvokeInstruction invoke = (InvokeInstruction) op.instruction();
-                    if (!invoke.owner().asInternalName().equals("java/lang/Object")
+                    BytecodeMethod.Op dupOp = ops.get(index + 1);
+                    BytecodeMethod.Op initOp = ops.get(index + 2);
+                    if (dupOp.instruction().opcode() != Opcode.DUP
+                            || !(initOp.instruction() instanceof InvokeInstruction invoke)
+                            || invoke.opcode() != Opcode.INVOKESPECIAL
+                            || !invoke.owner().asInternalName().equals("java/lang/Object")
                             || !invoke.name().stringValue().equals("<init>")
                             || !invoke.type().stringValue().equals("()V")) {
                         throw reject(code, bci);
                     }
-                    Slot target = pop(stack, code, bci);
-                    if (!(target instanceof UninitObj uninit)) throw reject(code, bci);
-                    replaceUninit(stack, uninit.id());
+                    stack.push(OBJ);
+                    index += 2;
                 }
+                case INVOKESPECIAL -> throw reject(code, bci);
                 case NEWARRAY -> {
                     NewPrimitiveArrayInstruction arr = (NewPrimitiveArrayInstruction) op.instruction();
                     Slot lenSlot = pop(stack, code, bci);
                     if (!(lenSlot instanceof IntSlot intLen)
                             || intLen.constant() == null
                             || intLen.constant() < 0
-                            || intLen.constant() > limits.maxArrayLength()) {
+                            || (limits != null && intLen.constant() > limits.maxArrayLength())) {
                         throw reject(code, bci);
                     }
                     stack.push(new ArraySlot(arr.typeKind()));
@@ -304,24 +317,23 @@ final class BytecodeClinit {
 
     /** Checks whether a stack slot is assignable to a static field descriptor in this restricted subset. */
     private static boolean assignable(Slot value, String descriptor) {
+        if (value instanceof NullSlot) {
+            return descriptor.startsWith("L") || descriptor.startsWith("[");
+        }
         return switch (descriptor) {
             case "Z", "B", "C", "S", "I" -> value instanceof IntSlot;
             case "J" -> value instanceof LongSlot;
             case "F" -> value instanceof FloatSlot;
             case "D" -> value instanceof DoubleSlot;
             case "Ljava/lang/Object;" ->
-                value instanceof Obj
-                        || value instanceof NullSlot
-                        || value instanceof StringSlot
-                        || value instanceof ArraySlot;
-            case "Ljava/lang/String;" -> value instanceof StringSlot || value instanceof NullSlot;
+                value instanceof Obj || value instanceof StringSlot || value instanceof ArraySlot;
+            case "Ljava/lang/String;" -> value instanceof StringSlot;
             default -> {
                 if (descriptor.startsWith("[") && descriptor.length() == 2) {
-                    if (value instanceof NullSlot) yield true;
                     if (!(value instanceof ArraySlot slot)) yield false;
                     yield descriptor.equals("[" + primitiveDescriptor(slot.kind()));
                 }
-                yield value instanceof NullSlot && descriptor.startsWith("L");
+                yield false;
             }
         };
     }
@@ -339,16 +351,6 @@ final class BytecodeClinit {
             case DOUBLE -> "D";
             default -> "";
         };
-    }
-
-    /** Replaces every stack alias of an uninitialized {@code Object} token after {@code <init>()V}. */
-    private static void replaceUninit(Deque<Slot> stack, int id) {
-        var copy = new ArrayDeque<Slot>(stack.size());
-        while (!stack.isEmpty()) {
-            Slot s = stack.removeLast();
-            copy.push(s instanceof UninitObj u && u.id() == id ? OBJ : s);
-        }
-        stack.addAll(copy);
     }
 
     /** Pops one slot or rejects underflow. */
