@@ -1,0 +1,72 @@
+# Bytecode Model Authoring Guide
+
+How to write compiled Java models for Interleave's bounded, sequentially consistent (SC) bytecode checker.
+
+> For full semantics and versioned profile rules, see [bytecode-contract.md](../plans/bytecode-contract.md). For runnable examples, see [examples/bytecode/README.md](../../examples/bytecode/README.md).
+
+## Minimal Structure
+
+Annotate a `public final` fixture class with `@Model`, declare 1–8 `@Actor(id = N)` entry methods (`void`, no parameters), and declare optional pure `@Check` methods returning `boolean`.
+
+```java
+package my.model;
+
+import dev.samhb.interleave.bytecode.Actor;
+import dev.samhb.interleave.bytecode.Check;
+import dev.samhb.interleave.bytecode.Model;
+
+@Model
+public final class CounterRace {
+    public int counter;
+
+    public CounterRace() {}
+
+    @Actor(id = 0)
+    public void incA() { counter++; }
+
+    @Actor(id = 1)
+    public void incB() { counter++; }
+
+    @Check
+    public boolean noLostUpdate() { return counter == 2; }
+}
+```
+
+Save as `CounterRace.java`, compile with `javac --release 17` (Java 17–26 class files are accepted), and pass the output directory to `--class-path`:
+
+```bash
+javac --release 17 -g -cp build/libs/interleave-0.1.0.jar -d build/my-model CounterRace.java
+./gradlew --max-workers=1 -PpitestThreads=1 run --args='--bytecode my.model.CounterRace --class-path build/my-model --strategy DFS --store exact --json'
+```
+
+## Accepted vs Rejected Idioms
+
+| Idiom | Status | What to do instead |
+|---|---|---|
+| Fixture-constructor fields (`this.lock = new Object();`) | **Accepted** | Preferred pattern for shared locks and state |
+| `static final Object LOCK = new Object();` | **Rejected** (`<clinit>`) | Move lock allocation into the fixture constructor |
+| Java `assert expr;` | **Rejected** (`<clinit>` `$assertionsDisabled`) | Use `@Check` methods returning `boolean` |
+| Static arrays / enum initializers | **Rejected** (`<clinit>`) | Initialize arrays/constants in the fixture constructor |
+| `synchronized` blocks & methods, reentrant locks | **Accepted** | Modeled with deadlock detection and monitor cleanup |
+| `wait()` / `notify()` / `notifyAll()` | **Rejected** | Not yet modeled (queued under `F08`) |
+| `AtomicInteger`, `AtomicBoolean`, `AtomicReference` (`get`/`set`/`compareAndSet`) | **Accepted** (`SC6`) | Exact descriptors only; no weak CAS or callbacks |
+| `ReentrantLock`, `Semaphore`, `CountDownLatch`, `ConcurrentHashMap` | **Rejected** | Use `synchronized` monitors for now |
+| `Thread.start`, `sleep`, `join`, `yield`, interrupts | **Rejected** | Use fixed `@Actor(id = 0..7)` methods |
+| `String`, wrappers, `Math`, `Objects`, local `StringBuilder`, safe array clone | **Accepted** | Exact descriptors in Spec 97; builders must stay actor-local |
+| `try` / `catch` / `finally` / restricted try-with-resources | **Accepted** | Implicit VM `getMessage()` on null/div-by-zero rejects |
+| `long`, `float`, `double` arithmetic and arrays | **Accepted** | Single SC accesses; no JMM tearing claimed |
+| Lambdas / `invokedynamic` (outside string concat) | **Rejected** | Use named methods or closed-hierarchy classes |
+| JAR files on `--class-path` | **Rejected** | Pass an immutable directory of `.class` files |
+
+## Resource Limits
+
+Every model runs under immutable `BytecodeLimits` (defaults: 256 actor instructions, 128 actor allocations, 8,192 actor heap cells, call depth 32, array length 64, string length 256, 4,096 setup instructions, 1,024 check instructions). Setup exhaustion fails `BytecodeLoader.load` with a `SETUP` diagnostic before search begins. Actor or observer exhaustion ends that execution prefix as `INCOMPLETE` — it never silently freezes an actor.
+
+Class-file loading limits are enforced separately by `BytecodeLoader` (1 MiB per class, 8 MiB total, 64 classes).
+
+## Strategy Selection
+
+- **Default (`--strategy DFS --store exact`):** exhaustive within limits.
+- **Context-bounded (`--strategy CONTEXT_BOUNDED --max-preemptions K`):** bounds preemptive switches away from enabled actors; returns `INCOMPLETE` instead of `PASS` when bounded.
+- **DPOR (`--strategy DPOR`):** reduces forward `int`/`boolean` fixture models with static fields; falls back conservatively to DFS with an explicit fallback reason for monitors, heap, loops, or atomics.
+- **Approximate (`--store bitstate`):** single Bloom filter trading completeness for memory (`APPROXIMATE_PASS`).

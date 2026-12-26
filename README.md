@@ -53,12 +53,12 @@ Built-in corpus: `peterson`, `broken-peterson`, `broken-peterson-v2`, `deadlock`
 ### 3. Check compiled Java bytecode
 
 ```bash
-javac --release 17 -g -cp build/libs/interleave-1.0-SNAPSHOT.jar -d build/bytecode-examples examples/bytecode/LostUpdate.java examples/bytecode/TwoLockDeadlock.java
+javac --release 17 -g -cp build/libs/interleave-0.1.0.jar -d build/bytecode-examples examples/bytecode/LostUpdate.java examples/bytecode/TwoLockDeadlock.java
 ./gradlew --max-workers=1 -PpitestThreads=1 run --args="--bytecode examples.bytecode.LostUpdate --class-path build/bytecode-examples --strategy DFS --store exact --json"
 ./gradlew --max-workers=1 -PpitestThreads=1 run --args="--bytecode examples.bytecode.TwoLockDeadlock --class-path build/bytecode-examples --strategy DFS --store exact"
 ```
 
-These quickstarts are smoke-tested in CI by [`scripts/smoke.sh`](scripts/smoke.sh) (which builds with `jar`, resolves the application JAR dynamically excluding `mutation-harness`, and parses each JSON report's verdict and `soundness: true`). More bytecode walkthroughs live in [examples/bytecode/README.md](examples/bytecode/README.md).
+These quickstarts are smoke-tested in CI by [`scripts/smoke.sh`](scripts/smoke.sh) (which builds with `jar`, resolves the application JAR dynamically excluding `mutation-harness`, and parses each JSON report's verdict and `soundness: true`). Release archives also ship a runnable distribution (`distZip` → `bin/interleave --bytecode ...`, requiring JDK 26). More bytecode walkthroughs live in [examples/bytecode/README.md](examples/bytecode/README.md).
 
 ---
 
