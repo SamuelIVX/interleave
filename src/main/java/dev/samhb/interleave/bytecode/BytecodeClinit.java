@@ -130,6 +130,7 @@ final class BytecodeClinit {
         if (!code.code.exceptionHandlers().isEmpty()) {
             throw reject(code, 0);
         }
+        if (BytecodeEnum.isSimpleEnumClinit(code, fields)) return;
         int lastBci = code.ops.lastKey();
         var ops = new java.util.ArrayList<>(code.ops.values());
         int startIndex = assertionPrefixEnd(code, ops, fields);
@@ -288,6 +289,10 @@ final class BytecodeClinit {
         for (String name : program.classes) {
             var clinit = program.methods.get(new BytecodeMethod.Id(name, "<clinit>", "()V"));
             if (clinit == null) continue;
+            if (BytecodeEnum.isSimpleEnumClinit(clinit, program.fields)) {
+                state = BytecodeEnum.executeSimpleEnumClinit(program, clinit, state);
+                continue;
+            }
             var ops = new java.util.ArrayList<>(clinit.ops.values());
             int startIndex = assertionPrefixEnd(clinit, ops, program.fields);
             if (startIndex == 7) {

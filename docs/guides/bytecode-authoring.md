@@ -46,7 +46,8 @@ javac --release 17 -g -cp build/libs/interleave-0.1.0.jar -d build/my-model Coun
 | Fixture-constructor fields (`this.lock = new Object();`) | **Accepted** | Preferred pattern for shared locks and state |
 | `static final Object LOCK = new Object();` | **Admitted** (Spec 137, `BYTECODE-SC-7`) | Straight-line own-class static initialization executed during setup |
 | Java `assert expr;` | **Admitted** (Spec 139, `BYTECODE-SC-7`) | Deterministic `-ea` semantics; throws modeled `java.lang.AssertionError` when false |
-| Static 1D primitive arrays (`static final int[] T = {1, 2};`) | **Admitted** (Spec 137, `BYTECODE-SC-7`) | Length must be constant and `<= maxArrayLength`; enum initializers remain rejected |
+| Static 1D primitive arrays (`static final int[] T = {1, 2};`) | **Admitted** (Spec 137, `BYTECODE-SC-7`) | Length must be constant and `<= maxArrayLength` |
+| Simple `final enum` (`ordinal()`, `name()`, `values()`) | **Admitted** (Spec 139 Stage 2, `BYTECODE-SC-7`) | Enums with constant-specific bodies or custom `<clinit>` remain rejected |
 | `synchronized` blocks & methods, reentrant locks | **Accepted** | Modeled with deadlock detection and monitor cleanup |
 | `wait()` / `notify()` / `notifyAll()` | **Rejected** | Not yet modeled (queued under `F08`) |
 | `AtomicInteger`, `AtomicBoolean`, `AtomicReference` (`get`/`set`/`compareAndSet`) | **Accepted** (`SC6`) | Exact descriptors only; no weak CAS or callbacks |
