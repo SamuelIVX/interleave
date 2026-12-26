@@ -12,7 +12,6 @@ import dev.samhb.interleave.search.DfsResult;
 import dev.samhb.interleave.search.Invariant;
 import dev.samhb.interleave.search.StateStore;
 import dev.samhb.interleave.search.Trace;
-import dev.samhb.interleave.search.TraceOutcome;
 import dev.samhb.interleave.search.TraceReplayer;
 import dev.samhb.interleave.state.BitstateStore;
 import dev.samhb.interleave.state.HashingStateStore;
@@ -518,8 +517,7 @@ public final class BenchmarkHarness {
      * @return true if a violation or deadlock was recorded
      */
     private static boolean isFailure(DfsResult result) {
-        return result.traces().stream()
-                .anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION || t.outcome() == TraceOutcome.DEADLOCK);
+        return BenchmarkVerdicts.isFailure(result);
     }
 
     /**
@@ -619,45 +617,18 @@ public final class BenchmarkHarness {
      * @return "VIOLATION", "DEADLOCK", or "PASS"
      */
     private static String actualVerdict(DfsResult result) {
-        boolean hasViolation = result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION);
-        boolean hasDeadlock = result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.DEADLOCK);
-
-        if (hasViolation) return "VIOLATION";
-        if (hasDeadlock) return "DEADLOCK";
-        if (result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.INCOMPLETE)) return "INCOMPLETE";
-        return "PASS";
+        return BenchmarkVerdicts.actualVerdict(result);
     }
 
     /**
      * Derives the verdict for a context-bounded search.
      *
-     * <p>Separate from {@link #actualVerdict(DfsResult)} on purpose. Two reasons:
-     * <ul>
-     *   <li>Bitstate DFS/STATIC_POR/DPOR rows keep reporting {@code PASS}. Changing the shared
-     *       helper to relabel every approximate result would rewrite every existing report row and
-     *       pull all of them into the {@code BenchmarkHarnessTest} attestation filter.</li>
-     *   <li>A bitstate context-bounded run is genuinely inconclusive -- Bloom false positives can
-     *       prune real states -- so calling it {@code PASS} would overstate what was proven.</li>
-     * </ul>
-     *
-     * <p>The trade-off is deliberate: a report can show {@code APPROXIMATE_PASS} on context-bounded
-     * bitstate rows while showing {@code PASS} on the other bitstate rows.
-     *
      * @param result the exploration result
      * @param storeType the store type used
-     * @return "VIOLATION", "DEADLOCK", "INCOMPLETE", or "APPROXIMATE_PASS"
+     * @return verdict string
      */
     private static String cbVerdict(DfsResult result, StoreType storeType) {
-        if (result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.VIOLATION)) {
-            return "VIOLATION";
-        }
-        if (result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.DEADLOCK)) {
-            return "DEADLOCK";
-        }
-        if (result.traces().stream().anyMatch(t -> t.outcome() == TraceOutcome.INCOMPLETE)) {
-            return "INCOMPLETE";
-        }
-        return storeType == StoreType.EXACT ? "PASS" : "APPROXIMATE_PASS";
+        return BenchmarkVerdicts.cbVerdict(result, storeType);
     }
 
     /**
@@ -667,10 +638,7 @@ public final class BenchmarkHarness {
      * @return the first trace with VIOLATION or DEADLOCK outcome, or null if none
      */
     private static Trace findFailingTrace(DfsResult result) {
-        return result.traces().stream()
-                .filter(t -> t.outcome() == TraceOutcome.VIOLATION || t.outcome() == TraceOutcome.DEADLOCK)
-                .findFirst()
-                .orElse(null);
+        return BenchmarkVerdicts.findFailingTrace(result);
     }
 
     /**
