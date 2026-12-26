@@ -56,6 +56,8 @@ final class BytecodeLibraryAnalysis {
     static final long MAX_JOIN_ORIGINS = 2_000_000L;
     /** Maximum cumulative frame slots (including primitive slots) copied during one validation. */
     static final long MAX_FRAME_SLOTS = 2_000_000L;
+    /** Active thread-local budget so pinned static {@code merge} and {@code Frame.copy} share enforcement. */
+    private static final ThreadLocal<Budget> ACTIVE_BUDGET = new ThreadLocal<>();
     /** Internal fail-closed budget tracker; never enters canonical state or modeled fuel. */
     private static final class Budget {
         /** Remaining worklist step ceiling. */
@@ -123,15 +125,22 @@ final class BytecodeLibraryAnalysis {
         if (!needed) return;
         var analysis =
                 new BytecodeLibraryAnalysis(program, new Budget(MAX_WORKLIST_STEPS, MAX_JOIN_ORIGINS, MAX_FRAME_SLOTS));
-        analysis.seed();
-        do {
-            analysis.changed = false;
-            for (var work : List.copyOf(analysis.inputs.keySet())) analysis.method(work);
-            for (var origin : List.copyOf(analysis.escaped))
-                if (analysis.escaped.addAll(
-                        analysis.elements.getOrDefault(origin, ONE).origins())) analysis.changed = true;
-        } while (analysis.changed);
-        analysis.verifyPostconditions();
+        Budget previous = ACTIVE_BUDGET.get();
+        ACTIVE_BUDGET.set(analysis.budget);
+        try {
+            analysis.seed();
+            do {
+                analysis.changed = false;
+                for (var work : List.copyOf(analysis.inputs.keySet())) analysis.method(work);
+                for (var origin : List.copyOf(analysis.escaped))
+                    if (analysis.escaped.addAll(
+                            analysis.elements.getOrDefault(origin, ONE).origins())) analysis.changed = true;
+            } while (analysis.changed);
+            analysis.verifyPostconditions();
+        } finally {
+            if (previous == null) ACTIVE_BUDGET.remove();
+            else ACTIVE_BUDGET.set(previous);
+        }
     }
 
     /** Proves local builders and non-racy clone sources under explicit internal budgets.
@@ -154,15 +163,22 @@ final class BytecodeLibraryAnalysis {
                 .anyMatch(id -> BytecodeBuilders.handles(id) || id.owner().startsWith("["));
         if (!needed) return;
         var analysis = new BytecodeLibraryAnalysis(program, new Budget(maxSteps, maxOrigins, maxSlots));
-        analysis.seed();
-        do {
-            analysis.changed = false;
-            for (var work : List.copyOf(analysis.inputs.keySet())) analysis.method(work);
-            for (var origin : List.copyOf(analysis.escaped))
-                if (analysis.escaped.addAll(
-                        analysis.elements.getOrDefault(origin, ONE).origins())) analysis.changed = true;
-        } while (analysis.changed);
-        analysis.verifyPostconditions();
+        Budget previous = ACTIVE_BUDGET.get();
+        ACTIVE_BUDGET.set(analysis.budget);
+        try {
+            analysis.seed();
+            do {
+                analysis.changed = false;
+                for (var work : List.copyOf(analysis.inputs.keySet())) analysis.method(work);
+                for (var origin : List.copyOf(analysis.escaped))
+                    if (analysis.escaped.addAll(
+                            analysis.elements.getOrDefault(origin, ONE).origins())) analysis.changed = true;
+            } while (analysis.changed);
+            analysis.verifyPostconditions();
+        } finally {
+            if (previous == null) ACTIVE_BUDGET.remove();
+            else ACTIVE_BUDGET.set(previous);
+        }
     }
 
     /** Seeds admitted initializers, constructor, actors, and checks for fixed-point analysis. */
@@ -241,6 +257,8 @@ final class BytecodeLibraryAnalysis {
         /** Copies transport state while sharing immutable abstract values.
          * @return isolated local/stack maps */
         Frame copy() {
+            Budget active = ACTIVE_BUDGET.get();
+            if (active != null) active.chargeSlots(locals.size() + stack.size());
             var result = new Frame();
             result.locals.putAll(locals);
             result.stack.addAll(stack);
@@ -267,7 +285,7 @@ final class BytecodeLibraryAnalysis {
         boolean grew = false;
         for (var entry : incoming.locals.entrySet()) {
             var old = prior.locals.get(entry.getKey());
-            var next = old == null ? entry.getValue() : join(old, entry.getValue(), null);
+            var next = old == null ? entry.getValue() : join(old, entry.getValue(), ACTIVE_BUDGET.get());
             if (!next.equals(old)) {
                 prior.locals.put(entry.getKey(), next);
                 grew = true;
@@ -275,7 +293,7 @@ final class BytecodeLibraryAnalysis {
         }
         for (int i = 0; i < prior.stack.size(); i++) {
             var old = prior.stack.get(i);
-            var next = join(old, incoming.stack.get(i), null);
+            var next = join(old, incoming.stack.get(i), ACTIVE_BUDGET.get());
             if (!next.equals(old)) {
                 prior.stack.set(i, next);
                 grew = true;
@@ -300,7 +318,6 @@ final class BytecodeLibraryAnalysis {
             budget.step();
             int bci = queue.removeFirst();
             var before = states.get(bci);
-            budget.chargeSlots(before.locals.size() + before.stack.size());
             var frame = before.copy();
             var op = method.ops.get(bci);
             var instruction = op.instruction();
