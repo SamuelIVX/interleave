@@ -32,7 +32,6 @@ spotless {
 }
 
 group = "dev.samhb.interleave"
-version = "1.0-SNAPSHOT"
 description = "interleave — explicit-state model checker for concurrent programs"
 
 java {
@@ -882,7 +881,7 @@ publishing {
             from(components["java"])
             groupId = "dev.samhb.interleave"
             artifactId = "interleave"
-            version = "1.0-SNAPSHOT"
+            version = project.version.toString()
         }
     }
     repositories {

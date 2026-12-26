@@ -6,8 +6,11 @@ Navigation map for `docs/`, separating **user guidance** from **immutable engine
 
 Start here when writing or running models:
 - [Project README](../README.md) — overview, support matrix, and quickstarts
+- [Bytecode model authoring guide](guides/bytecode-authoring.md) — accepted vs rejected Java idioms and strategy selection
+- [Template bytecode project](../examples/template-project/README.md) — minimal Java 17 starter model
 - [Bytecode examples](../examples/bytecode/README.md) — compiled Java 17–26 models (`LostUpdate`, `TwoLockDeadlock`, `WidePrimitives`, `HeapPublication`, `ResourceCleanup`, `CoreLibrary`, `AtomicCounter`)
 - [Source & JSON examples](../examples/programs/README.md) — `.ilv` and declarative JSON models
+- [Changelog](../CHANGELOG.md) — versioned release notes (`0.1.0`)
 - [Contributing guide](../CONTRIBUTING.md) — prerequisites, build/test commands, review & AI-assistance policy
 - [Security policy](../SECURITY.md) — vulnerability/soundness reporting and loader trust boundaries
 - [Static trace visualizer](visualizer.html) — zero-build HTML/CSS/JS trace viewer (`docs/visualizer-normalize-check.mjs`, `docs/visualizer-e2e.mjs`)
@@ -18,6 +21,7 @@ Canonical definitions of semantics, formats, and vocabulary:
 - [Domain vocabulary (`CONTEXT.md`)](../CONTEXT.md) — actors, scheduling transitions, instruction fuel, cutoffs, sharedness history, strategy products
 - [JSON & `.ilv` format reference](reference/json-formats.md) — typed/declarative schemas, 19 step types, `.ilv` limits
 - [Benchmarks & search tradeoffs](reference/benchmarks.md) — historical corpus numbers, bitstate & CBS tradeoffs
+- [Bytecode loader threat model](reference/threat-model.md) — trust boundaries, input ceilings, residual risks
 - [Bytecode contract (`#12`)](plans/bytecode-contract.md) — released bounded SC profile and exclusions
 - [Approximate symmetry contract](plans/approximate-symmetry-contract.md) — source bitstate symmetry (`B9`)
 - [Declarative symmetry contract](plans/declarative-symmetry-contract.md) — certified JSON symmetry (`B10`)

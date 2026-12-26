@@ -10,7 +10,7 @@ Build Interleave with JDK26, then explicitly compile the examples into a directo
 
 ```sh
 ./gradlew --max-workers=1 -PpitestThreads=1 build
-javac --release 17 -g -cp build/libs/interleave-1.0-SNAPSHOT.jar -d build/bytecode-examples examples/bytecode/LostUpdate.java examples/bytecode/TwoLockDeadlock.java
+javac --release 17 -g -cp build/libs/interleave-0.1.0.jar -d build/bytecode-examples examples/bytecode/LostUpdate.java examples/bytecode/TwoLockDeadlock.java
 ./gradlew --max-workers=1 -PpitestThreads=1 run --args='--bytecode examples.bytecode.LostUpdate --class-path build/bytecode-examples --strategy DFS --store exact --json'
 ./gradlew --max-workers=1 -PpitestThreads=1 run --args='--bytecode examples.bytecode.TwoLockDeadlock --class-path build/bytecode-examples --strategy DFS --store exact'
 ```
@@ -54,7 +54,7 @@ hosts; FNEG/DNEG flip sign bits directly. Transport never canonicalizes payloads
 `HeapPublication.java` demonstrates a published cycle with an aliased array and interface check:
 
 ```sh
-javac --release 17 -g -cp build/libs/interleave-1.0-SNAPSHOT.jar -d build/bytecode-examples examples/bytecode/HeapPublication.java
+javac --release 17 -g -cp build/libs/interleave-0.1.0.jar -d build/bytecode-examples examples/bytecode/HeapPublication.java
 ./gradlew --max-workers=1 -PpitestThreads=1 run --args='--bytecode examples.bytecode.HeapPublication --class-path build/bytecode-examples --json'
 ```
 
@@ -81,7 +81,7 @@ subclass or a proven straight-line explicit allocation avoids that ambiguity.
 their ordered suppressed failures. Its FINAL check passes:
 
 ```sh
-javac --release 17 -g -cp build/libs/interleave-1.0-SNAPSHOT.jar -d build/bytecode-examples examples/bytecode/ResourceCleanup.java
+javac --release 17 -g -cp build/libs/interleave-0.1.0.jar -d build/bytecode-examples examples/bytecode/ResourceCleanup.java
 ./gradlew --max-workers=1 -PpitestThreads=1 run --args='--bytecode examples.bytecode.ResourceCleanup --class-path build/bytecode-examples --json'
 ```
 
@@ -229,7 +229,7 @@ an input rejection. ALWAYS checks retain full branching. See the [Spec99 argumen
 from two fixed actors. Compile explicitly, then request DPOR to see its documented exact DFS fallback:
 
 ```sh
-javac --release 17 -g -cp build/libs/interleave-1.0-SNAPSHOT.jar -d build/bytecode-examples examples/bytecode/AtomicCounter.java
+javac --release 17 -g -cp build/libs/interleave-0.1.0.jar -d build/bytecode-examples examples/bytecode/AtomicCounter.java
 ./gradlew --max-workers=1 -PpitestThreads=1 run --args='--bytecode examples.bytecode.AtomicCounter --class-path build/bytecode-examples --strategy DPOR --json'
 ```
 
