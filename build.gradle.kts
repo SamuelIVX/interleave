@@ -497,7 +497,10 @@ pitest {
 // Spec 89's shared filter/probe reuse census has 468 mutants, with the same operators and targets.
 // The unchanged 94% floor requires ceil(94*468/100)=440 assertion-backed kills.
 // See docs/measurements/89-approximate-symmetry-dfs-por.md for fresh baseline and moved-site lineage.
-val EXPECTED_TOTAL_MUTANTS = 468
+// PR #202 (Palantir Spotless reformat): 791/791 -g:none class files are byte-identical;
+// LineNumberTable reflow shifted ThreadSymmetryCanonicalizer from 140/145 to 139/144
+// (default total 468 -> 467; all other classes unchanged). Unchanged 94% floor: ceil(94*467/100)=439.
+val EXPECTED_TOTAL_MUTANTS = 467
 
 /**
  * Per-class kills/total, checked against the measurement on every run and reported as a WARNING only.
@@ -519,8 +522,8 @@ val EXPECTED_PER_CLASS = mapOf(
     "dev.samhb.interleave.state.BitstateStore" to "84/84",
     "dev.samhb.interleave.state.BitstateFilter" to "26/26",
     "dev.samhb.interleave.cb.ContextBoundedExplorer" to "131/131",
-    // Spec 79: one assertion-earned comparator kill; unchanged 145-mutant population.
-    "dev.samhb.interleave.state.ThreadSymmetryCanonicalizer" to "140/145",
+    // Spec 79: one assertion-earned comparator kill; PR #202 Palantir reformat LineNumberTable shift (140/145 -> 139/144).
+    "dev.samhb.interleave.state.ThreadSymmetryCanonicalizer" to "139/144",
     "dev.samhb.interleave.state.ThreadSymmetryCanonicalizer\$CanonicalPosition" to "11/11",
 )
 

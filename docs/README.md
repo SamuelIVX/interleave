@@ -22,6 +22,7 @@ Canonical definitions of semantics, formats, and vocabulary:
 - [JSON & `.ilv` format reference](reference/json-formats.md) — typed/declarative schemas, 19 step types, `.ilv` limits
 - [Benchmarks & search tradeoffs](reference/benchmarks.md) — historical corpus numbers, bitstate & CBS tradeoffs
 - [Bytecode loader threat model](reference/threat-model.md) — trust boundaries, input ceilings, residual risks
+- [Bytecode diagnostics reference](diagnostics.md) — stable `BC-UNSUPPORTED-*` / `BC-LIMIT-*` codes and remedies
 - [Bytecode contract (`#12`)](plans/bytecode-contract.md) — released bounded SC profile and exclusions
 - [Approximate symmetry contract](plans/approximate-symmetry-contract.md) — source bitstate symmetry (`B9`)
 - [Declarative symmetry contract](plans/declarative-symmetry-contract.md) — certified JSON symmetry (`B10`)
