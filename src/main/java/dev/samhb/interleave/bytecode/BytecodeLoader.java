@@ -247,7 +247,8 @@ final class BytecodeLoader {
                         .anyMatch(handler -> !decoded.metadataCleanup(decoded.target(handler.handler()))));
         for (var decoded : methods.values()) {
             BytecodeVerifier.monitors(decoded, hierarchy());
-            BytecodeAccessVerifier.validate(decoded, hierarchy(), fields, implicitExposed);
+            if (!decoded.id.name().equals("<clinit>"))
+                BytecodeAccessVerifier.validate(decoded, hierarchy(), fields, implicitExposed);
         }
         checks.sort(Comparator.comparing((BytecodeProgram.Check c) -> c.method().owner())
                 .thenComparing(c -> c.method().name())

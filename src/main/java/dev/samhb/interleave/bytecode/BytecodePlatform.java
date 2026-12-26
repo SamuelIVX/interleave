@@ -41,6 +41,7 @@ final class BytecodePlatform {
             "java/lang/IllegalArgumentException",
             "java/lang/IllegalStateException",
             "java/lang/Error",
+            "java/lang/AssertionError",
             "java/lang/LinkageError",
             "java/lang/IncompatibleClassChangeError",
             "java/lang/String",
