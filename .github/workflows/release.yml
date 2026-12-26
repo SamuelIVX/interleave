@@ -60,7 +60,7 @@ jobs:
           rm -f release-assets/*-mutation-harness.jar
           cp build/distributions/interleave-*.zip release-assets/
           cp sbom.spdx.json release-assets/
-          (cd release-assets && sha256sum * > SHA256SUMS.txt)
+          (cd release-assets && sha256sum -- * > SHA256SUMS.txt)
           ls -lh release-assets
 
       - name: Publish GitHub Release
