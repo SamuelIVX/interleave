@@ -53,6 +53,7 @@ final class BytecodeIntrinsics {
                 BytecodeAtomics.handles(id)
                         || BytecodeWrappers.handles(id)
                         || BytecodeBuilders.handles(id)
+                        || BytecodeEnum.handles(id)
                         || id.owner().startsWith("[") && signature.equals("clone()Ljava/lang/Object;");
         };
     }
@@ -175,6 +176,7 @@ final class BytecodeIntrinsics {
         if (call.receiver() != null) OpcodeExecutor.object(state, call.receiver());
         if (BytecodeAtomics.handles(id)) return BytecodeAtomics.execute(state, call);
         if (BytecodeBuilders.handles(id)) return BytecodeBuilders.execute(program, state, execution, owner, call);
+        if (BytecodeEnum.handles(id)) return BytecodeEnum.execute(state, call);
         if (id.owner().startsWith("[")) {
             var source = state.heap.get(call.receiver());
             int cells = 1 + source.elements.size();

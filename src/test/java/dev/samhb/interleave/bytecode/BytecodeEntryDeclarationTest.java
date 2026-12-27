@@ -47,7 +47,9 @@ class BytecodeEntryDeclarationTest {
     @Test
     void rejectsUnsupportedApplicationClassKinds(@TempDir Path directory) throws Exception {
         int index = 0;
-        for (String source : List.of("@Model public enum Fixture { SINGLE; }", "@Model public @interface Fixture {}")) {
+        for (String source : List.of(
+                "@Model public enum Fixture { SINGLE { int v() { return 1; } }; abstract int v(); }",
+                "@Model public @interface Fixture {}")) {
             var classes = BytecodeFixtures.compile(directory.resolve("kind" + index++), 26, source);
             var failure = assertThrows(BytecodeLoadException.class, () -> load(classes, "Fixture"));
             assertEquals("UNSUPPORTED", failure.category());

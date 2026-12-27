@@ -49,7 +49,7 @@ Expand `interleave`'s bytecode admission profile (`BYTECODE-SC-7`+) to cover the
 
 ### Stage 2 — Simple enums (future PR)
 
-5. WHEN an enum class declares only simple constants (no abstract methods or constant-specific subclasses), THE SYSTEM SHALL admit `ACC_ENUM`, `java/lang/Enum` metadata (`ordinal()`, `name()`), and compiler-generated `$VALUES` / `values()` / `valueOf()`.
+5. WHEN an enum class declares only simple constants (no abstract methods, constant-specific subclasses, custom constructors, field initializers, or user constructor arguments), THE SYSTEM SHALL admit `ACC_ENUM | ACC_FINAL`, `java/lang/Enum` metadata (`ordinal()`, `name()`), and compiler-generated `$VALUES` (including collision-adjusted `$VALUES$`) / `values()`. `valueOf(String)` is deferred until `LDC <Class>` lookup is specified.
 
 ### Stage 3 — Records (future PR)
 
