@@ -1,13 +1,19 @@
 /**
  * Spec 139 Stage 4a tests for {@code SwitchBootstraps.typeSwitch} (type patterns, guards,
- * {@code case null}, string/integer labels, record patterns, and fail-closed rejection of enum labels).
+ * {@code case null}, constant String/Integer bootstrap labels, {@code restartIndex} bounds,
+ * and fail-closed rejection of sealed switches without explicit default and record deconstruction patterns).
  */
 package dev.samhb.interleave.bytecode;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.samhb.interleave.format.BytecodeProgramLoader;
+import java.lang.classfile.*;
+import java.lang.classfile.instruction.InvokeDynamicInstruction;
+import java.lang.constant.ConstantDesc;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -211,7 +217,164 @@ class BytecodeTypeSwitchTest {
         assertTrue(result.traversalComplete());
         assertFalse(result.witnesses().isEmpty());
         for (var witness : result.witnesses()) {
+            assertEquals(BytecodeExplorer.Kind.COMPLETED, witness.outcome().kind());
             assertNull(witness.outcome().fault());
         }
+    }
+
+    /** Actual String and Integer constant bootstrap labels match String, Number, and Character targets
+     * via intValue() semantics, and match the JVM oracle.
+     * @param directory compiler/oracle workspace
+     * @throws Exception for fixture or JVM failures */
+    @Test
+    void actualStringAndIntegerBootstrapLabelsMatchJvm(@TempDir Path directory) throws Exception {
+        var work = directory.resolve("constBootstrap");
+        var classes = BytecodeFixtures.compile(work, 21, """
+            @Model public class Fixture {
+                public int sMatch, sMiss, iMatch, lMatch, fMatch, dMatch, lMiss;
+                public Fixture() {}
+                static int matchString(Object o) {
+                    return switch (o) {
+                        case String s -> 1;
+                        case Integer i -> 2;
+                        default -> 0;
+                    };
+                }
+                static int matchInt(Object o) {
+                    return switch (o) {
+                        case Integer i -> 1;
+                        default -> 0;
+                    };
+                }
+                @Actor(id = 0) public void actor() {
+                    sMatch = matchString("hello");
+                    sMiss = matchString("world");
+                    iMatch = matchInt(42);
+                    lMatch = matchInt(42L);
+                    fMatch = matchInt(42.75f);
+                    dMatch = matchInt(42.75d);
+                    lMiss = matchInt(43L);
+                }
+            }
+            """);
+        rewriteTypeSwitchLabels(classes.resolve("Fixture.class"), "matchString", List.of("other", "hello"));
+        rewriteTypeSwitchLabels(classes.resolve("Fixture.class"), "matchInt", List.of(42));
+        // matchString returns raw typeSwitch index: "hello" -> 1, "world" -> 2 (default)
+        // matchInt returns raw typeSwitch index: 42/42L/42.75f/42.75d -> 0, 43L -> 1 (default)
+        var program = BytecodeProgramLoader.load(classes, "Fixture");
+        var state = BytecodeFixtures.run(program, program.initialState(), 0);
+        assertEquals(new BytecodeState.Int(1), state.fixtureField("sMatch"));
+        assertEquals(new BytecodeState.Int(2), state.fixtureField("sMiss"));
+        assertEquals(new BytecodeState.Int(0), state.fixtureField("iMatch"));
+        assertEquals(new BytecodeState.Int(0), state.fixtureField("lMatch"));
+        assertEquals(new BytecodeState.Int(0), state.fixtureField("fMatch"));
+        assertEquals(new BytecodeState.Int(0), state.fixtureField("dMatch"));
+        assertEquals(new BytecodeState.Int(1), state.fixtureField("lMiss"));
+        assertEquals(
+                "1,2,0,0,0,0,1",
+                BytecodeFixtures.oracle(
+                        work,
+                        classes,
+                        "Fixture f = new Fixture(); f.actor(); System.out.print(f.sMatch + \",\" + f.sMiss + \",\""
+                                + " + f.iMatch + \",\" + f.lMatch + \",\" + f.fMatch + \",\" + f.dMatch + \",\""
+                                + " + f.lMiss);"));
+    }
+
+    /** Null selector validates restartIndex bounds before returning -1.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test
+    void nullTargetValidatesRestartIndexBounds(@TempDir Path directory) throws Exception {
+        for (int index : new int[] {-1, 2, 0}) {
+            var classes = BytecodeFixtures.compile(directory.resolve("nullBounds" + index), 21, """
+                @Model public class Fixture {
+                    public int result;
+                    public boolean threw;
+                    public Fixture() {}
+                    @Actor(id = 0) public void actor() {
+                        Object o = null;
+                        try {
+                            result = switch (o) {
+                                case String s -> 1;
+                                case null -> -1;
+                                default -> 2;
+                            };
+                        } catch (IndexOutOfBoundsException ex) {
+                            threw = true;
+                        }
+                    }
+                }
+                """);
+            if (index != 0) {
+                rewriteRestartIndex(classes.resolve("Fixture.class"), index);
+            }
+            var program = BytecodeProgramLoader.load(classes, "Fixture");
+            var state = BytecodeFixtures.run(program, program.initialState(), 0);
+            if (index == 0) {
+                assertEquals(new BytecodeState.Int(-1), state.fixtureField("result"));
+                assertEquals(new BytecodeState.Int(0), state.fixtureField("threw"));
+            } else {
+                assertEquals(new BytecodeState.Int(1), state.fixtureField("threw"));
+            }
+        }
+    }
+
+    /** Rewrites one method to invoke typeSwitch with exact constant bootstrap labels and return the raw index. */
+    private static void rewriteTypeSwitchLabels(Path classFile, String methodName, List<ConstantDesc> labels)
+            throws Exception {
+        var parser = ClassFile.of();
+        var model = parser.parse(Files.readAllBytes(classFile));
+        InvokeDynamicInstruction[] found = new InvokeDynamicInstruction[1];
+        for (var method : model.methods()) {
+            if (method.methodName().equalsString(methodName) && method.code().isPresent()) {
+                for (var element : method.code().get()) {
+                    if (element instanceof InvokeDynamicInstruction invoke
+                            && invoke.bootstrapMethod().methodName().equals("typeSwitch")) {
+                        found[0] = invoke;
+                    }
+                }
+            }
+        }
+        assertNotNull(found[0], "Missing typeSwitch in " + methodName);
+        var bsm = java.lang.constant.DynamicCallSiteDesc.of(
+                found[0].bootstrapMethod(),
+                found[0].name().stringValue(),
+                found[0].typeSymbol(),
+                labels.toArray(ConstantDesc[]::new));
+        byte[] updated = parser.transformClass(
+                model,
+                ClassTransform.transformingMethods(
+                        m -> m.methodName().equalsString(methodName), (methodBuilder, methodElement) -> {
+                            if (methodElement instanceof CodeModel) {
+                                methodBuilder.withCode(code -> {
+                                    code.aload(0);
+                                    code.iconst_0();
+                                    code.invokedynamic(bsm);
+                                    code.ireturn();
+                                });
+                            } else {
+                                methodBuilder.with(methodElement);
+                            }
+                        }));
+        Files.write(classFile, updated);
+    }
+
+    /** Replaces the constant restartIndex pushed immediately before typeSwitch in actor(). */
+    private static void rewriteRestartIndex(Path classFile, int restartIndex) throws Exception {
+        var parser = ClassFile.of();
+        byte[] updated = parser.transformClass(
+                parser.parse(Files.readAllBytes(classFile)),
+                ClassTransform.transformingMethodBodies(
+                        m -> m.methodName().equalsString("actor"), (builder, element) -> {
+                            if (element instanceof InvokeDynamicInstruction invoke
+                                    && invoke.bootstrapMethod().methodName().equals("typeSwitch")) {
+                                builder.pop();
+                                builder.loadConstant(restartIndex);
+                                builder.with(invoke);
+                            } else {
+                                builder.with(element);
+                            }
+                        }));
+        Files.write(classFile, updated);
     }
 }

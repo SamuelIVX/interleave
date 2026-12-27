@@ -197,7 +197,7 @@ final class OpcodeExecutor {
     private static long work(BytecodeProgram program, BytecodeState state, BytecodeFrame frame, BytecodeMethod.Op op) {
         if (op.instruction() instanceof InvokeDynamicInstruction invoke)
             return BytecodeTypeSwitch.isTypeSwitch(invoke)
-                    ? BytecodeTypeSwitch.cost(invoke)
+                    ? BytecodeTypeSwitch.cost(state, frame, invoke)
                     : BytecodeConcat.cost(state, frame, invoke);
         var library = BytecodeIntrinsics.plan(program, state, frame, op);
         if (library != null) return library.cost();

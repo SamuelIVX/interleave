@@ -20,9 +20,15 @@ final class BytecodeTypeSwitch {
     /** Exact trusted bootstrap descriptor, checked without loading {@code SwitchBootstraps}. */
     private static final String BOOTSTRAP =
             "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;[Ljava/lang/Object;)Ljava/lang/invoke/CallSite;";
-    /** Boxed primitive wrapper types matched by {@code Integer} constant labels in {@code typeSwitch}. */
-    private static final Set<String> INTEGRAL_WRAPPERS =
-            Set.of("java/lang/Integer", "java/lang/Byte", "java/lang/Short", "java/lang/Character");
+    /** Boxed {@link Number} and {@link Character} wrapper types matched by {@code Integer} labels via {@code intValue()}. */
+    private static final Set<String> NUMERIC_WRAPPERS = Set.of(
+            "java/lang/Integer",
+            "java/lang/Byte",
+            "java/lang/Short",
+            "java/lang/Long",
+            "java/lang/Float",
+            "java/lang/Double",
+            "java/lang/Character");
 
     /** Prevents construction of this static helper. */
     private BytecodeTypeSwitch() {}
@@ -89,18 +95,37 @@ final class BytecodeTypeSwitch {
     }
 
     /**
-     * Deterministic fuel cost linear in the number of case labels.
+     * Deterministic fuel cost covering label inspection plus one-time String materialization when
+     * a {@code String} selector can reach a {@code String} label.
      *
+     * @param state modeled heap
+     * @param frame active frame with {@code target} and {@code restartIndex} on top of the stack
      * @param invoke validated {@code typeSwitch} instruction
-     * @return invoke plus one unit per label
+     * @return invoke plus label count plus optional selector length
      */
-    static long cost(InvokeDynamicInstruction invoke) {
-        return 1L + invoke.bootstrapArgs().size();
+    static long cost(BytecodeState state, BytecodeFrame frame, InvokeDynamicInstruction invoke) {
+        var labels = invoke.bootstrapArgs();
+        long base = 1L + labels.size();
+        int restartIndex = ((Int) frame.stack.getLast()).value();
+        var target = (Ref) frame.stack.get(frame.stack.size() - 2);
+        if (target.equals(NULL) || restartIndex < 0 || restartIndex >= labels.size()) return base;
+        var object = state.heap.get(target);
+        if (object != null && object.type.equals("java/lang/String")) {
+            for (int i = restartIndex; i < labels.size(); i++) {
+                if (labels.get(i) instanceof String) {
+                    return base + BytecodeStrings.length(state, target);
+                }
+            }
+        }
+        return base;
     }
 
     /**
      * Evaluates {@code SwitchBootstraps.typeSwitch} on the modeled heap using the top two stack slots
-     * ({@code target}, {@code restartIndex}).
+     * ({@code target}, {@code restartIndex}). Bounds are validated before checking {@code null}, matching
+     * OpenJDK semantics. {@code Integer} labels match any boxed {@link Number} or {@link Character}
+     * target via Java {@code intValue()} conversion; {@code String} selectors are materialized at most
+     * once and only after a matching length check.
      *
      * @param program frozen program metadata
      * @param state modeled heap
@@ -113,13 +138,16 @@ final class BytecodeTypeSwitch {
             BytecodeProgram program, BytecodeState state, BytecodeFrame frame, InvokeDynamicInstruction invoke) {
         int restartIndex = ((Int) frame.stack.getLast()).value();
         var target = (Ref) frame.stack.get(frame.stack.size() - 2);
-        if (target.equals(NULL)) return -1;
         var labels = invoke.bootstrapArgs();
         if (restartIndex < 0 || restartIndex > labels.size()) {
             throw new OpcodeExecutor.Trap("java/lang/IndexOutOfBoundsException", null);
         }
+        if (target.equals(NULL)) return -1;
         var object = OpcodeExecutor.object(state, target);
         String runtimeType = object.type;
+        boolean isString = runtimeType.equals("java/lang/String");
+        int targetLength = isString ? BytecodeStrings.length(state, target) : -1;
+        String targetText = null;
         for (int i = restartIndex; i < labels.size(); i++) {
             var label = labels.get(i);
             if (label instanceof ClassDesc cls) {
@@ -128,17 +156,28 @@ final class BytecodeTypeSwitch {
                         : BytecodeHierarchy.referenceType(cls.descriptorString());
                 if (program.hierarchy.assignable(runtimeType, internal)) return i;
             } else if (label instanceof String text) {
-                if (runtimeType.equals("java/lang/String")
-                        && BytecodeStrings.text(state, target).equals(text)) {
-                    return i;
+                if (isString && targetLength == text.length()) {
+                    if (targetText == null) targetText = BytecodeStrings.text(state, target);
+                    if (targetText.equals(text)) return i;
                 }
             } else if (label instanceof Integer value) {
-                if (INTEGRAL_WRAPPERS.contains(runtimeType)
-                        && ((Int) object.fields.get(BytecodeWrappers.VALUE)).value() == value.intValue()) {
+                if (NUMERIC_WRAPPERS.contains(runtimeType)
+                        && intValue(object.fields.get(BytecodeWrappers.VALUE)) == value.intValue()) {
                     return i;
                 }
             }
         }
         return labels.size();
+    }
+
+    /** Converts a modeled {@link Number} or {@link Character} wrapper payload using Java {@code intValue()} semantics. */
+    private static int intValue(Value value) {
+        return switch (value) {
+            case Int i -> i.value();
+            case LongValue l -> (int) l.value();
+            case FloatBits f -> (int) BytecodePrimitives.single(f);
+            case DoubleBits d -> (int) BytecodePrimitives.dual(d);
+            default -> throw new IllegalStateException("Unexpected boxed numeric payload: " + value);
+        };
     }
 }
