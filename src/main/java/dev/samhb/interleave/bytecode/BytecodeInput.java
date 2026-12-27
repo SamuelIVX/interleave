@@ -58,7 +58,7 @@ final class BytecodeInput {
             skip(in, u2(in) * 2);
             members(in, names, false);
             members(in, names, true);
-            attributes(in, names, false);
+            attributes(in, names, false, true);
             if (in.hasRemaining()) throw problem("MALFORMED", "Trailing class bytes", null);
             return new RawConstants(bytes, offsets);
         } catch (IOException | BufferUnderflowException | IndexOutOfBoundsException failure) {
@@ -107,7 +107,7 @@ final class BytecodeInput {
         int count = u2(in);
         for (int index = 0; index < count; index++) {
             skip(in, 6);
-            attributes(in, names, codeAllowed);
+            attributes(in, names, codeAllowed, false);
         }
     }
 
@@ -117,8 +117,9 @@ final class BytecodeInput {
      * @param in bounded enclosing cursor
      * @param names ASCII attribute names
      * @param codeAllowed method attribute context
+     * @param recordAllowed class attribute context; rejects nested Record attributes
      */
-    private static void attributes(ByteBuffer in, String[] names, boolean codeAllowed) {
+    private static void attributes(ByteBuffer in, String[] names, boolean codeAllowed, boolean recordAllowed) {
         int count = u2(in);
         for (int index = 0; index < count; index++) {
             int name = u2(in), length = in.getInt();
@@ -142,13 +143,20 @@ final class BytecodeInput {
                     }
                 }
                 case "AnnotationDefault" -> value(body, 0);
-                case "Record" -> throw problem("UNSUPPORTED", "Record metadata is outside the initial profile", null);
+                case "Record" -> {
+                    if (!recordAllowed) throw problem("MALFORMED", "Record attribute outside a class", null);
+                    int components = u2(body);
+                    for (int component = 0; component < components; component++) {
+                        skip(body, 4);
+                        attributes(body, names, false, false);
+                    }
+                }
                 case "Code" -> {
                     if (!codeAllowed) throw problem("MALFORMED", "Code attribute outside a method", null);
                     skip(body, 4);
                     skip(body, body.getInt());
                     skip(body, u2(body) * 8);
-                    attributes(body, names, false);
+                    attributes(body, names, false, false);
                 }
                 default -> {
                     continue;

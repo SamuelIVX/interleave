@@ -48,6 +48,7 @@ javac --release 17 -g -cp build/libs/interleave-0.1.0.jar -d build/my-model Coun
 | Java `assert expr;` | **Admitted** (Spec 139, `BYTECODE-SC-7`) | Deterministic `-ea` semantics; throws modeled `java.lang.AssertionError` when false |
 | Static 1D primitive arrays (`static final int[] T = {1, 2};`) | **Admitted** (Spec 137, `BYTECODE-SC-7`) | Length must be constant and `<= maxArrayLength` |
 | Simple `final enum` (`ordinal()`, `name()`, `values()`) | **Admitted** (Spec 139 Stage 2, `BYTECODE-SC-7`) | No constant-specific bodies, custom constructors, field initializers, or user constructor args; `valueOf(String)` deferred |
+| `record` classes (constructors, component accessors) | **Admitted** (Spec 139 Stage 3) | Admits `Record` class-file metadata (with bounded nested component annotations) and `java/lang/Record.<init>()V`; compiler-generated `equals`/`hashCode`/`toString` (`ObjectMethods.bootstrap`) remain rejected fail-closed with `UNSUPPORTED` |
 | `synchronized` blocks & methods, reentrant locks | **Accepted** | Modeled with deadlock detection and monitor cleanup |
 | `wait()` / `notify()` / `notifyAll()` | **Rejected** | Not yet modeled (queued under `F08`) |
 | `AtomicInteger`, `AtomicBoolean`, `AtomicReference` (`get`/`set`/`compareAndSet`) | **Accepted** (`SC6`) | Exact descriptors only; no weak CAS or callbacks |
