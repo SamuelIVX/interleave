@@ -105,7 +105,7 @@ public final class BytecodeDiagnostics {
                     "BC-UNSUPPORTED-CLINIT",
                     "UNSUPPORTED",
                     "Executable application <clinit>",
-                    "Only straight-line constants, plain new Object(), 1D primitive arrays, and own-class PUTSTATIC are admitted (Spec 137)."),
+                    "Only straight-line constants, plain new Object(), 1D primitive arrays, own-class PUTSTATIC (Spec 137), and synthetic $assertionsDisabled prefix (Spec 139) are admitted."),
             new Entry(
                     "BC-UNSUPPORTED-COMP-TYPE",
                     "UNSUPPORTED",

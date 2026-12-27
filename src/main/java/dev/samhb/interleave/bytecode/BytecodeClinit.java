@@ -3,10 +3,13 @@
  */
 package dev.samhb.interleave.bytecode;
 
+import static java.lang.classfile.ClassFile.ACC_FINAL;
 import static java.lang.classfile.ClassFile.ACC_STATIC;
+import static java.lang.classfile.ClassFile.ACC_SYNTHETIC;
 
 import java.lang.classfile.Opcode;
 import java.lang.classfile.TypeKind;
+import java.lang.classfile.instruction.BranchInstruction;
 import java.lang.classfile.instruction.ConstantInstruction;
 import java.lang.classfile.instruction.FieldInstruction;
 import java.lang.classfile.instruction.InvokeInstruction;
@@ -129,8 +132,9 @@ final class BytecodeClinit {
         }
         int lastBci = code.ops.lastKey();
         var ops = new java.util.ArrayList<>(code.ops.values());
+        int startIndex = assertionPrefixEnd(code, ops, fields);
         Deque<Slot> stack = new ArrayDeque<>();
-        for (int index = 0; index < ops.size(); index++) {
+        for (int index = startIndex; index < ops.size(); index++) {
             BytecodeMethod.Op op = ops.get(index);
             int bci = op.bci();
             Opcode opcode = op.instruction().opcode();
@@ -255,6 +259,9 @@ final class BytecodeClinit {
                     FieldInstruction field = (FieldInstruction) op.instruction();
                     String owner = field.owner().asInternalName();
                     if (!owner.equals(code.id.owner())) throw reject(code, bci);
+                    if (startIndex == 7
+                            && field.name().stringValue().equals("$assertionsDisabled")
+                            && field.type().stringValue().equals("Z")) throw reject(code, bci);
                     var id = new BytecodeProgram.FieldId(
                             owner, field.name().stringValue(), field.type().stringValue());
                     var decl = fields.get(id);
@@ -281,7 +288,15 @@ final class BytecodeClinit {
         for (String name : program.classes) {
             var clinit = program.methods.get(new BytecodeMethod.Id(name, "<clinit>", "()V"));
             if (clinit == null) continue;
+            var ops = new java.util.ArrayList<>(clinit.ops.values());
+            int startIndex = assertionPrefixEnd(clinit, ops, program.fields);
+            if (startIndex == 7) {
+                var assertField = new BytecodeProgram.FieldId(name, "$assertionsDisabled", "Z");
+                state.statics.put(assertField, new BytecodeState.Int(0));
+            }
             state.start(BytecodeState.SETUP, clinit, java.util.List.of());
+            if (startIndex == 7)
+                state.frame(BytecodeState.SETUP).bci = ops.get(startIndex).bci();
             while (state.executions.get(BytecodeState.SETUP).phase != BytecodeState.Phase.TERMINATED) {
                 state = OpcodeExecutor.step(program, state, BytecodeState.SETUP).state();
                 var execution = state.executions.get(BytecodeState.SETUP);
@@ -294,6 +309,84 @@ final class BytecodeClinit {
             }
         }
         return state;
+    }
+
+    /**
+     * Returns the first BCI that {@link OpcodeExecutor} or {@link BytecodeLibraryAnalysis} should
+     * execute for {@code method}, skipping an admitted {@code javac} assertion-status prefix.
+     *
+     * @param method decoded method (may be any method)
+     * @param fields resolved field declarations
+     * @return starting BCI (normally {@code 0})
+     */
+    static int startBci(BytecodeMethod method, Map<BytecodeProgram.FieldId, BytecodeProgram.Field> fields) {
+        if (!method.id.name().equals("<clinit>")) return 0;
+        var ops = new java.util.ArrayList<>(method.ops.values());
+        int startIndex = assertionPrefixEnd(method, ops, fields);
+        return startIndex == 7 ? ops.get(startIndex).bci() : 0;
+    }
+
+    /**
+     * Recognizes the exact 7-instruction {@code javac} assertion-status prefix initializing
+     * own-class {@code static final boolean $assertionsDisabled}.
+     *
+     * @param code decoded {@code <clinit>} method
+     * @param ops sequential instruction list
+     * @param fields resolved field declarations containing at least the owning class's fields
+     * @return {@code 7} when the exact prefix is present, or {@code 0} otherwise
+     */
+    private static int assertionPrefixEnd(
+            BytecodeMethod code,
+            java.util.List<BytecodeMethod.Op> ops,
+            Map<BytecodeProgram.FieldId, BytecodeProgram.Field> fields) {
+        if (ops.size() < 8) return 0;
+        var op0 = ops.get(0).instruction();
+        if (op0.opcode() != Opcode.LDC && op0.opcode() != Opcode.LDC_W) return 0;
+        if (!(op0 instanceof ConstantInstruction.LoadConstantInstruction ldc)
+                || !(ldc.constantValue() instanceof java.lang.constant.ClassDesc desc)) return 0;
+        if (!isSelfOrEnclosingClass(code.id.owner(), desc.descriptorString())) return 0;
+        if (!(ops.get(1).instruction() instanceof InvokeInstruction invoke)
+                || invoke.opcode() != Opcode.INVOKEVIRTUAL
+                || !invoke.owner().asInternalName().equals("java/lang/Class")
+                || !invoke.name().stringValue().equals("desiredAssertionStatus")
+                || !invoke.type().stringValue().equals("()Z")) return 0;
+        if (!(ops.get(2).instruction() instanceof BranchInstruction ifne)
+                || ifne.opcode() != Opcode.IFNE
+                || code.target(ifne.target()) != ops.get(5).bci()) return 0;
+        if (ops.get(3).instruction().opcode() != Opcode.ICONST_1) return 0;
+        if (!(ops.get(4).instruction() instanceof BranchInstruction gotoOp)
+                || gotoOp.opcode() != Opcode.GOTO
+                || code.target(gotoOp.target()) != ops.get(6).bci()) return 0;
+        if (ops.get(5).instruction().opcode() != Opcode.ICONST_0) return 0;
+        if (!(ops.get(6).instruction() instanceof FieldInstruction put)
+                || put.opcode() != Opcode.PUTSTATIC
+                || !put.owner().asInternalName().equals(code.id.owner())
+                || !put.name().stringValue().equals("$assertionsDisabled")
+                || !put.type().stringValue().equals("Z")) return 0;
+        var id = new BytecodeProgram.FieldId(code.id.owner(), "$assertionsDisabled", "Z");
+        var decl = fields.get(id);
+        if (decl == null
+                || (decl.flags() & (ACC_STATIC | ACC_FINAL | ACC_SYNTHETIC))
+                        != (ACC_STATIC | ACC_FINAL | ACC_SYNTHETIC)) return 0;
+        return 7;
+    }
+
+    /**
+     * Checks whether {@code descriptor} names {@code owner} itself or one of its enclosing classes
+     * (matching {@code javac}'s emitted {@code LDC Outer.class} for nested assertion helpers).
+     *
+     * @param owner internal name of the class declaring {@code <clinit>}
+     * @param descriptor class literal descriptor from {@code LDC}
+     * @return {@code true} if {@code descriptor} matches {@code owner} or an enclosing prefix
+     */
+    private static boolean isSelfOrEnclosingClass(String owner, String descriptor) {
+        if (descriptor.equals("L" + owner + ";")) return true;
+        int sep = owner.indexOf('$');
+        while (sep > 0) {
+            if (descriptor.equals("L" + owner.substring(0, sep) + ";")) return true;
+            sep = owner.indexOf('$', sep + 1);
+        }
+        return false;
     }
 
     /** Validates value, index, and array receiver for a primitive array store. */

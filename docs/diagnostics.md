@@ -24,7 +24,7 @@ Stable codes and actionable remedies for `UNSUPPORTED` and `LIMIT` diagnostics t
 | `BC-UNSUPPORTED-CLASS-VERSION` | Preview or non-Java-17–26 class file | Recompile without `--enable-preview` using `javac --release 17` through `26`. |
 | `BC-UNSUPPORTED-CLASS-KIND` | Unsupported class kind (enum, record, module) | Use ordinary classes or interfaces. |
 | `BC-UNSUPPORTED-CONSTANT-VALUE` | Unsupported executable `ConstantValue` type | Use primitive/`String` constants or initialize inside the fixture constructor. |
-| `BC-UNSUPPORTED-CLINIT` | Executable application `<clinit>` | Only straight-line constants, plain `new Object()`, 1D primitive arrays, and own-class `PUTSTATIC` are admitted (Spec 137). Move other static init into the fixture constructor, and replace `assert` with `@Check`. |
+| `BC-UNSUPPORTED-CLINIT` | Executable application `<clinit>` | Only straight-line constants, plain `new Object()`, 1D primitive arrays, own-class `PUTSTATIC` (Spec 137), and `javac`'s synthetic `$assertionsDisabled` prefix (Spec 139, `-ea`) are admitted. Move other static init into the fixture constructor. |
 | `BC-UNSUPPORTED-COMP-TYPE` | Invalid computation type | No workaround in the current SC profile; ensure bytecode was emitted by `javac` 17–26. |
 | `BC-UNSUPPORTED-IMPLICIT-MESSAGE` | Possible `getMessage()` call on an implicit VM fault | Catch a statically typed application exception or avoid calling `getMessage()` on implicit VM faults. |
 | `BC-UNSUPPORTED-BUILDER-ESCAPE` | `StringBuilder` cannot be proven actor/setup-local | Keep `StringBuilder` instances actor-local and publish only the immutable `String` result. |

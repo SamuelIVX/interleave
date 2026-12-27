@@ -47,11 +47,21 @@ class BytecodeCompilerMatrixTest {
         var rejected = Map.of(
                 "enum",
                         "enum Kind {A,B} @Model public class Fixture {public Fixture(){} @Actor(id=0)public void actor(){Kind k=Kind.A;}}",
-                "assertions",
-                        "@Model public class Fixture {public Fixture(){} @Actor(id=0)public void actor(){assert false;}}",
                 "record",
                         "record Item(int x){} @Model public class Fixture {public Fixture(){} @Actor(id=0)public void actor(){Item i=new Item(1);}}");
         for (int release : new int[] {17, 21, 26}) {
+            var assertClasses = BytecodeFixtures.compile(
+                    directory.resolve("assertions" + release),
+                    release,
+                    "@Model public class Fixture {public Fixture(){} @Actor(id=0)public void actor(){assert false;}}");
+            var assertProgram = BytecodeProgramLoader.load(assertClasses, "Fixture");
+            assertEquals(
+                    "java/lang/AssertionError",
+                    BytecodeFixtures.run(assertProgram, assertProgram.initialState(), 0)
+                            .executions
+                            .get(0)
+                            .fault
+                            .type());
             for (var entry : rejected.entrySet()) {
                 var classes = BytecodeFixtures.compile(
                         directory.resolve(entry.getKey() + release), release, entry.getValue());

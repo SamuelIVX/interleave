@@ -83,16 +83,19 @@ and possible dispatch targets; runtime values do not excuse unsupported reachabl
 methods may remain unsupported unless hierarchy validity or class initialization requires inspection.
 No filesystem access or resolution occurs during exploration/replay after loading the frozen artifact.
 
-Admit application `<clinit>` only when it is absent, return-only, or within the Spec 137 bounded straight-line
-allowlist (`BYTECODE-SC-7`): empty exception handlers, trailing `RETURN`, constants/stack ops, plain
-`NEW java/lang/Object; DUP; INVOKESPECIAL java/lang/Object.<init>()V`, 1D primitive `NEWARRAY` with constant
+Admit application `<clinit>` only when it is absent, return-only, within the Spec 137 bounded straight-line
+allowlist (`BYTECODE-SC-7`), or prefixed by the Spec 139 `javac` synthetic `$assertionsDisabled` assertion-status
+sequence (initialized deterministically to `0` / `-ea`, accepting self or enclosing class literals and forbidding
+subsequent writes to `$assertionsDisabled`): empty exception handlers, trailing `RETURN`, constants/stack ops,
+plain `NEW java/lang/Object; DUP; INVOKESPECIAL java/lang/Object.<init>()V`, 1D primitive `NEWARRAY` with constant
 length `<= maxArrayLength` and primitive array stores, and own-class static `PUTSTATIC`. Admitted initializers
 run deterministically in ascending lexicographical order of binary class internal name strictly through
-`OpcodeExecutor` before the fixture constructor `<init>()V`, charging setup budgets (`SETUP` on exhaustion).
+`OpcodeExecutor` before the fixture constructor `<init>()V`, charging setup budgets (`SETUP` on exhaustion; the
+terminal `RETURN` after an assertion prefix is also stepped and charged).
 Supported `ConstantValue` fields initialize without execution; otherwise static fields have JVM default values.
-Enum machinery, Java assertion-status setup, branches, loops, handlers, cross-class static accesses, helper
-calls, and arbitrary constructors reject with `BC-UNSUPPORTED-CLINIT`. Initialize unsupported state in the
-fixture constructor and use declared `@Check` methods instead of Java assertions.
+Enum machinery, branches, loops, handlers, cross-class static accesses, helper calls, arbitrary constructors,
+and non-synthetic/spoofed assertion-status initializers reject with `BC-UNSUPPORTED-CLINIT`. Initialize
+unsupported state in the fixture constructor.
 
 94C introduces `dev.samhb.interleave.format.BytecodeProgramLoader`:
 
