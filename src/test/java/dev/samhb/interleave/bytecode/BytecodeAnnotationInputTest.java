@@ -123,12 +123,12 @@ class BytecodeAnnotationInputTest {
         assertTrue(java.util.Set.of("LIMIT", "MALFORMED").contains(diagnostic.category), diagnostic.getMessage());
     }
 
-    /** Record components also carry recursively decoded metadata, even on an otherwise supported class.
+    /** Record components carry recursively decoded metadata that must remain nesting-bounded.
      *
      * @param directory compiler workspace
      * @throws Exception for fixture failures */
     @Test
-    void rejectsInjectedRecordBeforeComponentAnnotationParsing(@TempDir Path directory) throws Exception {
+    void rejectsInjectedRecordWithExcessComponentAnnotationNesting(@TempDir Path directory) throws Exception {
         var classes = BytecodeFixtures.compile(
                 directory, 26, "@Model public class Fixture {public Fixture(){} @Actor(id=0) public void actor(){} }");
         Path file = classes.resolve("Fixture.class");
@@ -139,11 +139,90 @@ class BytecodeAnnotationInputTest {
                         parser.parse(Files.readAllBytes(file)),
                         ClassTransform.endHandler(out -> out.with(new RawRecord()))));
         assertEquals(
-                "UNSUPPORTED",
+                "LIMIT",
                 assertThrows(
                                 BytecodeLoadException.class,
                                 () -> BytecodeLoader.load(classes, "Fixture", BytecodeLimits.defaults()))
                         .category);
+    }
+
+    /** Nested Record attributes inside a record component are rejected without recursive stack exhaustion.
+     *
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test
+    void rejectsNestedRecordAttributeInsideComponent(@TempDir Path directory) throws Exception {
+        var classes = BytecodeFixtures.compile(
+                directory, 26, "@Model public class Fixture {public Fixture(){} @Actor(id=0) public void actor(){} }");
+        Path file = classes.resolve("Fixture.class");
+        var parser = ClassFile.of();
+        Files.write(
+                file,
+                parser.transformClass(
+                        parser.parse(Files.readAllBytes(file)),
+                        ClassTransform.endHandler(out -> out.with(new NestedRawRecord(2000)))));
+        assertEquals(
+                "MALFORMED",
+                assertThrows(
+                                BytecodeLoadException.class,
+                                () -> BytecodeLoader.load(classes, "Fixture", BytecodeLimits.defaults()))
+                        .category);
+    }
+
+    /** Raw crafted Record attribute nesting one component inside another to exercise placement rejection. */
+    private static final class NestedRawRecord extends CustomAttribute<NestedRawRecord> {
+        /** Depth of nested Record attributes to emit. */
+        private final int depth;
+        /** Metadata writer used only to generate the nested-Record rejection fixture. */
+        private static final AttributeMapper<NestedRawRecord> MAPPER = new AttributeMapper<>() {
+            /**
+             * @return standard Record attribute name */
+            public String name() {
+                return "Record";
+            }
+            /** Unused: production JDK parsing reads the emitted bytes.
+             *
+             * @param enclosing unused
+             * @param reader unused
+             * @param offset unused
+             * @return no value */
+            public NestedRawRecord readAttribute(AttributedElement enclosing, ClassReader reader, int offset) {
+                throw new UnsupportedOperationException();
+            }
+            /** Writes nested one-component Record attributes of fixed depth.
+             *
+             * @param out classfile sink
+             * @param value raw fixture */
+            public void writeAttribute(BufWriter out, NestedRawRecord value) {
+                var recordName = out.constantPool().utf8Entry("Record");
+                var compName = out.constantPool().utf8Entry("v");
+                var compDesc = out.constantPool().utf8Entry("I");
+                int d = value.depth;
+                // Each nested Record frame wraps the next: 2 (components_count) + 6 (header) + 6 (attr hdr).
+                int[] lengths = new int[d];
+                lengths[d - 1] = 8;
+                for (int i = d - 2; i >= 0; i--) lengths[i] = 8 + 6 + lengths[i + 1];
+                for (int i = 0; i < d; i++) {
+                    out.writeIndex(recordName);
+                    out.writeInt(lengths[i]);
+                    out.writeU2(1);
+                    out.writeIndex(compName);
+                    out.writeIndex(compDesc);
+                    out.writeU2(i < d - 1 ? 1 : 0);
+                }
+            }
+            /**
+             * @return constant-pool-dependent attribute stability */
+            public AttributeStability stability() {
+                return AttributeStability.CP_REFS;
+            }
+        };
+        /** Creates the test-owned nested Record fixture.
+         * @param depth nesting depth */
+        private NestedRawRecord(int depth) {
+            super(MAPPER);
+            this.depth = depth;
+        }
     }
 
     /** Raw unsupported Record metadata with a hostile nested annotation component. */

@@ -18,6 +18,7 @@ final class BytecodePlatform {
             "java/lang/StringBuilder",
             "java/lang/Object",
             "java/lang/Enum",
+            "java/lang/Record",
             "java/lang/Integer",
             "java/lang/Boolean",
             "java/lang/Byte",
@@ -126,6 +127,7 @@ final class BytecodePlatform {
                                 "java/lang/Math",
                                 "java/util/Objects",
                                 "java/lang/AutoCloseable",
+                                "java/lang/Record",
                                 "java/lang/Error",
                                 "java/lang/LinkageError")
                         .contains(name);

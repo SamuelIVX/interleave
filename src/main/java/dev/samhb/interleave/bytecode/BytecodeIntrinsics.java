@@ -47,6 +47,7 @@ final class BytecodeIntrinsics {
             case "java/lang/String" -> STRING.contains(signature);
             case "java/lang/Object" ->
                 Set.of("equals(Ljava/lang/Object;)Z", "hashCode()I").contains(signature);
+            case "java/lang/Record" -> signature.equals("<init>()V");
             case "java/lang/Math" -> MATH.contains(signature);
             case "java/util/Objects" -> OBJECTS.contains(signature);
             default ->
@@ -220,6 +221,7 @@ final class BytecodeIntrinsics {
             }
             return argument;
         }
+        if (id.owner().equals("java/lang/Record")) return null;
         if (id.owner().equals("java/lang/Object"))
             return new Int(
                     name.equals("equals")

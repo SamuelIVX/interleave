@@ -16,9 +16,9 @@ Expand `interleave`'s bytecode admission profile (`BYTECODE-SC-7`+) to cover the
   - `docs/README.md`
   - `docs/specs/README.md`
 - Modifies (future stages — separate PRs):
-  - Stage 2 (Simple enums): `BytecodeLoader`, `BytecodePlatform`, `BytecodeClinit`, `BytecodeEnumTest`
-  - Stage 3 (Records): `BytecodeLoader`, `BytecodePlatform`, `BytecodeRecordTest`
-  - Stage 4 (Lambdas & pattern switch): `BytecodeConcat`/bootstrap registry, `BytecodeLoader`, `OpcodeExecutor`
+- Stage 2 (Simple enums — merged in PR #215): `BytecodeEnum`, `BytecodeLoader`, `BytecodePlatform`, `BytecodeClinit`, `BytecodeIntrinsics`, `BytecodeEnumTest`
+- Stage 3 (Records — current PR): `BytecodePlatform`, `BytecodeInput`, `BytecodeIntrinsics`, `BytecodeRecordTest`, `BytecodeCompilerMatrixTest`, `BytecodeAnnotationInputTest`
+- Stage 4 (Lambdas & pattern switch — future PR): `BytecodeConcat`/bootstrap registry, `BytecodeLoader`, `OpcodeExecutor`
 - Off-limits:
   - Host-JVM execution of target classes (`Class.forName`, reflection, `desiredAssertionStatus()` calls on host JVM).
   - `BytecodeLimits` public schema and `LibraryWorkBudget` pinned descriptors (`BytecodeLibraryAnalysis.validate`/`merge`).
