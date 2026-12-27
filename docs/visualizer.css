@@ -91,3 +91,10 @@ tr.fail-row.active-row td:first-child{box-shadow:inset 3px 0 0 var(--fail)}
 #timelineSec,#stateSec{display:none}
 #timeline tbody tr{content-visibility:auto;contain-intrinsic-size:0 44px}
 footer{margin-top:32px;color:var(--muted);font:12px var(--mono)}
+
+.navigation{margin-bottom:1rem}
+.navigation input{flex:1;min-width:6rem;accent-color:var(--accent)}
+@media(max-width:620px){
+  .navigation{display:grid;grid-template-columns:1fr 1fr}
+  .navigation input{grid-column:1/-1;width:100%}
+}

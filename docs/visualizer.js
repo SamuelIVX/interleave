@@ -691,18 +691,29 @@ function renderTimeline(){
   table.append(tbody);
   container.append(table);
   container.querySelectorAll('tr[data-idx]').forEach(tr=>{
-    const activate = () => {
-      const prev = container.querySelector('tr.active-row');
-      if(prev){ prev.classList.remove('active-row'); prev.setAttribute('aria-pressed','false'); }
-      selectedIdx = parseInt(tr.dataset.idx,10);
-      tr.classList.add('active-row');
-      tr.setAttribute('aria-pressed','true');
-      renderStateStrip();
-    };
+    const activate = () => selectConfig(Number(tr.dataset.idx));
     tr.addEventListener('click', activate);
     tr.addEventListener('keydown', e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); activate(); }});
   });
 }
+
+function selectConfig(index){
+  if(!currentTrace || !Number.isInteger(index) || index<0 || index>currentTrace.threads.length) return;
+  const rows = $('#timeline tbody').rows;
+  rows[selectedIdx].classList.remove('active-row');
+  rows[selectedIdx].setAttribute('aria-pressed','false');
+  selectedIdx = index;
+  rows[index].classList.add('active-row');
+  rows[index].setAttribute('aria-pressed','true');
+  renderStateStrip();
+}
+
+const positionInput = $('#configPosition');
+positionInput.addEventListener('input', ()=>selectConfig(positionInput.valueAsNumber));
+$('#firstConfig').addEventListener('click', ()=>selectConfig(0));
+$('#prevConfig').addEventListener('click', ()=>selectConfig(selectedIdx-1));
+$('#nextConfig').addEventListener('click', ()=>selectConfig(selectedIdx+1));
+$('#lastConfig').addEventListener('click', ()=>selectConfig(currentTrace.threads.length));
 
 /**
  * Render the state strip for the selected config.
@@ -711,6 +722,13 @@ function renderTimeline(){
  */
 function renderStateStrip(){
   stateSec.style.display = 'block';
+  const last = currentTrace.threads.length;
+  positionInput.max = String(last);
+  positionInput.value = String(selectedIdx);
+  positionInput.disabled = last === 0;
+  positionInput.setAttribute('aria-valuetext', `Configuration ${selectedIdx} of ${last}`);
+  $('#firstConfig').disabled = $('#prevConfig').disabled = selectedIdx === 0;
+  $('#nextConfig').disabled = $('#lastConfig').disabled = selectedIdx === last;
   const labelEl = $('#selectedIdxLabel');
   labelEl.textContent = `— config ${selectedIdx}`;
   const el = $('#stateStrip');

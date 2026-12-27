@@ -58,6 +58,13 @@
 
   <section id="stateSec" class="card section-gap">
     <h2 class="section-title">State strip — selected config <span class="muted sec-count" id="selectedIdxLabel"></span></h2>
+    <div class="row navigation" role="group" aria-label="Configuration navigation">
+      <button class="secondary" id="firstConfig">First</button>
+      <button class="secondary" id="prevConfig">Previous</button>
+      <input id="configPosition" type="range" min="0" step="1" aria-label="Configuration" />
+      <button class="secondary" id="nextConfig">Next</button>
+      <button class="secondary" id="lastConfig">Last</button>
+    </div>
     <div id="stateStrip" class="strip"></div>
   </section>
 

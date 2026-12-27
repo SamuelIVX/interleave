@@ -127,6 +127,23 @@ async function runTests() {
     assert(await activeRow4.evaluate((el) => el.classList.contains('active-row')), 'Final row 4 is active by default');
     assert(await activeRow4.getAttribute('aria-pressed') === 'true', 'Row 4 has aria-pressed="true"');
 
+    const position = page.locator('#configPosition');
+    assert(await position.count() === 1, 'Trace navigation is present');
+    {
+      assert(await page.locator('#nextConfig').isDisabled(), 'Final config disables next');
+      await page.locator('#firstConfig').click();
+      assert(await page.locator('#prevConfig').isDisabled(), 'Initial config disables previous');
+      await page.locator('#nextConfig').click();
+      await position.press('ArrowRight');
+      assert(await timelineRows.nth(2).getAttribute('aria-pressed') === 'true', 'Arrow selects config 2');
+      await page.locator('#prevConfig').click();
+      assert(await position.inputValue() === '1', 'Previous updates slider');
+      await page.locator('#paste').fill('{');
+      await page.locator('#loadPaste').click();
+      assert(await position.inputValue() === '1', 'Invalid input preserves selection');
+      await page.locator('#lastConfig').click();
+    }
+
     // State strip for config 4 should show counter = 1
     const config4Label = await page.locator('#selectedIdxLabel').textContent();
     assert(config4Label.includes('config 4'), 'State strip header shows config 4');
@@ -179,6 +196,7 @@ async function runTests() {
     await row1.focus();
     await page.keyboard.press('Space');
     assert(await row1.evaluate((el) => el.classList.contains('active-row')), 'Pressing Space activates row 1');
+    assert(await position.inputValue() === '1', 'Timeline selection updates position');
     const config1Label = await page.locator('#selectedIdxLabel').textContent();
     assert(config1Label.includes('config 1'), 'State strip updates to config 1 via Space');
 
@@ -188,9 +206,11 @@ async function runTests() {
     console.log('\nTest 5: Load peterson.json fixture');
     const petersonJson = readFileSync(join(projectRoot, 'examples/traces/peterson.json'), 'utf8');
     await page.locator('#clearBtn').click();
+    assert(await position.isHidden(), 'Clear hides navigation');
     await page.locator('#paste').fill(petersonJson);
     await page.locator('#loadPaste').click();
 
+    assert(await position.isDisabled() && await position.inputValue() === '0', 'Empty schedule disables navigation');
     const verdictPeterson = await page.locator('#verdictBadge').textContent();
     assert(verdictPeterson === 'PASS', 'peterson.json renders PASS verdict');
 
@@ -330,6 +350,10 @@ async function runTests() {
       assert(meta.includes('ASSERTION') && meta.includes('STEP') && (await page.locator('#verdictBadge').textContent()).includes('VIOLATION'), 'Assertion failure, verdict and observation phase are visible');
       assert(meta.includes(`${assertion.failure.source.line}:${assertion.failure.source.column}`), 'Actual inner assertion location is visible');
       assert(await page.locator('#timeline tbody tr').count()===2, 'False private assertion retains one outer attempted action');
+      await page.locator('#prevConfig').click();
+      assert(await position.inputValue() === '0', 'Fresh failure steps back to initial state');
+      await page.locator('#nextConfig').click();
+      assert(await position.inputValue() === '1', 'Fresh failure returns to the attempted action');
       const x = page.locator('#stateStrip tbody tr').filter({has:page.locator('td:nth-child(2) code', {hasText:/^x$/})});
       assert((await x.locator('td').nth(2).textContent()).trim()==='0', 'Assertion rollback retains committed x=0');
     }
