@@ -94,10 +94,11 @@ class BytecodeCompilerMatrixTest {
                     @Model public class Fixture {public int x;public Fixture(){} @Actor(id=0)public void actor(){Object o=this;
                       x=switch(o){case String s->1;default->2;};}}
                     """);
+                var patternProgram = BytecodeProgramLoader.load(classes, "Fixture");
                 assertEquals(
-                        "UNSUPPORTED",
-                        assertThrows(BytecodeLoadException.class, () -> BytecodeProgramLoader.load(classes, "Fixture"))
-                                .category);
+                        new BytecodeState.Int(2),
+                        BytecodeFixtures.run(patternProgram, patternProgram.initialState(), 0)
+                                .fixtureField("x"));
             }
         }
     }

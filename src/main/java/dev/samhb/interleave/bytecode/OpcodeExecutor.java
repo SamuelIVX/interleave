@@ -196,7 +196,9 @@ final class OpcodeExecutor {
      */
     private static long work(BytecodeProgram program, BytecodeState state, BytecodeFrame frame, BytecodeMethod.Op op) {
         if (op.instruction() instanceof InvokeDynamicInstruction invoke)
-            return BytecodeConcat.cost(state, frame, invoke);
+            return BytecodeTypeSwitch.isTypeSwitch(invoke)
+                    ? BytecodeTypeSwitch.cost(invoke)
+                    : BytecodeConcat.cost(state, frame, invoke);
         var library = BytecodeIntrinsics.plan(program, state, frame, op);
         if (library != null) return library.cost();
         var intrinsic = BytecodeThrowables.plan(program, state, frame, op);
@@ -516,6 +518,13 @@ final class OpcodeExecutor {
             return true;
         }
         if (instruction instanceof InvokeDynamicInstruction invoke) {
+            if (BytecodeTypeSwitch.isTypeSwitch(invoke)) {
+                int index = BytecodeTypeSwitch.evaluate(program, state, frame, invoke);
+                frame.pop();
+                frame.pop();
+                frame.push(new Int(index));
+                return true;
+            }
             long length = BytecodeConcat.length(state, frame, invoke);
             if (!BytecodeStrings.reserve(program, execution, owner, length)) return false;
             var result = BytecodeStrings.allocate(
