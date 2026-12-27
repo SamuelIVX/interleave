@@ -234,7 +234,7 @@ final class BytecodeLoader {
                 visited.clear();
             }
         } while (!pending.isEmpty());
-        BytecodeClinit.validateAll(methods, fields, limits);
+        BytecodeClinit.validateAll(methods, classes, fields, limits);
         validateHierarchy();
         // Parsing is not verification. Never let the default reflection resolver participate.
         var verifier = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(this::hierarchy));
@@ -648,7 +648,7 @@ final class BytecodeLoader {
                 if (code.ops.size() != 1
                         || code.ops.firstEntry().getValue().instruction().opcode() != Opcode.RETURN
                         || !code.code.exceptionHandlers().isEmpty()) {
-                    BytecodeClinit.validateLocal(code, fields);
+                    BytecodeClinit.validateLocal(code, type, fields, methods);
                     methods.put(code.id, code);
                 }
             }

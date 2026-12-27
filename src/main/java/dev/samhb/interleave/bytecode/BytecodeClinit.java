@@ -7,6 +7,7 @@ import static java.lang.classfile.ClassFile.ACC_FINAL;
 import static java.lang.classfile.ClassFile.ACC_STATIC;
 import static java.lang.classfile.ClassFile.ACC_SYNTHETIC;
 
+import java.lang.classfile.ClassModel;
 import java.lang.classfile.Opcode;
 import java.lang.classfile.TypeKind;
 import java.lang.classfile.instruction.BranchInstruction;
@@ -95,8 +96,12 @@ final class BytecodeClinit {
      * @param fields field declarations populated for at least the owning class
      * @throws BytecodeLoadException with {@code UNSUPPORTED} ({@code BC-UNSUPPORTED-CLINIT}) on rejection
      */
-    static void validateLocal(BytecodeMethod code, Map<BytecodeProgram.FieldId, BytecodeProgram.Field> fields) {
-        validate(code, fields, null);
+    static void validateLocal(
+            BytecodeMethod code,
+            ClassModel ownerType,
+            Map<BytecodeProgram.FieldId, BytecodeProgram.Field> fields,
+            Map<BytecodeMethod.Id, BytecodeMethod> methods) {
+        validate(code, ownerType, fields, methods, null);
     }
 
     /**
@@ -104,16 +109,19 @@ final class BytecodeClinit {
      * including {@code maxArrayLength} bounds.
      *
      * @param methods validated reachable methods plus candidate {@code <clinit>} bodies
+     * @param classes loaded application class models keyed by internal name
      * @param fields resolved field declarations across all loaded classes
      * @param limits configured execution limits
      * @throws BytecodeLoadException with {@code UNSUPPORTED} ({@code BC-UNSUPPORTED-CLINIT}) on rejection
      */
     static void validateAll(
             Map<BytecodeMethod.Id, BytecodeMethod> methods,
+            Map<String, ClassModel> classes,
             Map<BytecodeProgram.FieldId, BytecodeProgram.Field> fields,
             BytecodeLimits limits) {
         for (BytecodeMethod method : methods.values()) {
-            if (method.id.name().equals("<clinit>")) validate(method, fields, limits);
+            if (method.id.name().equals("<clinit>"))
+                validate(method, classes.get(method.id.owner()), fields, methods, limits);
         }
     }
 
@@ -122,15 +130,21 @@ final class BytecodeClinit {
      * class-local rules (leaving only {@code maxArrayLength} for the post-discovery pass).
      *
      * @param code decoded {@code <clinit>} method
+     * @param ownerType owning {@link ClassModel}
      * @param fields resolved field declarations
+     * @param methods loaded method map for enum constructor/{@code $values} verification
      * @param limits configured execution limits, or {@code null} for class-local preflight
      */
     private static void validate(
-            BytecodeMethod code, Map<BytecodeProgram.FieldId, BytecodeProgram.Field> fields, BytecodeLimits limits) {
+            BytecodeMethod code,
+            ClassModel ownerType,
+            Map<BytecodeProgram.FieldId, BytecodeProgram.Field> fields,
+            Map<BytecodeMethod.Id, BytecodeMethod> methods,
+            BytecodeLimits limits) {
         if (!code.code.exceptionHandlers().isEmpty()) {
             throw reject(code, 0);
         }
-        if (BytecodeEnum.isSimpleEnumClinit(code, fields)) return;
+        if (BytecodeEnum.isSimpleEnumClinit(code, ownerType, fields, methods, limits)) return;
         int lastBci = code.ops.lastKey();
         var ops = new java.util.ArrayList<>(code.ops.values());
         int startIndex = assertionPrefixEnd(code, ops, fields);
@@ -289,7 +303,8 @@ final class BytecodeClinit {
         for (String name : program.classes) {
             var clinit = program.methods.get(new BytecodeMethod.Id(name, "<clinit>", "()V"));
             if (clinit == null) continue;
-            if (BytecodeEnum.isSimpleEnumClinit(clinit, program.fields)) {
+            if (BytecodeEnum.isSimpleEnumClinit(
+                    clinit, program.hierarchy.metadata(name), program.fields, program.methods, program.limits)) {
                 state = BytecodeEnum.executeSimpleEnumClinit(program, clinit, state);
                 continue;
             }
