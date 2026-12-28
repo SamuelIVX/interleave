@@ -29,19 +29,20 @@ class BytecodeEvidenceOwnershipTest {
         }
     }
 
-    /** Actor stops retain allocator/setup ownership while excluding absent, observer and foreign owners.
+    /** Actor stops retain allocator/setup/dynamic-thread ownership (0..7 or -1) while excluding absent, observer, and out-of-range owners.
      * @param version supported owner-aware schema */
     @ParameterizedTest
     @ValueSource(ints = {2, 3, 4})
     void actorCutoffsRequireDeclaredOrSetupOwnership(int version) {
         var valid = actor(0);
-        for (Integer owner : new Integer[] {null, -4, 1, 7}) {
+        for (Integer owner : new Integer[] {null, -4}) {
             var invalid = actor(owner);
             assertThrows(
                     IllegalArgumentException.class, () -> evidence(version, invalid, null), "Original owner=" + owner);
             assertThrows(
                     IllegalArgumentException.class, () -> evidence(version, valid, invalid), "Replay owner=" + owner);
         }
+        assertThrows(IllegalArgumentException.class, () -> actor(8));
     }
 
     /** Valid ownership stays accepted across legacy and current public constructor shapes.
@@ -49,7 +50,7 @@ class BytecodeEvidenceOwnershipTest {
     @ParameterizedTest
     @ValueSource(ints = {1, 2, 3, 4})
     void validCutoffOwnersRemainAccepted(int version) {
-        for (var terminal : List.of(observer(-4), actor(0), actor(-1))) {
+        for (var terminal : List.of(observer(-4), actor(0), actor(-1), actor(1), actor(7))) {
             var original = assertDoesNotThrow(() -> evidence(version, terminal, null));
             var replayed = assertDoesNotThrow(() -> evidence(version, terminal, terminal));
             assertEquals(terminal, original.terminal());
