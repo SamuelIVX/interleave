@@ -5,12 +5,15 @@ on:
     tags:
       - "v*"
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   release:
     name: Build and publish release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -62,6 +65,14 @@ jobs:
           cp sbom.spdx.json release-assets/
           (cd release-assets && sha256sum -- * > SHA256SUMS.txt)
           ls -lh release-assets
+
+      - name: Attest release JAR and distribution ZIP
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            release-assets/interleave-*.jar
+            release-assets/interleave-*.zip
+          create-storage-record: false
 
       - name: Publish GitHub Release
         env:
