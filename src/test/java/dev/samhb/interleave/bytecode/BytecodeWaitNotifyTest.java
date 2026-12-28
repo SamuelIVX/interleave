@@ -244,4 +244,96 @@ class BytecodeWaitNotifyTest {
         var replayed = new dev.samhb.interleave.search.TraceReplayer().replayBytecode(program, roundTripped);
         assertEquals(roundTripped.states(), replayed.states());
     }
+
+    /** notifyAll() wakes both waiting actors; two notify() calls wake waiting actors in ascending actor-ID order.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test
+    void notifyWakesLowestIdAndNotifyAllWakesBothWaiters(@TempDir Path directory) throws Exception {
+        var allClasses = BytecodeFixtures.compile(directory.resolve("multiNotifyAll"), 17, """
+            @Model public class Fixture {
+                public final Object lock = new Object();
+                public boolean go;
+                public int woke;
+                public Fixture() {}
+                @Actor(id = 0) public void w0() {
+                    synchronized (lock) {
+                        while (!go) {
+                            try { lock.wait(); } catch (InterruptedException ex) { return; }
+                        }
+                        woke |= 1;
+                    }
+                }
+                @Actor(id = 1) public void w1() {
+                    synchronized (lock) {
+                        while (!go) {
+                            try { lock.wait(); } catch (InterruptedException ex) { return; }
+                        }
+                        woke |= 2;
+                    }
+                }
+                @Actor(id = 2) public void notifier() {
+                    synchronized (lock) {
+                        go = true;
+                        lock.notifyAll();
+                    }
+                }
+            }
+            """);
+        var allProgram = BytecodeProgramLoader.load(allClasses, "Fixture");
+        var allResult = new BytecodeExplorer(allProgram, BytecodeScheduler.Mode.BATCHED).explore(10000);
+        assertTrue(allResult.traversalComplete());
+        assertFalse(allResult.witnesses().isEmpty());
+        for (var witness : allResult.witnesses()) {
+            assertEquals(BytecodeExplorer.Kind.COMPLETED, witness.outcome().kind());
+            assertEquals(new BytecodeState.Int(3), witness.state().fixtureField("woke"));
+        }
+
+        // Single notify() wakes the lowest-ID waiter (actor 0), leaving actor 1 parked in waitSet.
+        var oneClasses = BytecodeFixtures.compile(directory.resolve("multiNotifyOne"), 17, """
+            @Model public class Fixture {
+                public final Object lock = new Object();
+                public boolean go;
+                public int firstWoke = -1;
+                public Fixture() {}
+                @Actor(id = 0) public void w0() {
+                    synchronized (lock) {
+                        while (!go) {
+                            try { lock.wait(); } catch (InterruptedException ex) { return; }
+                        }
+                        firstWoke = 0;
+                    }
+                }
+                @Actor(id = 1) public void w1() {
+                    synchronized (lock) {
+                        while (!go) {
+                            try { lock.wait(); } catch (InterruptedException ex) { return; }
+                        }
+                        firstWoke = 1;
+                    }
+                }
+                @Actor(id = 2) public void notifier() {
+                    synchronized (lock) {
+                        go = true;
+                        lock.notify();
+                    }
+                }
+            }
+            """);
+        var oneProgram = BytecodeProgramLoader.load(oneClasses, "Fixture");
+        var s = oneProgram.initialState();
+        // Park actor 1 FIRST, then actor 0, so LIFO/FIFO bugs can't pass by accident.
+        while (s.executions.get(1).waitingOn == null)
+            s = OpcodeExecutor.step(oneProgram, s, 1).state();
+        while (s.executions.get(0).waitingOn == null)
+            s = OpcodeExecutor.step(oneProgram, s, 0).state();
+        while (s.executions.get(2).phase == BytecodeState.Phase.RUNNING)
+            s = OpcodeExecutor.step(oneProgram, s, 2).state();
+        assertTrue(
+                s.executions.get(0).notified, "notify() must wake lowest-ID actor 0 even though actor 1 parked first");
+        assertFalse(s.executions.get(1).notified, "notify() must leave actor 1 waiting");
+        while (s.executions.get(0).phase == BytecodeState.Phase.RUNNING)
+            s = OpcodeExecutor.step(oneProgram, s, 0).state();
+        assertEquals(new BytecodeState.Int(0), s.fixtureField("firstWoke"));
+    }
 }

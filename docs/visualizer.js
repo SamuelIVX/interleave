@@ -227,7 +227,7 @@ function normalizeBytecode(raw){
     if((t.check!=null)!==(checkKind!=null))fail();
     if(t.check){const c=t.check;if(c.kind!==checkKind || !method(c.check) || !location(c.location) || (c.fault!=null)!==(checkKind==='ERROR') || (c.cutoff!=null)!==(checkKind==='LIMIT'))fail();if(c.fault)fault(c.fault);if(c.cutoff)cutoff(c.cutoff);}
     if((t.waits.length>0)!==(t.kind==='DEADLOCK'))fail();
-    t.waits.forEach(w=>{if(!object(w) || !integer(w.actor) || w.actor>7 || !integer(w.owner) || w.owner>7 || !text(w.monitor) || !integer(w.depth) || w.depth<1)fail();});
+    t.waits.forEach(w=>{if(!object(w) || !integer(w.actor) || w.actor>7 || !text(w.monitor))fail();const signal=w.owner===-2 && w.depth===0;if(!signal && (!integer(w.owner) || w.owner>7 || !integer(w.depth) || w.depth<1))fail();});
     if((t.interruption!=null)!==(t.kind==='INTERRUPTED') || (t.interruption!=null && !['MAX_STATES','MAX_TIME','KEY_BYTES','CANCELLED','DPOR_CERTIFICATE_CONTRADICTION'].includes(t.interruption)))fail();
     return outcomes[t.kind];
   };
@@ -557,7 +557,7 @@ function renderHeader(){
     if(end.fault)parts.push(addKV('fault', `${capStr(end.fault.type)} at ${at(end.fault.location)}`));
     if(end.cutoff)parts.push(addKV('cutoff', `${capStr(end.cutoff.reason)} actor ${end.actor} at ${at(end.cutoff.location)}; budget owner ${end.cutoff.budgetOwner==null ? 'unrecorded (legacy)' : end.cutoff.budgetOwner===-1 ? 'setup' : end.cutoff.budgetOwner===-4 ? 'observer' : 'actor '+end.cutoff.budgetOwner}; limit ${end.cutoff.limit}, required ${end.cutoff.required}, remaining ${end.cutoff.remaining}`));
     if(end.check)parts.push(addKV('check', `${capStr(end.check.kind)} ${at(end.check.location)}`));
-    end.waits.forEach(w=>parts.push(addKV('monitor wait', `actor ${w.actor} waits for ${w.owner} on ${capStr(w.monitor)} depth ${w.depth}`)));
+    end.waits.forEach(w=>parts.push(addKV('monitor wait', w.owner===-2 && w.depth===0 ? `actor ${w.actor} awaits notification on ${capStr(w.monitor)}` : `actor ${w.actor} blocked on ${capStr(w.monitor)} (owner ${w.owner}, depth ${w.depth})`)));
     if(end.interruption)parts.push(addKV('interruption', `${end.interruption}; original run INCOMPLETE`));
     if(data.replayObservation)parts.push(addKV('replay observation', `${data.replayObservation.kind}; one prefix only`));
   }
