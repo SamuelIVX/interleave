@@ -283,7 +283,7 @@ final class BytecodeLoader {
             var step = OpcodeExecutor.step(program, state, BytecodeState.SETUP);
             state = step.state();
             var execution = state.executions.get(BytecodeState.SETUP);
-            if (step.kind() == OpcodeExecutor.Kind.BLOCKED)
+            if (execution.waitingOn != null)
                 throw problem(
                         "SETUP",
                         "Setup blocked on monitor wait()",
