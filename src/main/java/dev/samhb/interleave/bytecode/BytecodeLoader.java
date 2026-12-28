@@ -340,8 +340,15 @@ final class BytecodeLoader {
         if (instruction instanceof TypeCheckInstruction check)
             typeAccess(check.type().asSymbol(), method.id.owner(), location);
         if (instruction instanceof InvokeDynamicInstruction invoke) {
-            BytecodeConcat.validate(invoke, location);
-            if (role == Role.CHECK) throw problem("PURITY", "Checks cannot allocate concat results", location);
+            if (BytecodeTypeSwitch.isTypeSwitch(invoke)) {
+                BytecodeTypeSwitch.validate(invoke, location);
+                for (var label : BytecodeTypeSwitch.classLabels(invoke)) {
+                    typeAccess(label, method.id.owner(), location);
+                }
+            } else {
+                BytecodeConcat.validate(invoke, location);
+                if (role == Role.CHECK) throw problem("PURITY", "Checks cannot allocate concat results", location);
+            }
         }
         if (instruction instanceof InvokeInstruction call) validateCall(method, call, role, location);
     }

@@ -17,8 +17,9 @@ Expand `interleave`'s bytecode admission profile (`BYTECODE-SC-7`+) to cover the
   - `docs/specs/README.md`
 - Modifies (future stages — separate PRs):
 - Stage 2 (Simple enums — merged in PR #215): `BytecodeEnum`, `BytecodeLoader`, `BytecodePlatform`, `BytecodeClinit`, `BytecodeIntrinsics`, `BytecodeEnumTest`
-- Stage 3 (Records — current PR): `BytecodePlatform`, `BytecodeInput`, `BytecodeIntrinsics`, `BytecodeRecordTest`, `BytecodeCompilerMatrixTest`, `BytecodeAnnotationInputTest`
-- Stage 4 (Lambdas & pattern switch — future PR): `BytecodeConcat`/bootstrap registry, `BytecodeLoader`, `OpcodeExecutor`
+- Stage 3 (Records — merged in PR #216): `BytecodePlatform`, `BytecodeInput`, `BytecodeIntrinsics`, `BytecodeRecordTest`, `BytecodeCompilerMatrixTest`, `BytecodeAnnotationInputTest`
+- Stage 4a (Pattern switch `SwitchBootstraps.typeSwitch` — current PR): `BytecodeTypeSwitch`, `BytecodeLoader`, `BytecodeAccessVerifier`, `OpcodeExecutor`, `BytecodeTypeSwitchTest`
+- Stage 4b (Lambdas `LambdaMetafactory` — future PR): `BytecodeLambda`/bootstrap registry, `BytecodeLoader`, `OpcodeExecutor`
 - Off-limits:
   - Host-JVM execution of target classes (`Class.forName`, reflection, `desiredAssertionStatus()` calls on host JVM).
   - `BytecodeLimits` public schema and `LibraryWorkBudget` pinned descriptors (`BytecodeLibraryAnalysis.validate`/`merge`).
@@ -47,17 +48,21 @@ Expand `interleave`'s bytecode admission profile (`BYTECODE-SC-7`+) to cover the
 3. WHEN an actor executes `assert cond;` and `cond` evaluates to `false`, THE SYSTEM SHALL construct and throw a modeled `java/lang/AssertionError` (via `BytecodePlatform.ADMITTED`).
 4. WHEN an actor executes `assert cond;` and `cond` evaluates to `true`, THE SYSTEM SHALL continue execution normally with zero fault.
 
-### Stage 2 — Simple enums (future PR)
+### Stage 2 — Simple enums (merged in PR #215)
 
 5. WHEN an enum class declares only simple constants (no abstract methods, constant-specific subclasses, custom constructors, field initializers, or user constructor arguments), THE SYSTEM SHALL admit `ACC_ENUM | ACC_FINAL`, `java/lang/Enum` metadata (`ordinal()`, `name()`), and compiler-generated `$VALUES` (including collision-adjusted `$VALUES$`) / `values()`. `valueOf(String)` is deferred until `LDC <Class>` lookup is specified.
 
-### Stage 3 — Records (future PR)
+### Stage 3 — Records (merged in PR #216)
 
 6. WHEN a `record` class uses only admitted field types and constructors, THE SYSTEM SHALL admit the `Record` attribute and compiler-generated component accessors, with `ObjectMethods.bootstrap` explicitly modeled or rejected fail-closed.
 
-### Stage 4 — Lambdas & pattern switch (future PRs)
+### Stage 4a — Pattern switch `SwitchBootstraps.typeSwitch` (current PR)
 
-7. WHEN a class uses non-capturing or bounded-capture `LambdaMetafactory` / `SwitchBootstraps.typeSwitch`, THE SYSTEM SHALL admit only exact verified bootstrap recipes with interpreted target execution and fail closed on unknown bootstraps.
+7. WHEN a class uses `SwitchBootstraps.typeSwitch` with `Class`, `String`, or `Integer` labels (including `case null` and guarded `restartIndex` resumption), THE SYSTEM SHALL admit and evaluate it without host-JVM bootstrap linkage, failing closed on unsupported labels and `MatchException`-backed forms (record deconstruction, exhaustive sealed switches without explicit `default`).
+
+### Stage 4b — Lambdas `LambdaMetafactory` (future PR)
+
+8. WHEN a class uses non-capturing or bounded-capture `LambdaMetafactory`, THE SYSTEM SHALL admit only exact verified bootstrap recipes with interpreted target execution and fail closed on unknown bootstraps.
 
 ## Failure Modes & Edge Cases
 
