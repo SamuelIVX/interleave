@@ -56,8 +56,14 @@ final class BytecodeLoader {
      * Reachable interpreted methods.
      */
     private final Map<BytecodeMethod.Id, BytecodeMethod> methods = new HashMap<>();
-    /** Exact trusted implementations admitted through direct and closed dispatch alternatives. */
+    /**
+     * Exact trusted implementations admitted through direct and closed dispatch alternatives.
+     */
     private final Set<BytecodeMethod.Id> intrinsics = new HashSet<>();
+    /** Synthesized lambda closure definitions keyed by callsite location. */
+    private final Map<BytecodeLocation, BytecodeLambda.Site> lambdaSites = new LinkedHashMap<>();
+    /** Synthesized lambda closure definitions indexed by generated owner name. */
+    private final Map<String, BytecodeLambda.Site> lambdaByOwner = new HashMap<>();
     /**
      * Complete declaration index, built once per class so repeated references do not rescan metadata.
      */
@@ -264,7 +270,8 @@ final class BytecodeLoader {
                 digest(),
                 null,
                 hierarchy(),
-                intrinsics);
+                intrinsics,
+                lambdaSites);
         BytecodeLibraryAnalysis.validate(program);
         var state = BytecodeState.beforeSetup(program);
         state = BytecodeClinit.execute(program, state);
@@ -289,7 +296,8 @@ final class BytecodeLoader {
                 program.artifactDigest(),
                 state,
                 hierarchy(),
-                intrinsics);
+                intrinsics,
+                lambdaSites);
     }
 
     /**
@@ -344,6 +352,38 @@ final class BytecodeLoader {
                 BytecodeTypeSwitch.validate(invoke, location);
                 for (var label : BytecodeTypeSwitch.classLabels(invoke)) {
                     typeAccess(label, method.id.owner(), location);
+                }
+            } else if (BytecodeLambda.isLambdaMetafactory(invoke)) {
+                BytecodeLambda.validate(invoke, location);
+                if (role == Role.CHECK) throw problem("PURITY", "Checks cannot allocate lambda closures", location);
+                typeAccess(invoke.typeSymbol().returnType(), method.id.owner(), location);
+                if (!lambdaSites.containsKey(location)) {
+                    if (classes.size() >= MAX_CLASSES) {
+                        throw problem("LIMIT", "More than64 application classes", location);
+                    }
+                    var site = BytecodeLambda.synthesize(method.id.owner(), lambdaSites.size(), invoke);
+                    lambdaSites.put(location, site);
+                    lambdaByOwner.put(site.internalName(), site);
+                    classes.put(site.internalName(), site.model());
+                    for (var sam : site.model().methods()) {
+                        declarations.putIfAbsent(
+                                new BytecodeMethod.Id(
+                                        site.internalName(),
+                                        sam.methodName().stringValue(),
+                                        sam.methodType().stringValue()),
+                                sam);
+                    }
+                    for (var field : site.model().fields()) {
+                        var id = new BytecodeProgram.FieldId(
+                                site.internalName(),
+                                field.fieldName().stringValue(),
+                                field.fieldType().stringValue());
+                        fields.putIfAbsent(
+                                id,
+                                new BytecodeProgram.Field(
+                                        id, field.flags().flagsMask(), BytecodePrimitives.zero(id.descriptor())));
+                    }
+                    pending.add(new Work(site.samMethod(), role));
                 }
             } else {
                 BytecodeConcat.validate(invoke, location);
@@ -412,7 +452,12 @@ final class BytecodeLoader {
                 || name.equals("<clinit>")
                 || name.equals("<init>") && call.opcode() != Opcode.INVOKESPECIAL)
             throw problem("LINKAGE", "Invocation staticness/name mismatch", location);
-        access(caller.id.owner(), resolved.owner(), flags, location);
+        var lambdaSite = lambdaByOwner.get(caller.id.owner());
+        if (lambdaSite != null && resolved.equals(lambdaSite.implMethod())) {
+            access(lambdaSite.callerOwner(), resolved.owner(), flags, location);
+        } else {
+            access(caller.id.owner(), resolved.owner(), flags, location);
+        }
         if (isStatic || call.opcode() == Opcode.INVOKESPECIAL || (flags & ACC_PRIVATE) != 0) {
             if ((flags & ACC_ABSTRACT) != 0) throw problem("LINKAGE", "Abstract direct invocation", location);
             if (call.opcode() == Opcode.INVOKESPECIAL) {

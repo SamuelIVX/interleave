@@ -29,6 +29,8 @@ final class BytecodePlatform {
             "java/lang/Double",
             "java/lang/Math",
             "java/util/Objects",
+            "java/util/List",
+            "java/util/ArrayList",
             "java/lang/Throwable",
             "java/lang/Exception",
             "java/lang/RuntimeException",
@@ -126,6 +128,7 @@ final class BytecodePlatform {
                 && !Set.of(
                                 "java/lang/Math",
                                 "java/util/Objects",
+                                "java/util/List",
                                 "java/lang/AutoCloseable",
                                 "java/lang/Record",
                                 "java/lang/Error",
