@@ -195,10 +195,12 @@ final class OpcodeExecutor {
      * @return opcode plus fixed intrinsic fuel
      */
     private static long work(BytecodeProgram program, BytecodeState state, BytecodeFrame frame, BytecodeMethod.Op op) {
-        if (op.instruction() instanceof InvokeDynamicInstruction invoke)
-            return BytecodeTypeSwitch.isTypeSwitch(invoke)
-                    ? BytecodeTypeSwitch.cost(state, frame, invoke)
-                    : BytecodeConcat.cost(state, frame, invoke);
+        if (op.instruction() instanceof InvokeDynamicInstruction invoke) {
+            if (BytecodeTypeSwitch.isTypeSwitch(invoke)) return BytecodeTypeSwitch.cost(state, frame, invoke);
+            var lambda = program.lambdaSites.get(frame.method.location(op.bci()));
+            if (lambda != null) return BytecodeLambda.cost(lambda);
+            return BytecodeConcat.cost(state, frame, invoke);
+        }
         var library = BytecodeIntrinsics.plan(program, state, frame, op);
         if (library != null) return library.cost();
         var intrinsic = BytecodeThrowables.plan(program, state, frame, op);
@@ -524,6 +526,10 @@ final class OpcodeExecutor {
                 frame.pop();
                 frame.push(new Int(index));
                 return true;
+            }
+            var lambda = program.lambdaSites.get(frame.method.location(op.bci()));
+            if (lambda != null) {
+                return BytecodeLambda.allocate(program, state, execution, frame, owner, lambda);
             }
             long length = BytecodeConcat.length(state, frame, invoke);
             if (!BytecodeStrings.reserve(program, execution, owner, length)) return false;

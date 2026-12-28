@@ -58,7 +58,8 @@ javac --release 17 -g -cp build/libs/interleave-0.1.0.jar -d build/my-model Coun
 | `String`, wrappers, `Math`, `Objects`, local `StringBuilder`, safe array clone | **Accepted** | Exact descriptors in Spec 97; builders must stay actor-local |
 | `try` / `catch` / `finally` / restricted try-with-resources | **Accepted** | Implicit VM `getMessage()` on null/div-by-zero rejects |
 | `long`, `float`, `double` arithmetic and arrays | **Accepted** | Single SC accesses; no JMM tearing claimed |
-| Lambdas / `invokedynamic` (outside string concat and `SwitchBootstraps.typeSwitch`) | **Rejected** | Use named methods or closed-hierarchy classes |
+| Non-adapted lambdas & method references (`LambdaMetafactory.metafactory`) | **Admitted** (Spec 139 Stage 4b) | Synthesizes a closed verifiable closure class per call site with captured values stored in final fields; supports `STATIC`, `VIRTUAL`, `SPECIAL`, and `INTERFACE_VIRTUAL` handles when `samMethodType == instantiatedMethodType`. `altMetafactory`, constructor refs, and boxing/generic adaptation reject fail-closed with `UNSUPPORTED` |
+| Other `invokedynamic` bootstraps (outside concat, `typeSwitch`, `LambdaMetafactory.metafactory`) | **Rejected** | Use named methods or closed-hierarchy classes |
 | JAR files on `--class-path` | **Rejected** | Pass an immutable directory of `.class` files |
 
 ## Resource Limits
