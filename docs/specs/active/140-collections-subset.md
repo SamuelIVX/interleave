@@ -71,7 +71,7 @@ Expand `interleave`'s bytecode admission profile to support a strictly bounded, 
 ## Design
 
 - **`BytecodeCollections`:**
-  - Admitted `java/util/ArrayList` descriptors: `<init>()V`, `<init>(I)V`, `size()I`, `isEmpty()Z`, `add(Ljava/lang/Object;)Z`, `add(ILjava/lang/Object;)V`, `get(I)Ljava/lang/Object;`, `set(ILjava/lang/Object;)Ljava/lang/Object;`, `remove(I)Ljava/lang/Object;`, `clear()V`.
+  - Admitted `java/util/ArrayList` descriptors: `<init>()V`, `<init>(I)V`, `size()I`, `isEmpty()Z`, `add(Ljava/lang/Object;)Z`, `add(ILjava/lang/Object;)V`, `get(I)Ljava/lang/Object;`, `set(ILjava/lang/Object;)Ljava/lang/Object;`, `remove(I)Ljava/lang/Object;`, `clear()V`, `hashCode()I`, `equals(Ljava/lang/Object;)Z` (required for closed-dispatch `Object` calls).
   - Admitted `java/util/List` interface descriptors: the same 8 non-constructor methods.
   - Storage: `object.elements` (already copied on `BytecodeState.copy()` and encoded by `BytecodeState.canonicalBytes()`).
   - Fuel cost (`BytecodeIntrinsics.plan`): `1 + additional`, where `add(int, Object)` and `remove(int)` charge `Math.max(1, size - index)`, `clear()` charges `Math.max(1, size)`, and all other admitted methods charge `2`.

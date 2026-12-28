@@ -23,7 +23,9 @@ final class BytecodeCollections {
             "get(I)Ljava/lang/Object;",
             "set(ILjava/lang/Object;)Ljava/lang/Object;",
             "remove(I)Ljava/lang/Object;",
-            "clear()V");
+            "clear()V",
+            "hashCode()I",
+            "equals(Ljava/lang/Object;)Z");
     /** Constructors admitted on {@code java/util/ArrayList}. */
     private static final Set<String> ARRAY_LIST_CTORS = Set.of("<init>()V", "<init>(I)V");
 
@@ -59,7 +61,17 @@ final class BytecodeCollections {
         if (object == null || object.elements == null) return 1;
         String name = call.method().name();
         int size = object.elements.size();
-        if (name.equals("clear")) return Math.max(1, size);
+        if (name.equals("clear") || name.equals("hashCode")) return Math.max(1, size);
+        if (name.equals("equals")) {
+            var other = (Ref) call.arguments().getFirst();
+            if (!other.equals(NULL)) {
+                var otherObj = state.heap.get(other);
+                if (otherObj != null && otherObj.elements != null) {
+                    return Math.max(1, Math.min(size, otherObj.elements.size()));
+                }
+            }
+            return 1;
+        }
         if ((name.equals("add") || name.equals("remove"))
                 && call.method().descriptor().startsWith("(I")) {
             int index = ((Int) call.arguments().getFirst()).value();
@@ -124,6 +136,33 @@ final class BytecodeCollections {
                 elements.clear();
                 yield null;
             }
+            case "hashCode" -> {
+                int hash = 1;
+                for (Value element : elements) {
+                    hash = 31 * hash + elementHash(state, element);
+                }
+                yield new Int(hash);
+            }
+            case "equals" -> {
+                var other = (Ref) args.getFirst();
+                if (other.equals(call.receiver())) yield new Int(1);
+                if (other.equals(NULL)) yield new Int(0);
+                var otherObj = state.heap.get(other);
+                if (otherObj == null
+                        || otherObj.elements == null
+                        || !otherObj.type.equals("java/util/ArrayList")
+                        || elements.size() != otherObj.elements.size()) {
+                    yield new Int(0);
+                }
+                boolean equal = true;
+                for (int i = 0; i < elements.size(); i++) {
+                    if (!elementEquals(state, elements.get(i), otherObj.elements.get(i))) {
+                        equal = false;
+                        break;
+                    }
+                }
+                yield new Int(equal ? 1 : 0);
+            }
             case "get" -> {
                 int index = ((Int) args.getFirst()).value();
                 checkElementIndex(index, elements.size());
@@ -168,6 +207,39 @@ final class BytecodeCollections {
             }
             default -> throw new IllegalStateException("Unexpected collection intrinsic: " + id);
         };
+    }
+
+    /** Deterministic element hash avoiding target callbacks and recursive self-cycles. */
+    private static int elementHash(BytecodeState state, Value value) {
+        if (!(value instanceof Ref ref) || ref.equals(NULL)) return 0;
+        var obj = state.heap.get(ref);
+        if (obj == null) return 0;
+        if (obj.type.equals("java/lang/String"))
+            return BytecodeStrings.text(state, ref).hashCode();
+        var wrapper = BytecodeWrappers.kind(obj.type);
+        if (wrapper != null) {
+            var payload = obj.fields.get(BytecodeWrappers.VALUE);
+            return wrapper.primitive().equals("Z")
+                    ? ((Int) payload).value() == 0 ? 1237 : 1231
+                    : BytecodeWrappers.hash(payload);
+        }
+        return BytecodeIntrinsics.identityHash(ref);
+    }
+
+    /** Deterministic element equality avoiding target callbacks and recursive self-cycles. */
+    private static boolean elementEquals(BytecodeState state, Value a, Value b) {
+        if (a.equals(b)) return true;
+        if (!(a instanceof Ref ra) || !(b instanceof Ref rb) || ra.equals(NULL) || rb.equals(NULL)) return false;
+        var oa = state.heap.get(ra);
+        var ob = state.heap.get(rb);
+        if (oa == null || ob == null || !oa.type.equals(ob.type)) return false;
+        if (oa.type.equals("java/lang/String")) {
+            return BytecodeStrings.text(state, ra).equals(BytecodeStrings.text(state, rb));
+        }
+        if (BytecodeWrappers.kind(oa.type) != null) {
+            return BytecodeWrappers.equal(oa.fields.get(BytecodeWrappers.VALUE), ob.fields.get(BytecodeWrappers.VALUE));
+        }
+        return false;
     }
 
     /** Throws modeled {@code IndexOutOfBoundsException} when {@code index} is outside {@code [0, size)}. */
