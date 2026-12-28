@@ -80,6 +80,19 @@ final class BytecodeCollections {
     /** Mutating operations that can publish a new reference into shared collection storage. */
     private static final Set<String> REF_WRITE_OPS =
             Set.of("add", "set", "put", "addFirst", "addLast", "offer", "offerFirst", "offerLast", "push");
+    /** Element-reading operations whose return value may alias a previously stored array or object. */
+    private static final Set<String> REF_READ_OPS = Set.of(
+            "get",
+            "peek",
+            "peekFirst",
+            "peekLast",
+            "poll",
+            "pollFirst",
+            "pollLast",
+            "remove",
+            "removeFirst",
+            "removeLast",
+            "pop");
 
     /** Prevents instantiation of this static intrinsic module. */
     private BytecodeCollections() {}
@@ -127,6 +140,16 @@ final class BytecodeCollections {
     }
 
     /**
+     * Tests whether {@code id} returns a stored element from an admitted collection.
+     *
+     * @param id admitted collection method identity
+     * @return {@code true} for {@code get}, {@code peek*}, {@code poll*}, {@code remove*}, or {@code pop}
+     */
+    static boolean isElementRead(BytecodeMethod.Id id) {
+        return id != null && REF_READ_OPS.contains(id.name());
+    }
+
+    /**
      * Computes additional fuel beyond the base invoke unit (linear in shifted, cleared, or scanned elements).
      *
      * @param state committed heap
@@ -156,6 +179,16 @@ final class BytecodeCollections {
             return Math.max(1, entries);
         }
         if (name.equals("clear") || name.equals("hashCode")) return Math.max(1, size);
+        if (isDeque(call.method().owner())
+                && (name.equals("addFirst")
+                        || name.equals("push")
+                        || name.equals("offerFirst")
+                        || name.equals("removeFirst")
+                        || name.equals("pop")
+                        || name.equals("poll")
+                        || name.equals("pollFirst"))) {
+            return Math.max(1, size);
+        }
         if (name.equals("equals")) {
             var other = (Ref) call.arguments().getFirst();
             if (!other.equals(NULL)) {
@@ -330,6 +363,7 @@ final class BytecodeCollections {
             "offerLast(Ljava/lang/Object;)Z",
             "removeFirst()Ljava/lang/Object;",
             "pollFirst()Ljava/lang/Object;",
+            "pollLast()Ljava/lang/Object;",
             "peekFirst()Ljava/lang/Object;");
 
     /**

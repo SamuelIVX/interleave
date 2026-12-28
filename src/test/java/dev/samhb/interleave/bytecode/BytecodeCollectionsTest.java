@@ -855,5 +855,63 @@ class BytecodeCollectionsTest {
                 "UNSUPPORTED",
                 assertThrows(BytecodeLoadException.class, () -> BytecodeProgramLoader.load(delegateOverride, "Fixture"))
                         .category);
+
+        var pollLastOverride = BytecodeFixtures.compile(directory.resolve("dqPollLast"), 17, """
+            import java.util.ArrayDeque;
+            class PollLastDeque extends ArrayDeque<Object> {
+                @Override public Object pollLast() { return "override"; }
+            }
+            @Model public class Fixture {
+                public Fixture() {}
+                @Actor(id = 0) public void actor() {
+                    PollLastDeque d = new PollLastDeque();
+                    d.removeLast();
+                }
+            }
+            """);
+        assertEquals(
+                "UNSUPPORTED",
+                assertThrows(BytecodeLoadException.class, () -> BytecodeProgramLoader.load(pollLastOverride, "Fixture"))
+                        .category);
+    }
+
+    /** Element origins propagate through collection reads so cloning a shared setup array retrieved
+     * via ArrayDeque.peek() while another actor mutates it is rejected with UNSUPPORTED, while an
+     * actor-local array clone still loads.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test
+    void arrayCloneOfSharedArrayFromDequePeekRejects(@TempDir Path directory) throws Exception {
+        var racy = BytecodeFixtures.compile(directory.resolve("dqPeekClone"), 17, """
+            import java.util.ArrayDeque;
+            import java.util.Deque;
+            @Model public class Fixture {
+                public final Deque<int[]> q = new ArrayDeque<>();
+                public int[] copy;
+                public Fixture() { q.offer(new int[] {1}); }
+                @Actor(id = 0) public void writer() { q.peek()[0] = 2; }
+                @Actor(id = 1) public void cloner() { copy = q.peek().clone(); }
+            }
+            """);
+        assertEquals(
+                "UNSUPPORTED",
+                assertThrows(BytecodeLoadException.class, () -> BytecodeProgramLoader.load(racy, "Fixture")).category);
+
+        var control = BytecodeFixtures.compile(directory.resolve("dqPeekCtrl"), 17, """
+            @Model public class Fixture {
+                public int out;
+                public Fixture() {}
+                @Actor(id = 0) public void actor() {
+                    int[] local = new int[] {7};
+                    int[] copy = local.clone();
+                    local[0] = 0;
+                    out = copy[0];
+                }
+            }
+            """);
+        var program = BytecodeProgramLoader.load(control, "Fixture");
+        assertEquals(
+                new BytecodeState.Int(7),
+                BytecodeFixtures.run(program, program.initialState(), 0).fixtureField("out"));
     }
 }
