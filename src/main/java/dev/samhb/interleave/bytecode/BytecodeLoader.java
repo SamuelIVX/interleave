@@ -280,8 +280,16 @@ final class BytecodeLoader {
         state = BytecodeClinit.execute(program, state);
         state.start(BytecodeState.SETUP, methods.get(constructor), List.of(BytecodeState.FIXTURE));
         while (state.executions.get(BytecodeState.SETUP).phase != BytecodeState.Phase.TERMINATED) {
-            state = OpcodeExecutor.step(program, state, BytecodeState.SETUP).state();
+            var step = OpcodeExecutor.step(program, state, BytecodeState.SETUP);
+            state = step.state();
             var execution = state.executions.get(BytecodeState.SETUP);
+            if (step.kind() == OpcodeExecutor.Kind.BLOCKED)
+                throw problem(
+                        "SETUP",
+                        "Setup blocked on monitor wait()",
+                        execution.frames.isEmpty()
+                                ? null
+                                : execution.frames.getLast().method.location(execution.frames.getLast().bci));
             if (execution.phase == BytecodeState.Phase.FAILED || execution.phase == BytecodeState.Phase.CUTOFF)
                 throw problem(
                         "SETUP",

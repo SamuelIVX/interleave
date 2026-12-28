@@ -784,12 +784,25 @@ class BytecodeCollectionsTest {
         var lenState = BytecodeFixtures.run(lenProgram, lenProgram.initialState(), 0);
         assertEquals(BytecodeState.Phase.CUTOFF, lenState.executions.get(0).phase);
         assertEquals("ARRAY_LENGTH", lenState.executions.get(0).cutoff.reason());
+        assertEquals(
+                1,
+                lenState.heap
+                        .get((BytecodeState.Ref) lenState.fixtureField("q"))
+                        .elements
+                        .size());
 
         var cellProgram = BytecodeLoader.load(
                 limitClasses, "Fixture", limitsWith(BytecodeLimits.defaults().maxArrayLength(), 1));
         var cellState = BytecodeFixtures.run(cellProgram, cellProgram.initialState(), 0);
         assertEquals(BytecodeState.Phase.CUTOFF, cellState.executions.get(0).phase);
         assertEquals("HEAP_CELLS", cellState.executions.get(0).cutoff.reason());
+        assertEquals(
+                1,
+                cellState
+                        .heap
+                        .get((BytecodeState.Ref) cellState.fixtureField("q"))
+                        .elements
+                        .size());
 
         var pubClasses = BytecodeFixtures.compile(directory.resolve("dqPub"), 17, """
             import java.util.ArrayDeque;

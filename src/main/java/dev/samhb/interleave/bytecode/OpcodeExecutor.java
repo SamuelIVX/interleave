@@ -109,6 +109,16 @@ final class OpcodeExecutor {
         var frame = execution.frames.getLast();
         var op = frame.method.ops.get(frame.bci);
         var location = frame.method.location(frame.bci);
+        if (execution.waitingOn != null) {
+            boolean ready = execution.notified && !busy(state, execution.waitingOn, owner);
+            return new Probe(
+                    ready ? Availability.READY : Availability.BLOCKED,
+                    location,
+                    null,
+                    execution.waitingOn,
+                    true,
+                    false);
+        }
         if (work(program, state, frame, op) > limit(program, owner) - execution.instructions)
             return new Probe(Availability.READY, location, null, null, true, true);
         if (!frame.entered) {
@@ -322,6 +332,17 @@ final class OpcodeExecutor {
             }
         }
         BytecodeFrame frame = execution.frames.getLast();
+        if (execution.waitingOn != null) {
+            if (!execution.notified || busy(state, execution.waitingOn, owner)) return new Result(state, Kind.BLOCKED);
+            var monitor = object(state, execution.waitingOn);
+            monitor.monitorOwner = owner;
+            monitor.monitorDepth = execution.waitingDepth;
+            execution.waitingOn = null;
+            execution.waitingDepth = 0;
+            execution.notified = false;
+            frame.bci = frame.method.ops.get(frame.bci).next();
+            return new Result(state, Kind.ADVANCED);
+        }
         BytecodeMethod.Op op = frame.method.ops.get(frame.bci);
         long required = work(program, state, frame, op);
         int limit = limit(program, owner);
@@ -558,6 +579,7 @@ final class OpcodeExecutor {
                 var result = BytecodeIntrinsics.execute(program, state, execution, owner, library);
                 if (execution.phase == Phase.CUTOFF_PENDING) return false;
                 for (int i = 0; i < count + (isStatic ? 0 : 1); i++) frame.pop();
+                if (execution.waitingOn != null) return false;
                 if (result != null) frame.push(result);
                 return true;
             }

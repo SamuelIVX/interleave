@@ -46,7 +46,8 @@ final class BytecodeIntrinsics {
         return switch (id.owner()) {
             case "java/lang/String" -> STRING.contains(signature);
             case "java/lang/Object" ->
-                Set.of("equals(Ljava/lang/Object;)Z", "hashCode()I").contains(signature);
+                Set.of("equals(Ljava/lang/Object;)Z", "hashCode()I", "wait()V", "notify()V", "notifyAll()V")
+                        .contains(signature);
             case "java/lang/Record" -> signature.equals("<init>()V");
             case "java/lang/Math" -> MATH.contains(signature);
             case "java/util/Objects" -> OBJECTS.contains(signature);
@@ -69,6 +70,8 @@ final class BytecodeIntrinsics {
                 || id.name().equals("<init>")
                 || id.name().equals("concat")) return false;
         if (BytecodeBuilders.handles(id)) return id.name().equals("length");
+        if (id.owner().equals("java/lang/Object")
+                && Set.of("wait", "notify", "notifyAll").contains(id.name())) return false;
         if (BytecodeCollections.handles(id))
             return id.name().equals("size") || id.name().equals("isEmpty");
         if (BytecodeAtomics.handles(id)) return id.name().equals("get");
@@ -229,11 +232,35 @@ final class BytecodeIntrinsics {
             return argument;
         }
         if (id.owner().equals("java/lang/Record")) return null;
-        if (id.owner().equals("java/lang/Object"))
-            return new Int(
-                    name.equals("equals")
-                            ? call.receiver().equals(args.getFirst()) ? 1 : 0
-                            : identityHash(call.receiver()));
+        if (id.owner().equals("java/lang/Object")) {
+            if (name.equals("equals")) return new Int(call.receiver().equals(args.getFirst()) ? 1 : 0);
+            if (name.equals("hashCode")) return new Int(identityHash(call.receiver()));
+            var monitor = OpcodeExecutor.object(state, call.receiver());
+            if (monitor.monitorOwner != owner || monitor.monitorDepth == 0) {
+                throw new OpcodeExecutor.Trap("java/lang/IllegalMonitorStateException", null);
+            }
+            if (name.equals("wait")) {
+                execution.waitingOn = call.receiver();
+                execution.waitingDepth = monitor.monitorDepth;
+                execution.notified = false;
+                monitor.monitorOwner = -2;
+                monitor.monitorDepth = 0;
+                monitor.waiters.add(owner);
+                return null;
+            }
+            if (name.equals("notify")) {
+                if (!monitor.waiters.isEmpty()) {
+                    int woken = monitor.waiters.removeFirst();
+                    state.executions.get(woken).notified = true;
+                }
+                return null;
+            }
+            for (int waiter : monitor.waiters) {
+                state.executions.get(waiter).notified = true;
+            }
+            monitor.waiters.clear();
+            return null;
+        }
         var wrapper = BytecodeWrappers.kind(id.owner());
         if (wrapper != null) {
             if (name.equals("valueOf"))

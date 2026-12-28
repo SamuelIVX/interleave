@@ -83,6 +83,8 @@ final class BytecodeCollections {
     /** Element-reading operations whose return value may alias a previously stored array or object. */
     private static final Set<String> REF_READ_OPS = Set.of(
             "get",
+            "set",
+            "put",
             "peek",
             "peekFirst",
             "peekLast",

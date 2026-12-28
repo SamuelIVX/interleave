@@ -509,7 +509,8 @@ final class BytecodeLibraryAnalysis {
                     if (escaped.addAll(arg.origins())) changed = true;
                     for (var coll : receiver.origins()) element(coll, arg);
                 }
-            } else if (BytecodeCollections.handles(resolved) && BytecodeCollections.isElementRead(resolved)) {
+            }
+            if (BytecodeCollections.handles(resolved) && BytecodeCollections.isElementRead(resolved)) {
                 for (var coll : receiver.origins()) {
                     result = join(result, elements.getOrDefault(coll, ONE), budget);
                 }
@@ -555,7 +556,8 @@ final class BytecodeLibraryAnalysis {
                             if (escaped.addAll(arg.origins())) changed = true;
                             for (var coll : receiver.origins()) element(coll, arg);
                         }
-                    } else if (BytecodeCollections.handles(target) && BytecodeCollections.isElementRead(target)) {
+                    }
+                    if (BytecodeCollections.handles(target) && BytecodeCollections.isElementRead(target)) {
                         for (var coll : receiver.origins()) {
                             result = join(result, elements.getOrDefault(coll, ONE), budget);
                         }
