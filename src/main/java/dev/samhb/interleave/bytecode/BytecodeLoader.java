@@ -249,7 +249,8 @@ final class BytecodeLoader {
                 for (var m : type.methods()) {
                     String mName = m.methodName().stringValue();
                     String mDesc = m.methodType().stringValue();
-                    if (Set.of("start()V", "join()V", "join(J)V", "join(JI)V").contains(mName + mDesc))
+                    if (Set.of("start()V", "join()V", "join(J)V", "join(JI)V", "run()V")
+                            .contains(mName + mDesc))
                         throw problem(
                                 "UNSUPPORTED",
                                 "Thread subclasses may not override start or join: "
@@ -496,8 +497,23 @@ final class BytecodeLoader {
             admitTarget(resolved, role, location);
             return;
         }
-        if (BytecodePlatform.intrinsic(resolved)) admitTarget(resolved, role, location);
-        else if (resolved.owner().startsWith("java/")
+        if (BytecodePlatform.intrinsic(resolved)) {
+            admitTarget(resolved, role, location);
+            // Thread.start() dispatches to concrete Runnable.run()V implementations in the loaded program.
+            if (resolved.owner().equals("java/lang/Thread")
+                    && resolved.name().equals("start")
+                    && resolved.descriptor().equals("()V")) {
+                var runnableRun = new BytecodeMethod.Id("java/lang/Runnable", "run", "()V");
+                for (var entry : classes.entrySet()) {
+                    String runtime = entry.getKey();
+                    if ((entry.getValue().flags().flagsMask() & (ACC_INTERFACE | ACC_ABSTRACT)) != 0
+                            || !hierarchy.assignable(runtime, "java/lang/Runnable")) continue;
+                    var target = hierarchy.dispatch(runtime, runnableRun);
+                    if (target != null && (hierarchy.flags(target) & (ACC_ABSTRACT | ACC_STATIC)) == 0)
+                        admitTarget(target, role, location);
+                }
+            }
+        } else if (resolved.owner().startsWith("java/")
                 && !(resolved.owner().equals("java/lang/AutoCloseable")
                         && name.equals("close")
                         && descriptor.equals("()V")))

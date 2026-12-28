@@ -243,6 +243,7 @@ final class BytecodeIntrinsics {
                     var target = (Ref) args.getFirst();
                     thread.threadTarget = target.equals(NULL) ? null : target;
                 }
+                if (thread.type.equals("java/lang/Thread")) thread.initialized = true;
                 return null;
             }
             if (name.equals("start")) {
@@ -289,10 +290,11 @@ final class BytecodeIntrinsics {
                 }
                 return null;
             }
-            // join()V — matches JVM semantics: if caller holds the thread monitor, release and restore on resume.
+            // join()V — matches JVM semantics: acquires target monitor (releasing/restoring if already held by caller).
             if (!thread.threadStarted) return null;
             var targetExec = state.executions.get(thread.threadActorId);
-            if (targetExec == null || targetExec.phase == Phase.TERMINATED) return null;
+            boolean done = targetExec == null || targetExec.phase == Phase.TERMINATED;
+            if (done && (thread.monitorOwner == -2 || thread.monitorOwner == owner)) return null;
             if (thread.monitorOwner == owner && thread.monitorDepth > 0) {
                 execution.waitingDepth = thread.monitorDepth;
                 thread.monitorOwner = -2;

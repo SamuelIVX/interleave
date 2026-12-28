@@ -60,7 +60,13 @@ final class BytecodeObservations {
             if (probe.availability() == OpcodeExecutor.Availability.BLOCKED) {
                 var execution = state.executions.get(actor);
                 if (execution.joining != null) {
-                    waits.add(new BytecodeExplorer.Wait(actor, -2, execution.joining, 0));
+                    var monitor = state.heap.get(execution.joining);
+                    if (monitor != null && monitor.monitorOwner >= 0 && monitor.monitorDepth >= 1) {
+                        waits.add(new BytecodeExplorer.Wait(
+                                actor, monitor.monitorOwner, execution.joining, monitor.monitorDepth));
+                    } else {
+                        waits.add(new BytecodeExplorer.Wait(actor, -2, execution.joining, 0));
+                    }
                 } else {
                     var monitor = state.heap.get(probe.monitor());
                     waits.add(new BytecodeExplorer.Wait(

@@ -471,7 +471,7 @@ public record BytecodeEvidence(
         if (terminal.cutoff() != null
                         && (terminal.cutoff().budgetOwner() == null
                                 || terminal.cutoff().budgetOwner() == -4
-                                || terminal.cutoff().budgetOwner() >= actors)
+                                || terminal.cutoff().budgetOwner() > 7)
                 || terminal.check() != null
                         && terminal.check().cutoff() != null
                         && !Integer.valueOf(-4).equals(terminal.check().cutoff().budgetOwner()))

@@ -123,7 +123,7 @@ final class OpcodeExecutor {
             var target = state.heap.get(execution.joining);
             var targetExec = target == null ? null : state.executions.get(target.threadActorId);
             boolean done = targetExec == null || targetExec.phase == Phase.TERMINATED;
-            boolean ready = done && (execution.waitingDepth == 0 || !busy(state, execution.joining, owner));
+            boolean ready = done && !busy(state, execution.joining, owner);
             return new Probe(
                     ready ? Availability.READY : Availability.BLOCKED, location, null, execution.joining, true, false);
         }
@@ -355,8 +355,8 @@ final class OpcodeExecutor {
             var target = state.heap.get(execution.joining);
             var targetExec = target == null ? null : state.executions.get(target.threadActorId);
             if (targetExec != null && targetExec.phase != Phase.TERMINATED) return new Result(state, Kind.BLOCKED);
+            if (busy(state, execution.joining, owner)) return new Result(state, Kind.BLOCKED);
             if (execution.waitingDepth > 0) {
-                if (busy(state, execution.joining, owner)) return new Result(state, Kind.BLOCKED);
                 var monitor = object(state, execution.joining);
                 monitor.monitorOwner = owner;
                 monitor.monitorDepth = execution.waitingDepth;

@@ -161,9 +161,10 @@ class BytecodeDynamicThreadsTest {
         var program = BytecodeProgramLoader.load(classes, "Fixture");
         var result = new BytecodeExplorer(program, BytecodeScheduler.Mode.BATCHED).explore(5000);
         assertTrue(result.traversalComplete());
+        assertFalse(result.witnesses().isEmpty(), "Expected at least one witness for the self-join fixture");
         assertTrue(
-                result.witnesses().stream().anyMatch(w -> w.outcome().kind() == BytecodeExplorer.Kind.DEADLOCK),
-                "Expected DEADLOCK when spawned thread joins itself");
+                result.witnesses().stream().allMatch(w -> w.outcome().kind() == BytecodeExplorer.Kind.DEADLOCK),
+                "Every self-join witness must be DEADLOCK");
     }
 
     /** Spawning 7 children (8 total actors) completes cleanly; spawning an 8th child (9th actor) hits CUTOFF MAX_THREADS.
@@ -245,6 +246,41 @@ class BytecodeDynamicThreadsTest {
         for (var witness : result.witnesses()) {
             assertEquals(BytecodeExplorer.Kind.COMPLETED, witness.outcome().kind());
             assertEquals(new BytecodeState.Int(1), witness.state().fixtureField("done"));
+        }
+    }
+
+    /** A concrete class implementing Runnable runs via new Thread(new Task()).start(),
+     * and an exact java.lang.Thread instance is marked initialized after construction.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test
+    void concreteRunnableTaskRunsAndThreadIsInitialized(@TempDir Path directory) throws Exception {
+        var classes = BytecodeFixtures.compile(directory.resolve("concreteRunnable"), 17, """
+            class Task implements Runnable {
+                final Fixture f;
+                Task(Fixture f) { this.f = f; }
+                @Override public void run() { f.out = 55; }
+            }
+            @Model public class Fixture {
+                public Thread t;
+                public int out;
+                public Fixture() {}
+                @Actor(id = 0) public void actor() {
+                    t = new Thread(new Task(this));
+                    t.start();
+                    try { t.join(); } catch (InterruptedException ex) {}
+                }
+            }
+            """);
+        var program = BytecodeProgramLoader.load(classes, "Fixture");
+        var result = new BytecodeExplorer(program, BytecodeScheduler.Mode.BATCHED).explore(5000);
+        assertTrue(result.traversalComplete());
+        assertFalse(result.witnesses().isEmpty());
+        for (var witness : result.witnesses()) {
+            assertEquals(BytecodeExplorer.Kind.COMPLETED, witness.outcome().kind());
+            assertEquals(new BytecodeState.Int(55), witness.state().fixtureField("out"));
+            var tRef = (BytecodeState.Ref) witness.state().fixtureField("t");
+            assertTrue(witness.state().heap.get(tRef).initialized, "Exact java.lang.Thread must be initialized");
         }
     }
 

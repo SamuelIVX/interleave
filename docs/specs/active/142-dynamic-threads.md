@@ -59,7 +59,7 @@ Extend `interleave`'s sequentially consistent bytecode interpreter to support bo
 1. WHEN `thread.start()` is called while `8` actor slots are already occupied, THE SYSTEM SHALL terminate the calling actor with `CUTOFF` reason `MAX_THREADS` (fail-closed, never overwriting an existing slot or exceeding `0..7`).
 2. WHEN `new Thread((Runnable) null)` is started, THE SYSTEM SHALL transition cleanly to `TERMINATED` (matching JVM no-op `Thread.run()`).
 3. WHEN `start()` or `join()` is called on `null`, THE SYSTEM SHALL throw modeled `java/lang/NullPointerException`.
-4. WHEN `start()` or `join()` is called inside `@Check` or fixture constructor (`SETUP`), THE SYSTEM SHALL reject with `PURITY` / `SETUP`.
+4. WHEN `join()` is called on a `STARTED`, non-terminated thread inside a fixture constructor (`SETUP`), THE SYSTEM SHALL reject with `SETUP`. When `start()` or `join()` is called inside `@Check`, THE SYSTEM SHALL reject with `PURITY`.
 5. WHEN a class invokes timed `join(long)` / `join(long, int)`, `sleep`, `yield`, `interrupt`, or overrides `Thread.start()`/`Thread.join()`, THE SYSTEM SHALL reject at load time with `UNSUPPORTED`.
 6. WHEN two actors race to call `t.start()` on the same `Thread` instance, exactly one succeeds and the other throws modeled `IllegalThreadStateException`.
 7. WHEN a thread calls `t.join()` on itself after `start()`, THE SYSTEM SHALL detect `DEADLOCK`.
