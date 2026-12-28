@@ -361,7 +361,8 @@ final class OpcodeExecutor {
         }
         boolean collectionRefWrite = library != null
                 && BytecodeCollections.handles(library.method())
-                && Set.of("add", "set", "put").contains(library.method().name());
+                && (library.method().name().equals("add")
+                        || library.method().name().equals("set"));
         return new Result(
                 state,
                 execution.phase == Phase.RUNNING ? Kind.ADVANCED : Kind.PENDING,
