@@ -50,7 +50,10 @@ final class BytecodePlatform {
             "java/lang/IndexOutOfBoundsException",
             "java/lang/IllegalArgumentException",
             "java/lang/IllegalStateException",
+            "java/lang/IllegalThreadStateException",
             "java/lang/InterruptedException",
+            "java/lang/Thread",
+            "java/lang/Runnable",
             "java/lang/Error",
             "java/lang/AssertionError",
             "java/lang/LinkageError",
@@ -140,6 +143,7 @@ final class BytecodePlatform {
                                 "java/util/Queue",
                                 "java/util/Deque",
                                 "java/lang/AutoCloseable",
+                                "java/lang/Runnable",
                                 "java/lang/Record",
                                 "java/lang/Error",
                                 "java/lang/LinkageError")

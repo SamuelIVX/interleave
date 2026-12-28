@@ -68,7 +68,7 @@ final class BytecodeScheduler {
      */
     List<Integer> choices(BytecodeState state) {
         var choices = new ArrayList<Integer>();
-        for (int actor = 0; actor < program.actors.size(); actor++)
+        for (int actor : state.actorIds())
             if (OpcodeExecutor.probe(program, state, actor).availability() == OpcodeExecutor.Availability.READY)
                 choices.add(actor);
         return List.copyOf(choices);
@@ -81,7 +81,7 @@ final class BytecodeScheduler {
      * @throws java.util.concurrent.CancellationException for host interruption; partial scratch work is discarded
      */
     Transition advance(BytecodeState parent, int actor) {
-        if (actor < 0 || actor >= program.actors.size()) throw new IllegalArgumentException("Unknown actor");
+        if (actor < 0 || !parent.executions.containsKey(actor)) throw new IllegalArgumentException("Unknown actor");
         var initial = OpcodeExecutor.probe(program, parent, actor);
         if (initial.availability() != OpcodeExecutor.Availability.READY) {
             var result = OpcodeExecutor.step(program, parent, actor);

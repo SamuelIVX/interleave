@@ -181,6 +181,12 @@ final class BytecodeState {
         int monitorDepth;
         /** Actor IDs currently suspended in this monitor's wait set (deterministic ascending order). */
         final TreeSet<Integer> waiters = new TreeSet<>();
+        /** Modeled Thread actor ID assigned on start(), or -1 while NEW. */
+        int threadActorId = -1;
+        /** True once Thread.start() has been invoked on this object. */
+        boolean threadStarted;
+        /** Runnable target captured by new Thread(Runnable), or null. */
+        Ref threadTarget;
         /**
          * Creates owned storage for a modeled object.
          * @param type internal class
@@ -201,6 +207,9 @@ final class BytecodeState {
             copy.monitorOwner = monitorOwner;
             copy.monitorDepth = monitorDepth;
             copy.waiters.addAll(waiters);
+            copy.threadActorId = threadActorId;
+            copy.threadStarted = threadStarted;
+            copy.threadTarget = threadTarget;
             return copy;
         }
     }
@@ -262,6 +271,8 @@ final class BytecodeState {
         int waitingDepth;
         /** True once notify()/notifyAll() wakes this actor so it may compete to reacquire waitingOn. */
         boolean notified;
+        /** Thread object this actor is currently blocked joining, or null. */
+        Ref joining;
         /**
          * Copies mutable containers while retaining immutable metadata and value identities.
          * @return independent execution frames/counters
@@ -284,6 +295,7 @@ final class BytecodeState {
             copy.waitingOn = waitingOn;
             copy.waitingDepth = waitingDepth;
             copy.notified = notified;
+            copy.joining = joining;
             return copy;
         }
     }
@@ -375,6 +387,14 @@ final class BytecodeState {
         BytecodeStrings.install(program, state);
         BytecodeWrappers.install(program, state);
         return state;
+    }
+
+    /** Returns sorted actor IDs (>= 0), including any dynamically spawned threads.
+     * @return immutable ascending list of active/terminated actor IDs */
+    List<Integer> actorIds() {
+        var ids = new ArrayList<Integer>();
+        for (int key : executions.keySet()) if (key >= 0) ids.add(key);
+        return List.copyOf(ids);
     }
 
     /**
@@ -494,6 +514,33 @@ final class BytecodeState {
                         value(out, exec.waitingOn);
                         out.writeInt(exec.waitingDepth);
                         out.writeBoolean(exec.notified);
+                    }
+                }
+                out.writeBoolean(false);
+            }
+            // Append dynamic-thread state only when present so static-actor profiles preserve exact canonicalBytes().
+            boolean hasThreadState = heap.values().stream()
+                            .anyMatch(o -> o.threadStarted || o.threadTarget != null || o.threadActorId != -1)
+                    || executions.values().stream().anyMatch(e -> e.joining != null);
+            if (hasThreadState) {
+                out.writeByte(0x54); // 'T' dynamic-thread trailer marker
+                for (var entry : heap.entrySet()) {
+                    var obj = entry.getValue();
+                    if (obj.threadStarted || obj.threadTarget != null || obj.threadActorId != -1) {
+                        out.writeBoolean(true);
+                        value(out, entry.getKey());
+                        out.writeInt(obj.threadActorId);
+                        out.writeBoolean(obj.threadStarted);
+                        value(out, obj.threadTarget);
+                    }
+                }
+                out.writeBoolean(false);
+                for (var entry : executions.entrySet()) {
+                    var exec = entry.getValue();
+                    if (exec.joining != null) {
+                        out.writeBoolean(true);
+                        out.writeInt(entry.getKey());
+                        value(out, exec.joining);
                     }
                 }
                 out.writeBoolean(false);

@@ -388,8 +388,11 @@ executed by host JDK library code. Integer caching is exactly -128..127; other c
 Volatile reads/writes have ordinary SC visible-access behavior with preserved metadata, without JMM
 claims. Spec 141 Stage 1 admits unbounded zero-argument `Object.wait()`, `notify()` (deterministic
 lowest-ID waiter), and `notifyAll()` outside `@Check`; timed `wait(long)` / `wait(long, int)` and
-non-deterministic `notify()` choice stay deferred. Collections, dynamic threads, reflection, I/O,
-native/JDK fallback, lambdas, unsupported bootstraps, bytecode static POR/symmetry and weak memory
+non-deterministic `notify()` choice stay deferred. Spec 142 Stage 1 admits bounded `Thread(Runnable)`,
+`start()`, and `join()` within the `0..7` actor ceiling (DPOR falls back to `DFS` with reason
+`DYNAMIC_THREADS`); timed `join`, `sleep`, `yield`, `interrupt`, `ThreadLocal`, and `Thread`
+subclasses overriding `start()`/`join()` stay deferred. Reflection, I/O,
+native/JDK fallback, unsupported bootstraps, bytecode static POR/symmetry and weak memory
 stay deferred. String concat
 bootstrap support is restricted to 97's exact recipe; no general invokedynamic support.
 

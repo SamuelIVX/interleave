@@ -105,6 +105,8 @@ final class BytecodeDporAnalysis {
             work = add(work, method.ops.size());
             if (work > 100000) return new Decision(program, "ANALYSIS_WORK_LIMIT", summaries, true);
         }
+        if (program.intrinsics.stream().anyMatch(id -> id.owner().equals("java/lang/Thread")))
+            return new Decision(program, "DYNAMIC_THREADS", summaries, true);
         String cycle = cycles(program);
         if (cycle != null) return new Decision(program, cycle, summaries, true);
         if (program.intrinsics.stream().anyMatch(BytecodeAtomics::handles))
