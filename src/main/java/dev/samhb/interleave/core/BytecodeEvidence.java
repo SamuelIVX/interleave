@@ -385,10 +385,11 @@ public record BytecodeEvidence(
      * @param monitor permanent monitored-object identity
      * @param depth owning reentrant depth */
     public record Wait(int actor, int owner, String monitor, int depth) implements Serializable {
-        /** Rejects invalid ownership or an unheld monitor. */
+        /** Rejects invalid ownership or an unheld monitor (signal waits encode owner == -2, depth == 0). */
         public Wait {
             text(monitor);
-            if (actor < 0 || actor > 7 || owner < 0 || owner > 7 || depth < 1)
+            boolean signalWait = owner == -2 && depth == 0;
+            if (actor < 0 || actor > 7 || (!signalWait && (owner < 0 || owner > 7 || depth < 1)))
                 throw new IllegalArgumentException("Invalid wait relationship");
         }
     }

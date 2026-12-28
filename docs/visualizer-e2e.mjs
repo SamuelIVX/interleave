@@ -253,7 +253,7 @@ async function runTests() {
         if(name.startsWith('cbs-'))assert(meta.includes('CONTEXT_BOUNDED') && meta.includes('preemption bound'),`${name}: actual CBS strategy and bound rendered`);
         if(name==='cbs-zero' || name==='cbs-report' || name==='cbs-cli')assert(meta.includes('PREEMPTION_BOUND') && meta.includes('limit 0'),`${name}: unexecuted zero-bound omission rendered`);
         if(name==='deadlock'){
-          assert(meta.includes('monitor wait') && meta.includes('waits for'), 'Concrete deadlock ownership rendered');
+          assert(meta.includes('monitor wait') && meta.includes('blocked on') && meta.includes('owner '), 'Concrete deadlock ownership rendered');
           assert((await page.locator('#stateStrip').textContent()).includes('owner actor 0; depth 1'),'Selected deadlock snapshot shows held monitor depth');
           await page.locator('#timeline tbody tr[data-idx="0"]').click();
           assert(!(await page.locator('#stateStrip').textContent()).includes('owner actor '),'Initial configuration shows unowned monitors');

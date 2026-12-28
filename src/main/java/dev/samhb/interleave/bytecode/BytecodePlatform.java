@@ -50,6 +50,7 @@ final class BytecodePlatform {
             "java/lang/IndexOutOfBoundsException",
             "java/lang/IllegalArgumentException",
             "java/lang/IllegalStateException",
+            "java/lang/InterruptedException",
             "java/lang/Error",
             "java/lang/AssertionError",
             "java/lang/LinkageError",

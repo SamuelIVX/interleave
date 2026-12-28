@@ -386,8 +386,11 @@ still apply. Requested/effective strategy and fallback reason are visible in all
 100 owns narrow atomics. Supported user callbacks are interpreted through validated dispatch, never
 executed by host JDK library code. Integer caching is exactly -128..127; other caches are explicit.
 Volatile reads/writes have ordinary SC visible-access behavior with preserved metadata, without JMM
-claims. Collections, wait/notify, dynamic threads, reflection, I/O, native/JDK fallback, lambdas,
-unsupported bootstraps, bytecode static POR/symmetry and weak memory stay deferred. String concat
+claims. Spec 141 Stage 1 admits unbounded zero-argument `Object.wait()`, `notify()` (deterministic
+lowest-ID waiter), and `notifyAll()` outside `@Check`; timed `wait(long)` / `wait(long, int)` and
+non-deterministic `notify()` choice stay deferred. Collections, dynamic threads, reflection, I/O,
+native/JDK fallback, lambdas, unsupported bootstraps, bytecode static POR/symmetry and weak memory
+stay deferred. String concat
 bootstrap support is restricted to 97's exact recipe; no general invokedynamic support.
 
 ## Verification and measurement gates

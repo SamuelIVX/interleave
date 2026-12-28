@@ -177,10 +177,10 @@ final class BytecodeState {
          * Monitor owner; -2 denotes unowned.
          */
         int monitorOwner = -2;
-        /**
-         * Reentrant depth.
-         */
+        /** Reentrant depth. */
         int monitorDepth;
+        /** Actor IDs currently suspended in this monitor's wait set (deterministic ascending order). */
+        final TreeSet<Integer> waiters = new TreeSet<>();
         /**
          * Creates owned storage for a modeled object.
          * @param type internal class
@@ -200,6 +200,7 @@ final class BytecodeState {
             copy.elements = elements == null ? null : new ArrayList<>(elements);
             copy.monitorOwner = monitorOwner;
             copy.monitorDepth = monitorDepth;
+            copy.waiters.addAll(waiters);
             return copy;
         }
     }
@@ -253,10 +254,14 @@ final class BytecodeState {
          * Value awaiting interpreted return.
          */
         Value returned;
-        /**
-         * Causing actual opcode for pending terminal/return events.
-         */
+        /** Causing actual opcode for pending terminal/return events. */
         BytecodeLocation eventLocation;
+        /** Monitor this actor is currently waiting on, or null when not suspended in wait(). */
+        Ref waitingOn;
+        /** Saved reentrant monitor depth restored when this actor reacquires waitingOn. */
+        int waitingDepth;
+        /** True once notify()/notifyAll() wakes this actor so it may compete to reacquire waitingOn. */
+        boolean notified;
         /**
          * Copies mutable containers while retaining immutable metadata and value identities.
          * @return independent execution frames/counters
@@ -276,6 +281,9 @@ final class BytecodeState {
             copy.cutoff = cutoff;
             copy.returned = returned;
             copy.eventLocation = eventLocation;
+            copy.waitingOn = waitingOn;
+            copy.waitingDepth = waitingDepth;
+            copy.notified = notified;
             return copy;
         }
     }
@@ -461,6 +469,34 @@ final class BytecodeState {
                     out.writeInt(frame.stack.size());
                     for (Value operand : frame.stack) value(out, operand);
                 }
+            }
+            // Append wait-set state only when non-empty so non-wait profiles preserve exact canonicalBytes().
+            boolean hasWaitState = heap.values().stream().anyMatch(o -> !o.waiters.isEmpty())
+                    || executions.values().stream()
+                            .anyMatch(e -> e.waitingOn != null || e.waitingDepth != 0 || e.notified);
+            if (hasWaitState) {
+                out.writeByte(0x57); // 'W' wait-state trailer marker
+                for (var entry : heap.entrySet()) {
+                    var waiters = entry.getValue().waiters;
+                    if (!waiters.isEmpty()) {
+                        out.writeBoolean(true);
+                        value(out, entry.getKey());
+                        out.writeInt(waiters.size());
+                        for (int waiter : waiters) out.writeInt(waiter);
+                    }
+                }
+                out.writeBoolean(false);
+                for (var entry : executions.entrySet()) {
+                    var exec = entry.getValue();
+                    if (exec.waitingOn != null || exec.waitingDepth != 0 || exec.notified) {
+                        out.writeBoolean(true);
+                        out.writeInt(entry.getKey());
+                        value(out, exec.waitingOn);
+                        out.writeInt(exec.waitingDepth);
+                        out.writeBoolean(exec.notified);
+                    }
+                }
+                out.writeBoolean(false);
             }
             out.flush();
             return bytes.toByteArray();

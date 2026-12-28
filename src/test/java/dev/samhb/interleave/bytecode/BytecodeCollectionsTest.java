@@ -784,12 +784,34 @@ class BytecodeCollectionsTest {
         var lenState = BytecodeFixtures.run(lenProgram, lenProgram.initialState(), 0);
         assertEquals(BytecodeState.Phase.CUTOFF, lenState.executions.get(0).phase);
         assertEquals("ARRAY_LENGTH", lenState.executions.get(0).cutoff.reason());
+        assertEquals(
+                1,
+                lenState.heap
+                        .get((BytecodeState.Ref) lenState.fixtureField("q"))
+                        .elements
+                        .size());
+        assertEquals("a", BytecodeStrings.text(lenState, (BytecodeState.Ref) lenState.heap
+                .get((BytecodeState.Ref) lenState.fixtureField("q"))
+                .elements
+                .getFirst()));
 
         var cellProgram = BytecodeLoader.load(
                 limitClasses, "Fixture", limitsWith(BytecodeLimits.defaults().maxArrayLength(), 1));
         var cellState = BytecodeFixtures.run(cellProgram, cellProgram.initialState(), 0);
         assertEquals(BytecodeState.Phase.CUTOFF, cellState.executions.get(0).phase);
         assertEquals("HEAP_CELLS", cellState.executions.get(0).cutoff.reason());
+        assertEquals(
+                1,
+                cellState
+                        .heap
+                        .get((BytecodeState.Ref) cellState.fixtureField("q"))
+                        .elements
+                        .size());
+        assertEquals("a", BytecodeStrings.text(cellState, (BytecodeState.Ref) cellState
+                .heap
+                .get((BytecodeState.Ref) cellState.fixtureField("q"))
+                .elements
+                .getFirst()));
 
         var pubClasses = BytecodeFixtures.compile(directory.resolve("dqPub"), 17, """
             import java.util.ArrayDeque;
@@ -913,5 +935,48 @@ class BytecodeCollectionsTest {
         assertEquals(
                 new BytecodeState.Int(7),
                 BytecodeFixtures.run(program, program.initialState(), 0).fixtureField("out"));
+    }
+
+    /** Returning a prior array element from List/ArrayList.set or Map/HashMap.put propagates origins
+     * (exercising the resolved and dispatched element-read joins together) so cloning a concurrently
+     * mutated shared array rejects with UNSUPPORTED, while non-racy set/put clones on both concrete
+     * and interface call forms still load and run.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test
+    void arrayCloneOfSharedArrayFromSetAndPutRejects(@TempDir Path directory) throws Exception {
+        String[] cases = {
+            "alSet",
+            "import java.util.ArrayList; @Model public class Fixture { public final ArrayList<int[]> xs = new ArrayList<>(); public int[] copy; public Fixture() { xs.add(new int[] {1}); } @Actor(id = 0) public void writer() { xs.get(0)[0] = 2; } @Actor(id = 1) public void cloner() { copy = xs.set(0, new int[] {3}).clone(); } }",
+            "listSet",
+            "import java.util.ArrayList; import java.util.List; @Model public class Fixture { public final List<int[]> xs = new ArrayList<>(); public int[] copy; public Fixture() { xs.add(new int[] {1}); } @Actor(id = 0) public void writer() { xs.get(0)[0] = 2; } @Actor(id = 1) public void cloner() { copy = xs.set(0, new int[] {3}).clone(); } }",
+            "hmPut",
+            "import java.util.HashMap; @Model public class Fixture { public final HashMap<String, int[]> m = new HashMap<>(); public int[] copy; public Fixture() { m.put(\"k\", new int[] {1}); } @Actor(id = 0) public void writer() { m.get(\"k\")[0] = 2; } @Actor(id = 1) public void cloner() { copy = m.put(\"k\", new int[] {3}).clone(); } }",
+            "mapPut",
+            "import java.util.HashMap; import java.util.Map; @Model public class Fixture { public final Map<String, int[]> m = new HashMap<>(); public int[] copy; public Fixture() { m.put(\"k\", new int[] {1}); } @Actor(id = 0) public void writer() { m.get(\"k\")[0] = 2; } @Actor(id = 1) public void cloner() { copy = m.put(\"k\", new int[] {3}).clone(); } }"
+        };
+        for (int i = 0; i < cases.length; i += 2) {
+            var classes = BytecodeFixtures.compile(directory.resolve(cases[i]), 17, cases[i + 1]);
+            assertEquals(
+                    "UNSUPPORTED",
+                    assertThrows(BytecodeLoadException.class, () -> BytecodeProgramLoader.load(classes, "Fixture"))
+                            .category,
+                    cases[i]);
+        }
+
+        String[] controls = {
+            "setPutCtrlConcrete",
+            "import java.util.ArrayList; import java.util.HashMap; @Model public class Fixture { public final ArrayList<int[]> xs = new ArrayList<>(); public final HashMap<String, int[]> m = new HashMap<>(); public int out; public Fixture() { xs.add(new int[] {5}); m.put(\"k\", new int[] {9}); } @Actor(id = 0) public void actor() { int[] a = xs.set(0, null).clone(); int[] b = m.put(\"k\", null).clone(); out = a[0] + b[0]; } }",
+            "setPutCtrlInterface",
+            "import java.util.ArrayList; import java.util.HashMap; import java.util.List; import java.util.Map; @Model public class Fixture { public final List<int[]> xs = new ArrayList<>(); public final Map<String, int[]> m = new HashMap<>(); public int out; public Fixture() { xs.add(new int[] {5}); m.put(\"k\", new int[] {9}); } @Actor(id = 0) public void actor() { int[] a = xs.set(0, null).clone(); int[] b = m.put(\"k\", null).clone(); out = a[0] + b[0]; } }"
+        };
+        for (int i = 0; i < controls.length; i += 2) {
+            var control = BytecodeFixtures.compile(directory.resolve(controls[i]), 17, controls[i + 1]);
+            var program = BytecodeProgramLoader.load(control, "Fixture");
+            assertEquals(
+                    new BytecodeState.Int(14),
+                    BytecodeFixtures.run(program, program.initialState(), 0).fixtureField("out"),
+                    controls[i]);
+        }
     }
 }

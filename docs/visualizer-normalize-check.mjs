@@ -355,5 +355,60 @@ if(process.env.BYTECODE_DIR){
   }
 }
 
+// Signal-wait deadlock evidence (owner=-2, depth=0) must be accepted alongside ordinary monitor waits,
+// while mixed invalid pairs are rejected.
+{
+  const digest='a'.repeat(64);
+  const method={owner:'Fixture',name:'waiter',descriptor:'()V'};
+  const loc={method,bci:10,line:12};
+  const makeDeadlock=(wait)=>({
+    programKind:'BYTECODE',
+    programHash:digest,
+    threads:[],
+    outcomes:[],
+    outcome:'DEADLOCK',
+    states:[{fields:{},locals:{}}],
+    bytecodeEvidence:{
+      version:3,
+      identity:{
+        artifactDigest:digest,
+        profileVersion:'BYTECODE-SC-7',
+        modelClass:'Fixture',
+        mode:'BATCHED',
+        requestedStrategy:'DFS',
+        effectiveStrategy:'DFS',
+        fallbackReason:null,
+        maxPreemptions:null,
+        limits:{
+          actorInstructions:100,
+          actorAllocations:100,
+          actorHeapCells:100,
+          maxCallDepth:16,
+          maxArrayLength:16,
+          maxStringLength:16,
+          setupInstructions:100,
+          setupAllocations:100,
+          setupHeapCells:100,
+          checkInstructions:100
+        },
+        actors:[{id:0,method}],
+        checks:[]
+      },
+      transitions:[],
+      snapshots:[{stateDigest:digest,fields:{},locals:{},heap:[]}],
+      terminal:{kind:'DEADLOCK',actor:-1,waits:[wait]},
+      replayObservation:null
+    }
+  });
+  assert.doesNotThrow(()=>normalize(makeDeadlock({actor:0,owner:1,monitor:'obj#1',depth:1})));
+  assert.doesNotThrow(()=>normalize(makeDeadlock({actor:0,owner:-2,monitor:'obj#1',depth:0})));
+  for(const bad of [
+    {actor:0,owner:-2,monitor:'obj#1',depth:1},
+    {actor:0,owner:0,monitor:'obj#1',depth:0},
+    {actor:0,owner:-1,monitor:'obj#1',depth:0},
+    {actor:0,owner:-3,monitor:'obj#1',depth:0}
+  ]) assert.throws(()=>normalize(makeDeadlock(bad)));
+}
+
 console.log(fails === 0 ? '\nall checks passed' : `\n${fails} FAILED`);
 process.exit(fails === 0 ? 0 : 1);
