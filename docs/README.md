@@ -13,7 +13,7 @@ Start here when writing or running models:
 - [Changelog](../CHANGELOG.md) — versioned release notes (`0.1.0`)
 - [Contributing guide](../CONTRIBUTING.md) — prerequisites, build/test commands, review & AI-assistance policy
 - [Security policy](../SECURITY.md) — vulnerability/soundness reporting and loader trust boundaries
-- [Static trace visualizer](visualizer.html) — zero-build HTML/CSS/JS trace viewer (`docs/visualizer-normalize-check.mjs`, `docs/visualizer-e2e.mjs`)
+- [Static trace visualizer](visualizer.html) — select a timeline row or use the slider and step buttons to inspect configurations from the initial state through the final state (`docs/visualizer-normalize-check.mjs`, `docs/visualizer-e2e.mjs`)
 
 ## 2. Reference & Active Contracts
 
