@@ -84,7 +84,7 @@ final class BytecodeAccessVerifier {
             }
             if (instruction instanceof InvokeDynamicInstruction invoke) {
                 for (int i = 0; i < invoke.typeSymbol().parameterCount(); i++) pop(stack);
-                stack.add("java/lang/String");
+                stack.add(type(invoke.typeSymbol().returnType().descriptorString()));
                 continue;
             }
             if (instruction instanceof InvokeInstruction call) {

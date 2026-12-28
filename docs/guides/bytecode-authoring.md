@@ -49,6 +49,7 @@ javac --release 17 -g -cp build/libs/interleave-0.1.0.jar -d build/my-model Coun
 | Static 1D primitive arrays (`static final int[] T = {1, 2};`) | **Admitted** (Spec 137, `BYTECODE-SC-7`) | Length must be constant and `<= maxArrayLength` |
 | Simple `final enum` (`ordinal()`, `name()`, `values()`) | **Admitted** (Spec 139 Stage 2, `BYTECODE-SC-7`) | No constant-specific bodies, custom constructors, field initializers, or user constructor args; `valueOf(String)` deferred |
 | `record` classes (constructors, component accessors) | **Admitted** (Spec 139 Stage 3) | Admits `Record` class-file metadata (with bounded nested component annotations) and `java/lang/Record.<init>()V`; compiler-generated `equals`/`hashCode`/`toString` (`ObjectMethods.bootstrap`) remain rejected fail-closed with `UNSUPPORTED` |
+| Pattern `switch` (`SwitchBootstraps.typeSwitch`, Java 21+) | **Admitted** (Spec 139 Stage 4a) | Admits type patterns, `case null`, guards (`restartIndex`), and `Class`/`String`/`Integer` case labels without host-JVM bootstrap linkage. Exhaustive switches over `sealed` subtypes without an explicit `default` reject fail-closed (`MatchException`); add an explicit `default` as a workaround. Record deconstruction patterns (`MatchException` + `Throwable.toString()`) and enum/other dynamic constant labels also reject fail-closed with `UNSUPPORTED` |
 | `synchronized` blocks & methods, reentrant locks | **Accepted** | Modeled with deadlock detection and monitor cleanup |
 | `wait()` / `notify()` / `notifyAll()` | **Rejected** | Not yet modeled (queued under `F08`) |
 | `AtomicInteger`, `AtomicBoolean`, `AtomicReference` (`get`/`set`/`compareAndSet`) | **Accepted** (`SC6`) | Exact descriptors only; no weak CAS or callbacks |
@@ -57,7 +58,7 @@ javac --release 17 -g -cp build/libs/interleave-0.1.0.jar -d build/my-model Coun
 | `String`, wrappers, `Math`, `Objects`, local `StringBuilder`, safe array clone | **Accepted** | Exact descriptors in Spec 97; builders must stay actor-local |
 | `try` / `catch` / `finally` / restricted try-with-resources | **Accepted** | Implicit VM `getMessage()` on null/div-by-zero rejects |
 | `long`, `float`, `double` arithmetic and arrays | **Accepted** | Single SC accesses; no JMM tearing claimed |
-| Lambdas / `invokedynamic` (outside string concat) | **Rejected** | Use named methods or closed-hierarchy classes |
+| Lambdas / `invokedynamic` (outside string concat and `SwitchBootstraps.typeSwitch`) | **Rejected** | Use named methods or closed-hierarchy classes |
 | JAR files on `--class-path` | **Rejected** | Pass an immutable directory of `.class` files |
 
 ## Resource Limits

@@ -26,6 +26,11 @@ public final class BytecodeDiagnostics {
                     "Only exact StringConcatFactory.makeConcatWithConstants recipes are supported",
                     "Replace lambdas or custom invokedynamic bootstraps with named methods or classes."),
             new Entry(
+                    "BC-UNSUPPORTED-TYPE-SWITCH-LABEL",
+                    "UNSUPPORTED",
+                    "Unsupported SwitchBootstraps.typeSwitch label",
+                    "Use Class, String, or Integer case labels in pattern switches; enum or custom dynamic constant labels are rejected."),
+            new Entry(
                     "BC-UNSUPPORTED-CONCAT-OPERAND",
                     "UNSUPPORTED",
                     "Concat accepts only primitive/String operands",
