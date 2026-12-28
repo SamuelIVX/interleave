@@ -938,8 +938,9 @@ class BytecodeCollectionsTest {
     }
 
     /** Returning a prior array element from List/ArrayList.set or Map/HashMap.put propagates origins
-     * so cloning a concurrently mutated shared array rejects with UNSUPPORTED (resolved and dispatched),
-     * while a read-only clone without a concurrent writer loads and runs.
+     * (exercising the resolved and dispatched element-read joins together) so cloning a concurrently
+     * mutated shared array rejects with UNSUPPORTED, while non-racy set/put clones on both concrete
+     * and interface call forms still load and run.
      * @param directory compiler workspace
      * @throws Exception for fixture failures */
     @Test
@@ -963,24 +964,19 @@ class BytecodeCollectionsTest {
                     cases[i]);
         }
 
-        var control = BytecodeFixtures.compile(directory.resolve("setPutCtrl"), 17, """
-            import java.util.ArrayList;
-            import java.util.HashMap;
-            @Model public class Fixture {
-                public final ArrayList<int[]> xs = new ArrayList<>();
-                public final HashMap<String, int[]> m = new HashMap<>();
-                public int out;
-                public Fixture() { xs.add(new int[] {5}); m.put("k", new int[] {9}); }
-                @Actor(id = 0) public void actor() {
-                    int[] a = xs.get(0).clone();
-                    int[] b = m.get("k").clone();
-                    out = a[0] + b[0];
-                }
-            }
-            """);
-        var program = BytecodeProgramLoader.load(control, "Fixture");
-        assertEquals(
-                new BytecodeState.Int(14),
-                BytecodeFixtures.run(program, program.initialState(), 0).fixtureField("out"));
+        String[] controls = {
+            "setPutCtrlConcrete",
+            "import java.util.ArrayList; import java.util.HashMap; @Model public class Fixture { public final ArrayList<int[]> xs = new ArrayList<>(); public final HashMap<String, int[]> m = new HashMap<>(); public int out; public Fixture() { xs.add(new int[] {5}); m.put(\"k\", new int[] {9}); } @Actor(id = 0) public void actor() { int[] a = xs.set(0, null).clone(); int[] b = m.put(\"k\", null).clone(); out = a[0] + b[0]; } }",
+            "setPutCtrlInterface",
+            "import java.util.ArrayList; import java.util.HashMap; import java.util.List; import java.util.Map; @Model public class Fixture { public final List<int[]> xs = new ArrayList<>(); public final Map<String, int[]> m = new HashMap<>(); public int out; public Fixture() { xs.add(new int[] {5}); m.put(\"k\", new int[] {9}); } @Actor(id = 0) public void actor() { int[] a = xs.set(0, null).clone(); int[] b = m.put(\"k\", null).clone(); out = a[0] + b[0]; } }"
+        };
+        for (int i = 0; i < controls.length; i += 2) {
+            var control = BytecodeFixtures.compile(directory.resolve(controls[i]), 17, controls[i + 1]);
+            var program = BytecodeProgramLoader.load(control, "Fixture");
+            assertEquals(
+                    new BytecodeState.Int(14),
+                    BytecodeFixtures.run(program, program.initialState(), 0).fixtureField("out"),
+                    controls[i]);
+        }
     }
 }
