@@ -55,7 +55,7 @@ Expand `interleave`'s bytecode admission profile to support a strictly bounded, 
 ### Stage 2 — `Map` / `HashMap` (current PR)
 
 7. WHEN a class constructs `new HashMap<>()` or `new HashMap<>(int initialCapacity)`, THE SYSTEM SHALL allocate a modeled `HashMap` with empty interleaved `ObjectValue.elements`, rejecting negative capacity with `IllegalArgumentException` and `initialCapacity > maxArrayLength` with cutoff `"ARRAY_LENGTH"`.
-8. WHEN a class calls `put`, `get`, `containsKey`, `remove`, `clear`, `size`, `isEmpty`, `hashCode`, or `equals` through `HashMap` or `Map`, THE SYSTEM SHALL execute deterministically over interleaved `[k, v]` pairs in `ObjectValue.elements`, enforcing `maxArrayLength / 2` entries (`"ARRAY_LENGTH"`), charging `2` heap cells per new entry (`"HEAP_CELLS"`), setting `referencesChanged = true` on `put`, and avoiding arbitrary target `hashCode`/`equals` callbacks.
+8. WHEN a class calls `put`, `get`, `containsKey`, `remove`, `clear`, `size`, `isEmpty`, `hashCode`, or `equals` through `HashMap` or `Map`, THE SYSTEM SHALL execute deterministically over interleaved `[k, v]` pairs in `ObjectValue.elements`, enforcing `maxArrayLength / 2` entries (`"ARRAY_LENGTH"`), charging `2` heap cells per new entry (`"HEAP_CELLS"`), setting `referencesChanged = true` on `put`, bounding nested `equals`/`hashCode` recursion and node visits (`EQUALITY_BUDGET` cutoff, never a catchable exception), and checking dispatched ownership so subclass overrides are not silently replaced by structural collection equality. Mutable keys mutated after insertion are not modeled with insertion-time bucket hashes in Stage 2.
 
 ## Failure Modes & Edge Cases
 

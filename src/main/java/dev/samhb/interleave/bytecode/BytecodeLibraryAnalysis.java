@@ -500,6 +500,12 @@ final class BytecodeLibraryAnalysis {
             }
         } else {
             var resolved = program.hierarchy.method(owner, name, descriptor);
+            if (BytecodeCollections.handles(resolved)
+                    && (name.equals("add") || name.equals("set") || name.equals("put"))) {
+                for (var arg : args) {
+                    if (escaped.addAll(arg.origins())) changed = true;
+                }
+            }
             if (resolved.owner().equals("java/util/concurrent/atomic/AtomicReference")) {
                 var slot = BytecodeAtomics.payload(resolved.owner());
                 if (name.equals("get")) result = join(result, fields.getOrDefault(slot, ONE), budget);
@@ -513,11 +519,6 @@ final class BytecodeLibraryAnalysis {
                         fields.put(slot, next);
                         changed = true;
                     }
-                }
-            } else if (BytecodeCollections.handles(resolved)
-                    && (name.equals("add") || name.equals("set") || name.equals("put"))) {
-                for (var arg : args) {
-                    if (escaped.addAll(arg.origins())) changed = true;
                 }
             } else if (owner.equals("java/lang/StringBuilder") && name.equals("append")) result = receiver;
             else if (owner.equals("java/util/Objects") && name.equals("requireNonNull")) result = args.getFirst();

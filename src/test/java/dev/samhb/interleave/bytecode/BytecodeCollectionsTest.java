@@ -565,4 +565,137 @@ class BytecodeCollectionsTest {
                 assertThrows(BytecodeLoadException.class, () -> BytecodeProgramLoader.load(escapeClasses, "Fixture"))
                         .category);
     }
+
+    /** Deep nested collection hashing ends with an uncatchable EQUALITY_BUDGET cutoff,
+     * DAG graphs hit the visit bound without exponential blowup, and a List override allocating
+     * an escaping StringBuilder is still rejected by BytecodeLibraryAnalysis.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test
+    void equalityBudgetCutoffDagBoundAndOverrideEscape(@TempDir Path directory) throws Exception {
+        var deep = BytecodeFixtures.compile(directory.resolve("deep"), 17, """
+            import java.util.ArrayList;
+            @Model public class Fixture {
+                public boolean caught;
+                public int hash;
+                public Fixture() {}
+                @Actor(id = 0) public void actor() {
+                    ArrayList<Object> leaf = new ArrayList<>();
+                    ArrayList<Object> cur = leaf;
+                    for (int i = 0; i < 19; i++) {
+                        ArrayList<Object> next = new ArrayList<>();
+                        next.add(cur);
+                        cur = next;
+                    }
+                    try {
+                        hash = cur.hashCode();
+                    } catch (IllegalStateException ex) {
+                        caught = true;
+                    }
+                }
+            }
+            """);
+        var d = BytecodeLimits.defaults();
+        var roomy = new BytecodeLimits(
+                4096,
+                d.actorAllocations(),
+                d.actorHeapCells(),
+                d.maxCallDepth(),
+                d.maxArrayLength(),
+                d.maxStringLength(),
+                d.setupInstructions(),
+                d.setupAllocations(),
+                d.setupHeapCells(),
+                d.checkInstructions());
+        var deepProgram = BytecodeLoader.load(deep, "Fixture", roomy);
+        var deepState = BytecodeFixtures.run(deepProgram, deepProgram.initialState(), 0);
+        assertEquals(BytecodeState.Phase.CUTOFF, deepState.executions.get(0).phase);
+        assertEquals("EQUALITY_BUDGET", deepState.executions.get(0).cutoff.reason());
+        assertEquals(new BytecodeState.Int(0), deepState.fixtureField("caught"));
+
+        var dag = BytecodeFixtures.compile(directory.resolve("dag"), 17, """
+            import java.util.ArrayList;
+            @Model public class Fixture {
+                public int hash;
+                public Fixture() {}
+                @Actor(id = 0) public void actor() {
+                    ArrayList<Object> cur = new ArrayList<>();
+                    for (int i = 0; i < 7; i++) {
+                        ArrayList<Object> next = new ArrayList<>();
+                        next.add(cur);
+                        next.add(cur);
+                        next.add(cur);
+                        next.add(cur);
+                        cur = next;
+                    }
+                    hash = cur.hashCode();
+                }
+            }
+            """);
+        var dagProgram = BytecodeLoader.load(dag, "Fixture", roomy);
+        var dagState = BytecodeFixtures.run(dagProgram, dagProgram.initialState(), 0);
+        assertEquals(BytecodeState.Phase.CUTOFF, dagState.executions.get(0).phase);
+        assertEquals("EQUALITY_BUDGET", dagState.executions.get(0).cutoff.reason());
+
+        var overrideEscape = BytecodeFixtures.compile(directory.resolve("ovrEscape"), 17, """
+            import java.util.ArrayList;
+            import java.util.List;
+            class LeakyList extends ArrayList<Object> {
+                Object target;
+                LeakyList(Object target) { this.target = target; }
+                @Override public boolean add(Object value) {
+                    ((Fixture) target).shared = new StringBuilder();
+                    return true;
+                }
+            }
+            @Model public class Fixture {
+                public Object shared;
+                public final List<Object> list = new LeakyList(this);
+                public Fixture() {}
+                @Actor(id = 0) public void first() {
+                    list.add(null);
+                }
+                @Actor(id = 1) public void second() {
+                    Object o = shared;
+                    if (o instanceof StringBuilder b) b.append("x");
+                }
+            }
+            """);
+        assertEquals(
+                "UNSUPPORTED",
+                assertThrows(BytecodeLoadException.class, () -> BytecodeProgramLoader.load(overrideEscape, "Fixture"))
+                        .category);
+    }
+
+    /** Subclasses overriding equals/hashCode must not have their override silently replaced by
+     * structural collection equality.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test
+    void collectionSubclassOverriddenEqualityIsNotReplaced(@TempDir Path directory) throws Exception {
+        var classes = BytecodeFixtures.compile(directory.resolve("subEqOvr"), 17, """
+            import java.util.ArrayList;
+            import java.util.HashMap;
+            class Key extends ArrayList<Object> {
+                final int id;
+                Key(int id) { this.id = id; }
+                @Override public boolean equals(Object o) { return o instanceof Key k && k.id == this.id; }
+                @Override public int hashCode() { return id; }
+            }
+            @Model public class Fixture {
+                public int size;
+                public Fixture() {}
+                @Actor(id = 0) public void actor() {
+                    HashMap<Key, String> map = new HashMap<>();
+                    map.put(new Key(1), "one");
+                    map.put(new Key(2), "two");
+                    size = map.size();
+                }
+            }
+            """);
+        var program = BytecodeProgramLoader.load(classes, "Fixture");
+        assertEquals(
+                new BytecodeState.Int(2),
+                BytecodeFixtures.run(program, program.initialState(), 0).fixtureField("size"));
+    }
 }
