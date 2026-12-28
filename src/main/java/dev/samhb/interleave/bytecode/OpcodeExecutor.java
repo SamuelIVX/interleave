@@ -361,7 +361,7 @@ final class OpcodeExecutor {
         }
         boolean collectionRefWrite = library != null
                 && BytecodeCollections.handles(library.method())
-                && Set.of("add", "set", "put").contains(library.method().name());
+                && BytecodeCollections.isMutatingRefWrite(library.method());
         return new Result(
                 state,
                 execution.phase == Phase.RUNNING ? Kind.ADVANCED : Kind.PENDING,

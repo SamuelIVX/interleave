@@ -351,12 +351,16 @@ final class BytecodeLibraryAnalysis {
                         constant.constantValue() instanceof Long || constant.constantValue() instanceof Double
                                 ? TWO
                                 : ONE);
-            else if (instruction instanceof NewObjectInstruction allocation)
+            else if (instruction instanceof NewObjectInstruction allocation) {
+                String allocatedType = allocation.className().asInternalName();
                 frame.stack.add(
-                        allocation.className().asInternalName().equals("java/lang/StringBuilder")
-                                ? allocated(work, bci, "java/lang/StringBuilder")
+                        allocatedType.equals("java/lang/StringBuilder")
+                                        || program.hierarchy.assignable(allocatedType, "java/util/ArrayList")
+                                        || program.hierarchy.assignable(allocatedType, "java/util/HashMap")
+                                        || program.hierarchy.assignable(allocatedType, "java/util/ArrayDeque")
+                                ? allocated(work, bci, allocatedType)
                                 : ONE);
-            else if (instruction instanceof NewPrimitiveArrayInstruction array) {
+            } else if (instruction instanceof NewPrimitiveArrayInstruction array) {
                 frame.pop();
                 frame.stack.add(
                         allocated(work, bci, "[" + array.typeKind().upperBound().descriptorString()));
@@ -500,10 +504,14 @@ final class BytecodeLibraryAnalysis {
             }
         } else {
             var resolved = program.hierarchy.method(owner, name, descriptor);
-            if (BytecodeCollections.handles(resolved)
-                    && (name.equals("add") || name.equals("set") || name.equals("put"))) {
+            if (BytecodeCollections.handles(resolved) && BytecodeCollections.isMutatingRefWrite(resolved)) {
                 for (var arg : args) {
                     if (escaped.addAll(arg.origins())) changed = true;
+                    for (var coll : receiver.origins()) element(coll, arg);
+                }
+            } else if (BytecodeCollections.handles(resolved) && BytecodeCollections.isElementRead(resolved)) {
+                for (var coll : receiver.origins()) {
+                    result = join(result, elements.getOrDefault(coll, ONE), budget);
                 }
             }
             if (resolved.owner().equals("java/util/concurrent/atomic/AtomicReference")) {
@@ -541,7 +549,17 @@ final class BytecodeLibraryAnalysis {
                             var target = program.hierarchy.dispatch(runtime, resolved);
                             if (target != null) targets.add(target);
                         }
-                for (var target : targets)
+                for (var target : targets) {
+                    if (BytecodeCollections.handles(target) && BytecodeCollections.isMutatingRefWrite(target)) {
+                        for (var arg : args) {
+                            if (escaped.addAll(arg.origins())) changed = true;
+                            for (var coll : receiver.origins()) element(coll, arg);
+                        }
+                    } else if (BytecodeCollections.handles(target) && BytecodeCollections.isElementRead(target)) {
+                        for (var coll : receiver.origins()) {
+                            result = join(result, elements.getOrDefault(coll, ONE), budget);
+                        }
+                    }
                     if (program.methods.containsKey(target)) {
                         var arguments = new ArrayList<Value>();
                         if (!isStatic) arguments.add(receiver);
@@ -555,6 +573,7 @@ final class BytecodeLibraryAnalysis {
                                         type(invoke.typeSymbol().returnType().descriptorString())),
                                 budget);
                     }
+                }
             }
         }
         if (!invoke.typeSymbol().returnType().descriptorString().equals("V")) frame.stack.add(result);
