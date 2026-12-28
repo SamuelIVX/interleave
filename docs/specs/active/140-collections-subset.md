@@ -44,7 +44,7 @@ Expand `interleave`'s bytecode admission profile to support a strictly bounded, 
 3. WHEN a class calls `get(int)`, `set(int, Object)`, or `remove(int)`, THE SYSTEM SHALL enforce `0 <= index < size` (`IndexOutOfBoundsException` otherwise), return the element / previous element / removed element, and shift the tail on `remove(int)`.
 4. WHEN a class calls `size()`, `isEmpty()`, or `clear()`, THE SYSTEM SHALL return the exact current element count, `size == 0`, or empty `ObjectValue.elements` respectively.
 5. WHEN a class calls any admitted method through a `java.util.List` interface reference pointing at a modeled `ArrayList`, THE SYSTEM SHALL dispatch to the exact `BytecodeCollections` intrinsic body.
-6. WHEN two actors concurrently mutate a shared `ArrayList` (synchronized or unsynchronized), THE SYSTEM SHALL preserve exact aliasing, detect lost updates/races on unsynchronized access, and match expected contents under `synchronized`.
+6. WHEN two actors concurrently access a shared `ArrayList`, THE SYSTEM SHALL preserve exact aliasing and sequentially consistent atomic intrinsic steps (exploring both insertion orderings on concurrent `add`, detecting compound check-then-act races such as `if (list.size() == 0) list.add(...)`, and keeping synchronized mutations consistent). Reference publication through `add` or `set` SHALL trigger sharedness refresh (`referencesChanged`).
 
 ## Failure Modes & Edge Cases
 
@@ -90,7 +90,10 @@ Expand `interleave`'s bytecode admission profile to support a strictly bounded, 
 - `arrayListOperationsAndListDispatchMatchJvm (R1–R5)` — covers `()V`, `(I)V`, `add`, `add(int, Object)`, `get`, `set`, `remove`, `size`, `isEmpty`, `clear`, `null` elements, aliasing, and `List` interface dispatch against the JVM oracle.
 - `boundsAndNegativeCapacityExceptionsMatchJvm (R1, R2, R3, FM1, FM5)` — covers negative capacity `IllegalArgumentException` and out-of-range `IndexOutOfBoundsException` across `add`, `get`, `set`, and `remove`.
 - `arrayLengthAndHeapCellsCutoffsEnforced (R1, R2, FM2, FM3, FM4)` — verifies `"ARRAY_LENGTH"` and `"HEAP_CELLS"` cutoffs at exact boundaries without partial mutation.
-- `sharedArrayListAcrossActorsDetectsRaceAndPassesSynchronized (R6)` — explores both synchronized (deterministic size 2) and unsynchronized (exposes lost update or exception/race) shared `ArrayList` mutation.
+- `sharedArrayListAcrossActorsSynchronized (R6)` — verifies synchronized `log.add` across two actors always completes with `size == 2` and passes `@Check(when = Check.When.FINAL)`.
+- `sharedArrayListCheckThenActDetectsRaceUnsynchronized (R6)` — verifies unsynchronized `if (log.size() == 0) log.add(...)` exposes the `size == 2` race witness, while the synchronized variant stays at `size == 1`.
+- `addAndSetPublishReferencedObjectFields (R6)` — verifies newly allocated objects published via `add` or `set` on a shared `ArrayList` are marked `shared == true` with normalized fields preserved.
+- `uninitializedArrayListSubclassFailsWithModeledException (FM)` — verifies a crafted `ArrayList` subclass skipping `ArrayList.<init>()` throws modeled `IllegalStateException` instead of a host `NullPointerException`.
 - `unsupportedCollectionMethodsRejectFailClosed (FM6)` — verifies `iterator()` and `contains(Object)` reject at load time with `UNSUPPORTED`.
 
 ## Constraints

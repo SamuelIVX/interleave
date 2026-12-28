@@ -114,6 +114,9 @@ final class BytecodeCollections {
             return null;
         }
         var elements = object.elements;
+        if (elements == null) {
+            throw new OpcodeExecutor.Trap("java/lang/IllegalStateException", null);
+        }
         return switch (name) {
             case "size" -> new Int(elements.size());
             case "isEmpty" -> new Int(elements.isEmpty() ? 1 : 0);

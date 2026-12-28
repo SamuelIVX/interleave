@@ -209,4 +209,129 @@ class BytecodeCollectionsTest {
             assertEquals("UNSUPPORTED", failure.category, body);
         }
     }
+
+    /** Publishing a newly allocated object through shared list add() or set() marks it shared
+     * and preserves its fields without any subsequent allocation or reference-field write.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test
+    void addAndSetPublishReferencedObjectFields(@TempDir Path directory) throws Exception {
+        for (String op : new String[] {"list.add(item);", "list.set(0, item);"}) {
+            var classes = BytecodeFixtures.compile(
+                    directory.resolve("pub-" + op.substring(5, 8)),
+                    17,
+                    "import java.util.ArrayList; "
+                            + "class Box { public int value; Box(int value) { this.value = value; } } "
+                            + "@Model public class Fixture { "
+                            + "  public final ArrayList<Box> list = new ArrayList<>(); "
+                            + "  public Fixture() { "
+                            + (op.contains("set") ? "list.add(null);" : "")
+                            + " } "
+                            + "  @Actor(id = 0) public void actor() { Box item = new Box(42); "
+                            + op
+                            + " } "
+                            + "}");
+            var program = BytecodeProgramLoader.load(classes, "Fixture");
+            var result = new BytecodeExplorer(program, BytecodeScheduler.Mode.BATCHED).explore(10000);
+            assertTrue(result.traversalComplete());
+            assertFalse(result.witnesses().isEmpty());
+            var terminal = result.witnesses().getFirst().state();
+            var listRef = (BytecodeState.Ref) terminal.fixtureField("list");
+            var boxRef = (BytecodeState.Ref) terminal.heap.get(listRef).elements.getFirst();
+            var boxObj = terminal.heap.get(boxRef);
+            assertTrue(boxObj.shared, () -> "Published Box must be marked shared for " + op);
+            assertEquals(
+                    new BytecodeState.Int(42), boxObj.fields.get(new BytecodeProgram.FieldId("Box", "value", "I")), op);
+        }
+    }
+
+    /** Unsynchronized check-then-act on a shared ArrayList exposes a size-2 race witness, while
+     * synchronizing the check-then-act keeps final size at 1.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test
+    void sharedArrayListCheckThenActDetectsRaceUnsynchronized(@TempDir Path directory) throws Exception {
+        var unsync = BytecodeFixtures.compile(directory.resolve("ctaUnsync"), 17, """
+            import java.util.ArrayList;
+            import java.util.List;
+            @Model public class Fixture {
+                public final List<String> log = new ArrayList<>();
+                public Fixture() {}
+                @Actor(id = 0) public void first() { if (log.size() == 0) log.add("a"); }
+                @Actor(id = 1) public void second() { if (log.size() == 0) log.add("b"); }
+            }
+            """);
+        var unsyncProgram = BytecodeProgramLoader.load(unsync, "Fixture");
+        var unsyncResult = new BytecodeExplorer(unsyncProgram, BytecodeScheduler.Mode.BATCHED).explore(10000);
+        assertTrue(unsyncResult.traversalComplete());
+        boolean sawRaceSizeTwo = false;
+        for (var witness : unsyncResult.witnesses()) {
+            var ref = (BytecodeState.Ref) witness.state().fixtureField("log");
+            if (witness.state().heap.get(ref).elements.size() == 2) sawRaceSizeTwo = true;
+        }
+        assertTrue(sawRaceSizeTwo, "Expected unsynchronized check-then-act to produce a size-2 race witness");
+
+        var sync = BytecodeFixtures.compile(directory.resolve("ctaSync"), 17, """
+            import java.util.ArrayList;
+            import java.util.List;
+            @Model public class Fixture {
+                public final List<String> log = new ArrayList<>();
+                public final Object lock = new Object();
+                public Fixture() {}
+                @Actor(id = 0) public void first() { synchronized (lock) { if (log.size() == 0) log.add("a"); } }
+                @Actor(id = 1) public void second() { synchronized (lock) { if (log.size() == 0) log.add("b"); } }
+                @Check(when = Check.When.FINAL) public boolean onlyOne() { return log.size() == 1; }
+            }
+            """);
+        var syncProgram = BytecodeProgramLoader.load(sync, "Fixture");
+        var syncResult = new BytecodeExplorer(syncProgram, BytecodeScheduler.Mode.BATCHED).explore(10000);
+        assertTrue(syncResult.traversalComplete());
+        for (var witness : syncResult.witnesses()) {
+            assertEquals(BytecodeExplorer.Kind.COMPLETED, witness.outcome().kind());
+            var ref = (BytecodeState.Ref) witness.state().fixtureField("log");
+            assertEquals(1, witness.state().heap.get(ref).elements.size());
+        }
+    }
+
+    /** A crafted ArrayList subclass whose constructor skips super() fails with modeled
+     * IllegalStateException instead of throwing an uncaught host NullPointerException.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test
+    void uninitializedArrayListSubclassFailsWithModeledException(@TempDir Path directory) throws Exception {
+        var classes = BytecodeFixtures.compile(directory.resolve("uninitSub"), 17, """
+            import java.util.ArrayList;
+            class BadList extends ArrayList<String> {
+                BadList() { super(); }
+            }
+            @Model public class Fixture {
+                public int size;
+                public Fixture() {}
+                @Actor(id = 0) public void actor() {
+                    BadList b = new BadList();
+                    size = b.size();
+                }
+            }
+            """);
+        var file = classes.resolve("BadList.class");
+        var parser = java.lang.classfile.ClassFile.of();
+        byte[] rewritten = parser.transformClass(
+                parser.parse(java.nio.file.Files.readAllBytes(file)),
+                java.lang.classfile.ClassTransform.transformingMethodBodies(
+                        m -> m.methodName().equalsString("<init>"), (builder, element) -> {
+                            if (element instanceof java.lang.classfile.instruction.InvokeInstruction inv
+                                    && inv.opcode() == java.lang.classfile.Opcode.INVOKESPECIAL
+                                    && inv.owner().asInternalName().equals("java/util/ArrayList")) {
+                                builder.invokespecial(
+                                        java.lang.constant.ClassDesc.ofInternalName("java/lang/Object"),
+                                        "<init>",
+                                        java.lang.constant.MethodTypeDesc.ofDescriptor("()V"));
+                            } else {
+                                builder.with(element);
+                            }
+                        }));
+        java.nio.file.Files.write(file, rewritten);
+        var failure = assertThrows(BytecodeLoadException.class, () -> BytecodeProgramLoader.load(classes, "Fixture"));
+        assertEquals("MALFORMED", failure.category);
+    }
 }
