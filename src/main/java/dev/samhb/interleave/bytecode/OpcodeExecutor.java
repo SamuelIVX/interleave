@@ -359,11 +359,16 @@ final class OpcodeExecutor {
         } catch (Trap fault) {
             recordFault(state, execution, frame, fault);
         }
+        boolean collectionRefWrite = library != null
+                && BytecodeCollections.handles(library.method())
+                && (library.method().name().equals("add")
+                        || library.method().name().equals("set"));
         return new Result(
                 state,
                 execution.phase == Phase.RUNNING ? Kind.ADVANCED : Kind.PENDING,
                 execution.phase == Phase.RUNNING
                         && (intrinsic != null && intrinsic.method().name().equals("<init>")
+                                || collectionRefWrite
                                 || oldAtomic != null
                                         && !oldAtomic.equals(state.heap
                                                 .get(library.receiver())

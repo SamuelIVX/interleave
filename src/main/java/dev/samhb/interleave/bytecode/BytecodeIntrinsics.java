@@ -54,6 +54,7 @@ final class BytecodeIntrinsics {
                 BytecodeAtomics.handles(id)
                         || BytecodeWrappers.handles(id)
                         || BytecodeBuilders.handles(id)
+                        || BytecodeCollections.handles(id)
                         || BytecodeEnum.handles(id)
                         || id.owner().startsWith("[") && signature.equals("clone()Ljava/lang/Object;");
         };
@@ -68,6 +69,8 @@ final class BytecodeIntrinsics {
                 || id.name().equals("<init>")
                 || id.name().equals("concat")) return false;
         if (BytecodeBuilders.handles(id)) return id.name().equals("length");
+        if (BytecodeCollections.handles(id))
+            return id.name().equals("size") || id.name().equals("isEmpty");
         if (BytecodeAtomics.handles(id)) return id.name().equals("get");
         if (id.name().equals("valueOf"))
             return id.owner().equals("java/lang/Boolean") || id.descriptor().equals("(Z)Ljava/lang/String;");
@@ -150,6 +153,9 @@ final class BytecodeIntrinsics {
             }
         }
         var provisional = new Call(id, receiver, arguments, 2);
+        if (BytecodeCollections.handles(id)) {
+            additional = BytecodeCollections.additionalCost(state, provisional);
+        }
         if (BytecodeBuilders.handles(id) && !receiver.equals(NULL)) {
             try {
                 additional = id.name().equals("length") ? 1 : Math.max(1, BytecodeBuilders.length(state, provisional));
@@ -177,6 +183,7 @@ final class BytecodeIntrinsics {
         if (call.receiver() != null) OpcodeExecutor.object(state, call.receiver());
         if (BytecodeAtomics.handles(id)) return BytecodeAtomics.execute(state, call);
         if (BytecodeBuilders.handles(id)) return BytecodeBuilders.execute(program, state, execution, owner, call);
+        if (BytecodeCollections.handles(id)) return BytecodeCollections.execute(program, state, execution, owner, call);
         if (BytecodeEnum.handles(id)) return BytecodeEnum.execute(state, call);
         if (id.owner().startsWith("[")) {
             var source = state.heap.get(call.receiver());
