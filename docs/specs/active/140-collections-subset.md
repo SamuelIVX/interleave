@@ -14,8 +14,14 @@ Expand `interleave`'s bytecode admission profile to support a strictly bounded, 
   - `src/test/java/dev/samhb/interleave/bytecode/BytecodeCollectionsTest.java` (new)
   - `docs/guides/bytecode-authoring.md`
   - `docs/specs/active/140-collections-subset.md` (new)
+- Modifies (Stage 2 — `Map` / `HashMap`, current PR):
+  - `src/main/java/dev/samhb/interleave/bytecode/BytecodeCollections.java`
+  - `src/main/java/dev/samhb/interleave/bytecode/BytecodePlatform.java`
+  - `src/main/java/dev/samhb/interleave/bytecode/OpcodeExecutor.java`
+  - `src/test/java/dev/samhb/interleave/bytecode/BytecodeCollectionsTest.java`
+  - `docs/guides/bytecode-authoring.md`
+  - `docs/specs/active/140-collections-subset.md`
 - Future stages (separate PRs):
-  - Stage 2: `java.util.Map` / `HashMap` (bounded deterministic buckets/entries, explicit callback rules)
   - Stage 3: `java.util.Iterator` / `ArrayDeque` (with `modCount` / `ConcurrentModificationException`)
 - Off-limits:
   - Host-JVM execution of `java.util` methods (`ArrayList`, `HashMap`, etc.).
@@ -45,6 +51,11 @@ Expand `interleave`'s bytecode admission profile to support a strictly bounded, 
 4. WHEN a class calls `size()`, `isEmpty()`, or `clear()`, THE SYSTEM SHALL return the exact current element count, `size == 0`, or empty `ObjectValue.elements` respectively.
 5. WHEN a class calls any admitted method through a `java.util.List` interface reference pointing at a modeled `ArrayList`, THE SYSTEM SHALL dispatch to the exact `BytecodeCollections` intrinsic body.
 6. WHEN two actors concurrently access a shared `ArrayList`, THE SYSTEM SHALL preserve exact aliasing and sequentially consistent atomic intrinsic steps (exploring both insertion orderings on concurrent `add`, detecting compound check-then-act races such as `if (list.size() == 0) list.add(...)`, and keeping synchronized mutations consistent). Reference publication through `add` or `set` SHALL trigger sharedness refresh (`referencesChanged`).
+
+### Stage 2 — `Map` / `HashMap` (current PR)
+
+7. WHEN a class constructs `new HashMap<>()` or `new HashMap<>(int initialCapacity)`, THE SYSTEM SHALL allocate a modeled `HashMap` with empty interleaved `ObjectValue.elements`, rejecting negative capacity with `IllegalArgumentException` and `initialCapacity > maxArrayLength` with cutoff `"ARRAY_LENGTH"`.
+8. WHEN a class calls `put`, `get`, `containsKey`, `remove`, `clear`, `size`, `isEmpty`, `hashCode`, or `equals` through `HashMap` or `Map`, THE SYSTEM SHALL execute deterministically over interleaved `[k, v]` pairs in `ObjectValue.elements`, enforcing `maxArrayLength / 2` entries (`"ARRAY_LENGTH"`), charging `2` heap cells per new entry (`"HEAP_CELLS"`), setting `referencesChanged = true` on `put`, bounding nested `equals`/`hashCode` recursion and node visits (`EQUALITY_BUDGET` cutoff, never a catchable exception), and checking dispatched ownership so subclass overrides are not silently replaced by structural collection equality. Mutable keys mutated after insertion are not modeled with insertion-time bucket hashes in Stage 2.
 
 ## Failure Modes & Edge Cases
 

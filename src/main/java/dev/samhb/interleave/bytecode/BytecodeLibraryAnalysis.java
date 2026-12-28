@@ -500,6 +500,12 @@ final class BytecodeLibraryAnalysis {
             }
         } else {
             var resolved = program.hierarchy.method(owner, name, descriptor);
+            if (BytecodeCollections.handles(resolved)
+                    && (name.equals("add") || name.equals("set") || name.equals("put"))) {
+                for (var arg : args) {
+                    if (escaped.addAll(arg.origins())) changed = true;
+                }
+            }
             if (resolved.owner().equals("java/util/concurrent/atomic/AtomicReference")) {
                 var slot = BytecodeAtomics.payload(resolved.owner());
                 if (name.equals("get")) result = join(result, fields.getOrDefault(slot, ONE), budget);
