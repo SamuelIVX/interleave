@@ -55,6 +55,31 @@ final class BytecodeCollections {
             "equals(Ljava/lang/Object;)Z");
     /** Constructors admitted on {@code java/util/HashMap}. */
     private static final Set<String> HASH_MAP_CTORS = Set.of("<init>()V", "<init>(I)V");
+    /** Non-constructor operations admitted on {@code java/util/ArrayDeque} and {@code Deque}/{@code Queue}. */
+    private static final Set<String> DEQUE_OPS = Set.of(
+            "size()I",
+            "isEmpty()Z",
+            "clear()V",
+            "addFirst(Ljava/lang/Object;)V",
+            "addLast(Ljava/lang/Object;)V",
+            "offer(Ljava/lang/Object;)Z",
+            "offerFirst(Ljava/lang/Object;)Z",
+            "offerLast(Ljava/lang/Object;)Z",
+            "removeFirst()Ljava/lang/Object;",
+            "removeLast()Ljava/lang/Object;",
+            "poll()Ljava/lang/Object;",
+            "pollFirst()Ljava/lang/Object;",
+            "pollLast()Ljava/lang/Object;",
+            "peek()Ljava/lang/Object;",
+            "peekFirst()Ljava/lang/Object;",
+            "peekLast()Ljava/lang/Object;",
+            "push(Ljava/lang/Object;)V",
+            "pop()Ljava/lang/Object;");
+    /** Constructors admitted on {@code java/util/ArrayDeque}. */
+    private static final Set<String> ARRAY_DEQUE_CTORS = Set.of("<init>()V", "<init>(I)V");
+    /** Mutating operations that can publish a new reference into shared collection storage. */
+    private static final Set<String> REF_WRITE_OPS =
+            Set.of("add", "set", "put", "addFirst", "addLast", "offer", "offerFirst", "offerLast", "push");
 
     /** Prevents instantiation of this static intrinsic module. */
     private BytecodeCollections() {}
@@ -79,7 +104,26 @@ final class BytecodeCollections {
         if (id.owner().equals("java/util/AbstractMap")) {
             return sig.equals("hashCode()I") || sig.equals("equals(Ljava/lang/Object;)Z");
         }
-        return id.owner().equals("java/util/Map") && MAP_OPS.contains(sig);
+        if (id.owner().equals("java/util/Map")) return MAP_OPS.contains(sig);
+        if (id.owner().equals("java/util/ArrayDeque")) {
+            return ARRAY_DEQUE_CTORS.contains(sig) || DEQUE_OPS.contains(sig);
+        }
+        if (id.owner().equals("java/util/Collection")) {
+            return sig.equals("size()I") || sig.equals("isEmpty()Z") || sig.equals("clear()V");
+        }
+        return (id.owner().equals("java/util/Deque") || id.owner().equals("java/util/Queue"))
+                && DEQUE_OPS.contains(sig);
+    }
+
+    /**
+     * Tests whether {@code id} can publish a reference argument into shared collection storage.
+     *
+     * @param id admitted collection method identity
+     * @return {@code true} for {@code add}, {@code set}, {@code put}, {@code addFirst}, {@code addLast},
+     *     {@code offer}, {@code offerFirst}, {@code offerLast}, or {@code push}
+     */
+    static boolean isMutatingRefWrite(BytecodeMethod.Id id) {
+        return id != null && REF_WRITE_OPS.contains(id.name());
     }
 
     /**
@@ -157,7 +201,7 @@ final class BytecodeCollections {
         if (name.equals("<init>")) {
             if (id.descriptor().equals("(I)V")) {
                 int initialCapacity = ((Int) args.getFirst()).value();
-                if (initialCapacity < 0) {
+                if (initialCapacity < 0 && !isDeque(id.owner())) {
                     throw new OpcodeExecutor.Trap("java/lang/IllegalArgumentException", null);
                 }
                 if (initialCapacity > program.limits.maxArrayLength()) {
@@ -182,6 +226,9 @@ final class BytecodeCollections {
         }
         if (isMap(id.owner())) {
             return executeMap(program, state, execution, owner, call, elements);
+        }
+        if (isDeque(id.owner()) || id.owner().equals("java/util/Collection")) {
+            return executeDeque(program, state, execution, owner, call, elements);
         }
         return switch (name) {
             case "size" -> new Int(elements.size());
@@ -272,6 +319,114 @@ final class BytecodeCollections {
                 yield indexed ? null : new Int(1);
             }
             default -> throw new IllegalStateException("Unexpected collection intrinsic: " + id);
+        };
+    }
+
+    /** Delegated {@code ArrayDeque} methods whose subclass overrides would be bypassed by alias intrinsics. */
+    private static final Set<String> DEQUE_DELEGATES = Set.of(
+            "addFirst(Ljava/lang/Object;)V",
+            "addLast(Ljava/lang/Object;)V",
+            "offerFirst(Ljava/lang/Object;)Z",
+            "offerLast(Ljava/lang/Object;)Z",
+            "removeFirst()Ljava/lang/Object;",
+            "pollFirst()Ljava/lang/Object;",
+            "peekFirst()Ljava/lang/Object;");
+
+    /**
+     * Rejects {@code ArrayDeque} subclasses that override delegated target methods (such as
+     * {@code addFirst} called by {@code push}) because alias intrinsics execute directly.
+     *
+     * @param type application class model
+     * @param hierarchy closed hierarchy metadata
+     * @throws BytecodeLoadException with {@code UNSUPPORTED} when a delegated method is overridden
+     */
+    static void validateArrayDequeSubclass(java.lang.classfile.ClassModel type, BytecodeHierarchy hierarchy) {
+        String name = type.thisClass().asInternalName();
+        if (name.equals("java/util/ArrayDeque") || !hierarchy.assignable(name, "java/util/ArrayDeque")) return;
+        for (var method : type.methods()) {
+            String sig = method.methodName().stringValue() + method.methodType().stringValue();
+            if (DEQUE_DELEGATES.contains(sig)) {
+                throw BytecodeLoader.problem(
+                        "UNSUPPORTED",
+                        "Unsupported platform operation " + name + "." + sig + " (overrides ArrayDeque delegate)",
+                        null);
+            }
+        }
+    }
+
+    /** Tests whether an owner type belongs to the admitted {@code ArrayDeque}/{@code Deque}/{@code Queue} family. */
+    private static boolean isDeque(String owner) {
+        return owner.equals("java/util/ArrayDeque")
+                || owner.equals("java/util/Deque")
+                || owner.equals("java/util/Queue");
+    }
+
+    /**
+     * Executes one admitted {@code ArrayDeque}/{@code Deque}/{@code Queue} (or {@code Collection}
+     * {@code size}/{@code isEmpty}/{@code clear}) operation directly over {@code elements}, which aliases
+     * modeled collection storage. {@code owner} selects the charged allocator namespace ({@code SETUP} or
+     * actor); cutoffs ({@code ARRAY_LENGTH}/{@code HEAP_CELLS}) update {@code execution} without mutating
+     * {@code elements}. Rejects {@code null} elements with modeled {@code NullPointerException} and empty
+     * {@code removeFirst}/{@code removeLast}/{@code pop} with modeled {@code NoSuchElementException}.
+     * Distinguishes modeled {@link BytecodeState#NULL} (empty {@code poll*}/{@code peek*}) from Java
+     * {@code null} ({@code void} returns and cutoffs).
+     */
+    private static Value executeDeque(
+            BytecodeProgram program,
+            BytecodeState state,
+            Execution execution,
+            int owner,
+            BytecodeIntrinsics.Call call,
+            java.util.List<Value> elements) {
+        var id = call.method();
+        var args = call.arguments();
+        var frame = execution.frames.getLast();
+        String name = id.name();
+        return switch (name) {
+            case "size" -> new Int(elements.size());
+            case "isEmpty" -> new Int(elements.isEmpty() ? 1 : 0);
+            case "clear" -> {
+                elements.clear();
+                yield null;
+            }
+            case "peek", "peekFirst" -> elements.isEmpty() ? NULL : elements.getFirst();
+            case "peekLast" -> elements.isEmpty() ? NULL : elements.getLast();
+            case "poll", "pollFirst" -> elements.isEmpty() ? NULL : elements.removeFirst();
+            case "pollLast" -> elements.isEmpty() ? NULL : elements.removeLast();
+            case "removeFirst", "pop" -> {
+                if (elements.isEmpty()) throw new OpcodeExecutor.Trap("java/util/NoSuchElementException", null);
+                yield elements.removeFirst();
+            }
+            case "removeLast" -> {
+                if (elements.isEmpty()) throw new OpcodeExecutor.Trap("java/util/NoSuchElementException", null);
+                yield elements.removeLast();
+            }
+            case "addFirst", "push", "addLast", "offer", "offerFirst", "offerLast" -> {
+                Value element = args.getFirst();
+                if (element.equals(NULL)) throw new OpcodeExecutor.Trap("java/lang/NullPointerException", null);
+                if (elements.size() >= program.limits.maxArrayLength()) {
+                    OpcodeExecutor.cutoff(
+                            execution,
+                            frame,
+                            owner,
+                            "ARRAY_LENGTH",
+                            program.limits.maxArrayLength(),
+                            elements.size() + 1,
+                            program.limits.maxArrayLength());
+                    yield null;
+                }
+                int cellLimit = owner == SETUP ? program.limits.setupHeapCells() : program.limits.actorHeapCells();
+                if (execution.cells >= cellLimit) {
+                    OpcodeExecutor.cutoff(execution, frame, owner, "HEAP_CELLS", cellLimit, 1, 0);
+                    yield null;
+                }
+                execution.cells++;
+                boolean front = name.equals("addFirst") || name.equals("push") || name.equals("offerFirst");
+                if (front) elements.addFirst(element);
+                else elements.addLast(element);
+                yield name.startsWith("offer") ? new Int(1) : null;
+            }
+            default -> throw new IllegalStateException("Unexpected deque intrinsic: " + id);
         };
     }
 

@@ -698,4 +698,162 @@ class BytecodeCollectionsTest {
                 new BytecodeState.Int(2),
                 BytecodeFixtures.run(program, program.initialState(), 0).fixtureField("size"));
     }
+
+    /** ArrayDeque, Deque, and Queue operations match the JVM oracle for FIFO, LIFO, null rejection,
+     * and empty-deque exceptions.
+     * @param directory compiler/oracle workspace
+     * @throws Exception for fixture or JVM failures */
+    @Test
+    void arrayDequeOperationsAndExceptionsMatchJvm(@TempDir Path directory) throws Exception {
+        var work = directory.resolve("dequeOps");
+        var classes = BytecodeFixtures.compile(work, 17, """
+            import java.util.ArrayDeque;
+            import java.util.Deque;
+            import java.util.NoSuchElementException;
+            import java.util.Queue;
+            @Model public class Fixture {
+                public String summary;
+                public int caught;
+                public boolean emptyAfterClear;
+                public Fixture() {}
+                @Actor(id = 0) public void actor() {
+                    ArrayDeque<String> neg = new ArrayDeque<>(-1);
+                    neg.addLast("neg");
+                    String negVal = neg.pollFirst();
+                    ArrayDeque<String> raw = new ArrayDeque<>(4);
+                    Queue<String> q = raw;
+                    Deque<String> d = raw;
+                    boolean o1 = q.offer("b");
+                    boolean o2 = d.offerFirst("a");
+                    boolean o3 = d.offerLast("c");
+                    d.push("top");
+                    String p = d.pop();
+                    String pf = d.peekFirst();
+                    String pl = d.peekLast();
+                    String rl = d.removeLast();
+                    String rf = q.poll();
+                    String last = d.pollLast();
+                    String emptyPoll = q.poll();
+                    try { d.offerFirst(null); } catch (NullPointerException ex) { caught |= 1; }
+                    try { d.removeFirst(); } catch (NoSuchElementException ex) { caught |= 2; }
+                    try { d.removeLast(); } catch (NoSuchElementException ex) { caught |= 4; }
+                    try { d.pop(); } catch (NoSuchElementException ex) { caught |= 8; }
+                    d.offer("keep");
+                    int beforeClear = d.size();
+                    raw.clear();
+                    emptyAfterClear = d.isEmpty() && d.size() == 0;
+                    summary = negVal + ":" + o1 + ":" + o2 + ":" + o3 + ":" + p + ":" + pf + ":" + pl + ":"
+                            + rl + ":" + rf + ":" + last + ":" + emptyPoll + ":" + beforeClear;
+                }
+            }
+            """);
+        assertEquals(
+                "neg:true:true:true:top:a:c:c:a:b:null:1|15|true",
+                BytecodeFixtures.oracle(
+                        work,
+                        classes,
+                        "Fixture f = new Fixture(); f.actor(); System.out.print(f.summary + \"|\" + f.caught"
+                                + " + \"|\" + f.emptyAfterClear);"));
+        var program = BytecodeProgramLoader.load(classes, "Fixture");
+        var state = BytecodeFixtures.run(program, program.initialState(), 0);
+        assertEquals("neg:true:true:true:top:a:c:c:a:b:null:1", BytecodeStrings.text(state, (BytecodeState.Ref)
+                state.fixtureField("summary")));
+        assertEquals(new BytecodeState.Int(15), state.fixtureField("caught"));
+        assertEquals(new BytecodeState.Int(1), state.fixtureField("emptyAfterClear"));
+    }
+
+    /** ArrayDeque enforces ARRAY_LENGTH/HEAP_CELLS cutoffs, marks pushed references shared,
+     * rejects escaping StringBuilders, and rejects unsupported methods fail-closed.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test
+    void arrayDequeLimitsPublicationEscapeAndUnsupported(@TempDir Path directory) throws Exception {
+        var limitClasses = BytecodeFixtures.compile(directory.resolve("dqLimit"), 17, """
+            import java.util.ArrayDeque;
+            @Model public class Fixture {
+                public final ArrayDeque<String> q = new ArrayDeque<>();
+                public Fixture() {}
+                @Actor(id = 0) public void actor() {
+                    q.offer("a");
+                    q.offer("b");
+                }
+            }
+            """);
+        var lenProgram = BytecodeLoader.load(
+                limitClasses, "Fixture", limitsWith(1, BytecodeLimits.defaults().actorHeapCells()));
+        var lenState = BytecodeFixtures.run(lenProgram, lenProgram.initialState(), 0);
+        assertEquals(BytecodeState.Phase.CUTOFF, lenState.executions.get(0).phase);
+        assertEquals("ARRAY_LENGTH", lenState.executions.get(0).cutoff.reason());
+
+        var cellProgram = BytecodeLoader.load(
+                limitClasses, "Fixture", limitsWith(BytecodeLimits.defaults().maxArrayLength(), 1));
+        var cellState = BytecodeFixtures.run(cellProgram, cellProgram.initialState(), 0);
+        assertEquals(BytecodeState.Phase.CUTOFF, cellState.executions.get(0).phase);
+        assertEquals("HEAP_CELLS", cellState.executions.get(0).cutoff.reason());
+
+        var pubClasses = BytecodeFixtures.compile(directory.resolve("dqPub"), 17, """
+            import java.util.ArrayDeque;
+            class Box { public int value; Box(int value) { this.value = value; } }
+            @Model public class Fixture {
+                public final ArrayDeque<Box> q = new ArrayDeque<>();
+                public Fixture() {}
+                @Actor(id = 0) public void actor() { q.offer(new Box(99)); }
+            }
+            """);
+        var pubProgram = BytecodeProgramLoader.load(pubClasses, "Fixture");
+        var result = new BytecodeExplorer(pubProgram, BytecodeScheduler.Mode.BATCHED).explore(10000);
+        assertTrue(result.traversalComplete());
+        var terminal = result.witnesses().getFirst().state();
+        var qRef = (BytecodeState.Ref) terminal.fixtureField("q");
+        var boxRef = (BytecodeState.Ref) terminal.heap.get(qRef).elements.getFirst();
+        assertTrue(terminal.heap.get(boxRef).shared, "Published Box in ArrayDeque must be shared");
+
+        var escapeClasses = BytecodeFixtures.compile(directory.resolve("dqEscape"), 17, """
+            import java.util.ArrayDeque;
+            import java.util.Deque;
+            @Model public class Fixture {
+                public final Deque<Object> shared = new ArrayDeque<>();
+                public Fixture() {}
+                @Actor(id = 0) public void first() { shared.push(new StringBuilder()); }
+                @Actor(id = 1) public void second() {
+                    Object o = shared.poll();
+                    if (o instanceof StringBuilder b) b.append("x");
+                }
+            }
+            """);
+        assertEquals(
+                "UNSUPPORTED",
+                assertThrows(BytecodeLoadException.class, () -> BytecodeProgramLoader.load(escapeClasses, "Fixture"))
+                        .category);
+
+        var unsupClasses = BytecodeFixtures.compile(directory.resolve("dqUnsup"), 17, """
+            import java.util.ArrayDeque;
+            @Model public class Fixture {
+                public Fixture() {}
+                @Actor(id = 0) public void actor() { new ArrayDeque<>().iterator(); }
+            }
+            """);
+        assertEquals(
+                "UNSUPPORTED",
+                assertThrows(BytecodeLoadException.class, () -> BytecodeProgramLoader.load(unsupClasses, "Fixture"))
+                        .category);
+
+        var delegateOverride = BytecodeFixtures.compile(directory.resolve("dqOvr"), 17, """
+            import java.util.ArrayDeque;
+            class CustomDeque extends ArrayDeque<Object> {
+                @Override public void addFirst(Object e) { super.addFirst("override"); }
+            }
+            @Model public class Fixture {
+                public Fixture() {}
+                @Actor(id = 0) public void actor() {
+                    CustomDeque d = new CustomDeque();
+                    d.push("original");
+                }
+            }
+            """);
+        assertEquals(
+                "UNSUPPORTED",
+                assertThrows(BytecodeLoadException.class, () -> BytecodeProgramLoader.load(delegateOverride, "Fixture"))
+                        .category);
+    }
 }

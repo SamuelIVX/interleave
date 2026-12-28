@@ -242,6 +242,9 @@ final class BytecodeLoader {
         } while (!pending.isEmpty());
         BytecodeClinit.validateAll(methods, classes, fields, limits);
         validateHierarchy();
+        for (ClassModel type : classes.values()) {
+            BytecodeCollections.validateArrayDequeSubclass(type, hierarchy());
+        }
         // Parsing is not verification. Never let the default reflection resolver participate.
         var verifier = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(this::hierarchy));
         for (ClassModel type : classes.values()) {

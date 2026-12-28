@@ -500,8 +500,7 @@ final class BytecodeLibraryAnalysis {
             }
         } else {
             var resolved = program.hierarchy.method(owner, name, descriptor);
-            if (BytecodeCollections.handles(resolved)
-                    && (name.equals("add") || name.equals("set") || name.equals("put"))) {
+            if (BytecodeCollections.handles(resolved) && BytecodeCollections.isMutatingRefWrite(resolved)) {
                 for (var arg : args) {
                     if (escaped.addAll(arg.origins())) changed = true;
                 }
