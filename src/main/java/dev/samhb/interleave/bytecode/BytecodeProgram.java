@@ -83,6 +83,8 @@ public final class BytecodeProgram {
     final Set<BytecodeMethod.Id> intrinsics;
     /** Sorted deterministic literal identities in the constant namespace. */
     final Map<String, BytecodeState.Ref> strings;
+    /** Synthesized lambda closure definitions keyed by callsite location. */
+    final Map<BytecodeLocation, BytecodeLambda.Site> lambdaSites;
 
     /**
      * Freezes metadata and the optional construction-time snapshot.
@@ -110,9 +112,41 @@ public final class BytecodeProgram {
             BytecodeState setup,
             BytecodeHierarchy hierarchy,
             Set<BytecodeMethod.Id> intrinsics) {
+        this(model, methods, fields, actors, checks, classes, limits, digest, setup, hierarchy, intrinsics, Map.of());
+    }
+
+    /**
+     * Freezes metadata, synthesized lambda sites, and the optional construction-time snapshot.
+     * @param model selected internal name
+     * @param methods validated reachable methods
+     * @param fields validated declarations
+     * @param actors dense actor entries
+     * @param checks ordered observer entries
+     * @param classes sorted application names
+     * @param limits immutable resource profile
+     * @param digest exact artifact digest
+     * @param intrinsics exact admitted trusted targets from closed dispatch validation
+     * @param hierarchy frozen metadata-only resolution
+     * @param setup interpreted setup snapshot, null only during private loading
+     * @param lambdaSites synthesized lambda closure sites keyed by callsite location
+     */
+    BytecodeProgram(
+            String model,
+            Map<BytecodeMethod.Id, BytecodeMethod> methods,
+            Map<FieldId, Field> fields,
+            List<BytecodeMethod.Id> actors,
+            List<Check> checks,
+            List<String> classes,
+            BytecodeLimits limits,
+            String digest,
+            BytecodeState setup,
+            BytecodeHierarchy hierarchy,
+            Set<BytecodeMethod.Id> intrinsics,
+            Map<BytecodeLocation, BytecodeLambda.Site> lambdaSites) {
         this.hierarchy = hierarchy;
         this.intrinsics = Set.copyOf(intrinsics);
         this.strings = BytecodeStrings.identities(methods, fields, this.intrinsics);
+        this.lambdaSites = Map.copyOf(lambdaSites);
         this.model = model;
         this.methods = Map.copyOf(methods);
         this.fields = Map.copyOf(fields);

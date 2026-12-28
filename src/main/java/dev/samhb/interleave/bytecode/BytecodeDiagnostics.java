@@ -31,6 +31,11 @@ public final class BytecodeDiagnostics {
                     "Unsupported SwitchBootstraps.typeSwitch label",
                     "Use Class, String, or Integer case labels in pattern switches; enum or custom dynamic constant labels are rejected."),
             new Entry(
+                    "BC-UNSUPPORTED-LAMBDA",
+                    "UNSUPPORTED",
+                    "Unsupported LambdaMetafactory recipe",
+                    "Use standard non-adapted LambdaMetafactory.metafactory lambdas or method references (no altMetafactory, constructor refs, or boxing adaptation)."),
+            new Entry(
                     "BC-UNSUPPORTED-CONCAT-OPERAND",
                     "UNSUPPORTED",
                     "Concat accepts only primitive/String operands",

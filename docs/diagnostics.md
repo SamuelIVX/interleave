@@ -8,7 +8,8 @@ Stable codes and actionable remedies for `UNSUPPORTED` and `LIMIT` diagnostics t
 
 | Code | Trigger | Remedy |
 |---|---|---|
-| `BC-UNSUPPORTED-INVOKEDYNAMIC` | Lambda or non-concat/non-`typeSwitch` `invokedynamic` bootstrap | Replace lambdas or custom bootstraps with named methods or classes. |
+| `BC-UNSUPPORTED-INVOKEDYNAMIC` | `invokedynamic` bootstrap other than concat, `typeSwitch`, or `LambdaMetafactory.metafactory` | Replace custom bootstraps with named methods or classes. |
+| `BC-UNSUPPORTED-LAMBDA` | Unsupported `LambdaMetafactory` recipe | Use standard non-adapted `LambdaMetafactory.metafactory` lambdas or method references (no `altMetafactory`, constructor refs, or boxing adaptation). |
 | `BC-UNSUPPORTED-TYPE-SWITCH-LABEL` | Unsupported `SwitchBootstraps.typeSwitch` case label | Use `Class`, `String`, or `Integer` case labels in pattern switches; enum or custom dynamic constant labels are rejected. |
 | `BC-UNSUPPORTED-CONCAT-OPERAND` | Non-primitive/non-String operand in concat recipe | Convert operands to `String` or primitive values before concatenation. |
 | `BC-UNSUPPORTED-CONCAT-SLOTS` | Concat recipe exceeds 200 JVM parameter slots | Split the concatenation into smaller expressions or actor-local `StringBuilder` appends. |
@@ -30,7 +31,7 @@ Stable codes and actionable remedies for `UNSUPPORTED` and `LIMIT` diagnostics t
 | `BC-UNSUPPORTED-IMPLICIT-MESSAGE` | Possible `getMessage()` call on an implicit VM fault | Catch a statically typed application exception or avoid calling `getMessage()` on implicit VM faults. |
 | `BC-UNSUPPORTED-BUILDER-ESCAPE` | `StringBuilder` cannot be proven actor/setup-local | Keep `StringBuilder` instances actor-local and publish only the immutable `String` result. |
 | `BC-UNSUPPORTED-CLONE-SHARED` | Array `clone()` source may be concurrently mutated | Clone only actor-exclusive or read-only-after-setup arrays, or copy elements explicitly. |
-| `BC-UNSUPPORTED-OPCODE` | Unsupported reachable JVM opcode | Rewrite using supported Java 17–26 constructs (avoid lambdas/`invokedynamic` outside concat and `SwitchBootstraps.typeSwitch`). |
+| `BC-UNSUPPORTED-OPCODE` | Unsupported reachable JVM opcode | Rewrite using supported Java 17–26 constructs (avoid custom `invokedynamic` outside concat, `SwitchBootstraps.typeSwitch`, and `LambdaMetafactory.metafactory`). |
 | `BC-UNSUPPORTED-CLEANUP-ENTRY` | Normal control-flow entry into cleanup handler | Compile standard `try`/`finally` or `synchronized` blocks with `javac`. |
 | `BC-UNSUPPORTED-MONITOR-SLOT` | Monitor entry lacks compiler lock-slot wiring | Use `synchronized` blocks or methods emitted by `javac`. |
 | `BC-UNSUPPORTED-MONITOR-BRANCH` | Branch bypasses compiler monitor wiring | Use structured `synchronized` blocks emitted by `javac` without jumping across lock boundaries. |

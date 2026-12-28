@@ -7,7 +7,7 @@ Expand `interleave`'s bytecode admission profile (`BYTECODE-SC-7`+) to cover the
 ## Scope
 
 - Package / Module: `interleave` / `src/main/java/dev/samhb/interleave/bytecode/`
-- Modifies (Stage 1 — `assert` statements, this PR):
+- Modifies (Stage 1 — `assert` statements, merged in PR #213):
   - `src/main/java/dev/samhb/interleave/bytecode/BytecodePlatform.java`
   - `src/main/java/dev/samhb/interleave/bytecode/BytecodeClinit.java`
   - `src/test/java/dev/samhb/interleave/bytecode/BytecodeClinitTest.java`
@@ -18,8 +18,8 @@ Expand `interleave`'s bytecode admission profile (`BYTECODE-SC-7`+) to cover the
 - Modifies (future stages — separate PRs):
 - Stage 2 (Simple enums — merged in PR #215): `BytecodeEnum`, `BytecodeLoader`, `BytecodePlatform`, `BytecodeClinit`, `BytecodeIntrinsics`, `BytecodeEnumTest`
 - Stage 3 (Records — merged in PR #216): `BytecodePlatform`, `BytecodeInput`, `BytecodeIntrinsics`, `BytecodeRecordTest`, `BytecodeCompilerMatrixTest`, `BytecodeAnnotationInputTest`
-- Stage 4a (Pattern switch `SwitchBootstraps.typeSwitch` — current PR): `BytecodeTypeSwitch`, `BytecodeLoader`, `BytecodeAccessVerifier`, `OpcodeExecutor`, `BytecodeTypeSwitchTest`
-- Stage 4b (Lambdas `LambdaMetafactory` — future PR): `BytecodeLambda`/bootstrap registry, `BytecodeLoader`, `OpcodeExecutor`
+- Stage 4a (Pattern switch `SwitchBootstraps.typeSwitch` — merged in PR #217): `BytecodeTypeSwitch`, `BytecodeLoader`, `BytecodeAccessVerifier`, `OpcodeExecutor`, `BytecodeTypeSwitchTest`
+- Stage 4b (Lambdas `LambdaMetafactory.metafactory` — current PR): `BytecodeLambda`, `BytecodeLoader`, `BytecodeProgram`, `OpcodeExecutor`, `BytecodeLambdaTest`
 - Off-limits:
   - Host-JVM execution of target classes (`Class.forName`, reflection, `desiredAssertionStatus()` calls on host JVM).
   - `BytecodeLimits` public schema and `LibraryWorkBudget` pinned descriptors (`BytecodeLibraryAnalysis.validate`/`merge`).
@@ -41,7 +41,7 @@ Expand `interleave`'s bytecode admission profile (`BYTECODE-SC-7`+) to cover the
 
 ## Requirements
 
-### Stage 1 — `assert` statements (this PR)
+### Stage 1 — `assert` statements (merged in PR #213)
 
 1. WHEN a class declares a synthetic `static final boolean $assertionsDisabled` field initialized by the exact `javac` 7-instruction assertion-status `<clinit>` prefix (`LDC <own Class>`, `INVOKEVIRTUAL java/lang/Class.desiredAssertionStatus()Z`, `IFNE L1`, `ICONST_1`, `GOTO L2`, `L1: ICONST_0`, `L2: PUTSTATIC <own>.$assertionsDisabled:Z`), THE SYSTEM SHALL admit that prefix and initialize `$assertionsDisabled` to `0` (`false`, i.e., assertions enabled) without executing `Class.desiredAssertionStatus()` on the host JVM.
 2. WHEN an admitted assertion-status prefix is followed by `RETURN` or by Spec 137 straight-line `<clinit>` instructions, THE SYSTEM SHALL validate and execute the remaining instructions normally under `BytecodeState.SETUP` budgets.
@@ -56,13 +56,13 @@ Expand `interleave`'s bytecode admission profile (`BYTECODE-SC-7`+) to cover the
 
 6. WHEN a `record` class uses only admitted field types and constructors, THE SYSTEM SHALL admit the `Record` attribute and compiler-generated component accessors, with `ObjectMethods.bootstrap` explicitly modeled or rejected fail-closed.
 
-### Stage 4a — Pattern switch `SwitchBootstraps.typeSwitch` (current PR)
+### Stage 4a — Pattern switch `SwitchBootstraps.typeSwitch` (merged in PR #217)
 
 7. WHEN a class uses `SwitchBootstraps.typeSwitch` with `Class`, `String`, or `Integer` labels (including `case null` and guarded `restartIndex` resumption), THE SYSTEM SHALL admit and evaluate it without host-JVM bootstrap linkage, failing closed on unsupported labels and `MatchException`-backed forms (record deconstruction, exhaustive sealed switches without explicit `default`).
 
-### Stage 4b — Lambdas `LambdaMetafactory` (future PR)
+### Stage 4b — Lambdas `LambdaMetafactory.metafactory` (current PR)
 
-8. WHEN a class uses non-capturing or bounded-capture `LambdaMetafactory`, THE SYSTEM SHALL admit only exact verified bootstrap recipes with interpreted target execution and fail closed on unknown bootstraps.
+8. WHEN a class uses non-adapted `LambdaMetafactory.metafactory` (`samMethodType == instantiatedMethodType`) with `STATIC`, `VIRTUAL`, `SPECIAL`, or `INTERFACE_VIRTUAL` target handles, THE SYSTEM SHALL synthesize a closed verifiable closure class implementing the functional interface, allocate its captures on the modeled heap, and interpret calls without host-JVM linkage. `altMetafactory`, constructor refs, and boxing/generic adaptation reject fail-closed with `UNSUPPORTED`.
 
 ## Failure Modes & Edge Cases
 
@@ -73,10 +73,10 @@ Expand `interleave`'s bytecode admission profile (`BYTECODE-SC-7`+) to cover the
 
 ## Acceptance Criteria
 
-- Stage 1:
-  - `BytecodePlatform.ADMITTED` includes `"java/lang/AssertionError"`.
-  - `BytecodeClinitTest` verifies: (a) `assert cond;` passes when true, (b) `assert cond;` throws modeled `java/lang/AssertionError` when false, (c) `assert` combined with `static final Object LOCK = new Object();` works, and (d) malformed/spoofed `$assertionsDisabled` `<clinit>` rejects with `BC-UNSUPPORTED-CLINIT`.
-  - `spotlessCheck`, strict `javadoc`, `BytecodeDiagnosticsTest`, and the `bytecode.*` suite pass on JDK 26.
+- Stage 4b:
+  - `BytecodeLambda.isLambdaMetafactory` / `validate` / `synthesize` / `allocate` enforce exact non-adapted `LambdaMetafactory.metafactory` recipes, `MAX_CLASSES`, `PURITY` in `@Check`, and original-caller access verification on `implMethod`.
+  - `BytecodeLambdaTest` verifies non-capturing & capturing lambdas (`17`/`21`/`26` vs JVM oracle), wide `long` + `String` captures, concurrent instance-capturing private lambdas across 2 actors, static/bound method references, fail-closed `UNSUPPORTED` for constructor refs & generic/adapted signatures, and `PURITY` rejection in `@Check`.
+  - `spotlessCheck`, strict `javadoc`, `BytecodeDiagnosticsTest`, and the `bytecode.*` targeted suite pass on JDK 26.
 
 ## Refactor Baseline & Rollback
 
