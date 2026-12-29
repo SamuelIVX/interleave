@@ -125,10 +125,12 @@ final class BytecodeDporAnalysis {
                 .anyMatch(id -> id.owner().equals("java/util/concurrent/atomic/AtomicReference")))
             return new Decision(program, "UNSUMMARIZED_ATOMIC_EFFECTS", summaries, true);
         var fixtureFields = program.initialState().heap.get(FIXTURE).fields;
-        if (fixtureFields.entrySet().stream()
-                .anyMatch(e -> SCALAR_ATOMIC_DESCRIPTORS.contains(e.getKey().descriptor())
-                        && e.getValue().equals(NULL)))
-            return new Decision(program, "UNSUMMARIZED_ATOMIC_EFFECTS", summaries, true);
+        var seenAtomics = new HashSet<Ref>();
+        for (var entry : fixtureFields.entrySet()) {
+            if (!SCALAR_ATOMIC_DESCRIPTORS.contains(entry.getKey().descriptor())) continue;
+            if (entry.getValue().equals(NULL) || !(entry.getValue() instanceof Ref ref) || !seenAtomics.add(ref))
+                return new Decision(program, "UNSUMMARIZED_ATOMIC_EFFECTS", summaries, true);
+        }
         boolean observeAll = program.checks.stream().anyMatch(BytecodeProgram.Check::always);
         try {
             var constructor = new BytecodeMethod.Id(program.model, "<init>", "()V");
@@ -169,7 +171,10 @@ final class BytecodeDporAnalysis {
                 throw unsupported("RESOURCE_BOUND_UNPROVEN:SETUP_STORAGE", constructor);
             return new Decision(program, null, summaries, observeAll);
         } catch (Unproved unknown) {
-            return new Decision(program, unknown.getMessage(), summaries, observeAll);
+            String reason = unknown.getMessage().startsWith("UNSUMMARIZED_ATOMIC_EFFECTS:")
+                    ? "UNSUMMARIZED_ATOMIC_EFFECTS"
+                    : unknown.getMessage();
+            return new Decision(program, reason, summaries, observeAll);
         }
     }
 
@@ -288,6 +293,12 @@ final class BytecodeDporAnalysis {
                 if (load.typeKind() == TypeKind.REFERENCE && load.slot() == 0) stack.add(Slot.Kind.THIS);
                 else if (load.typeKind() == TypeKind.INT) stack.add(Slot.Kind.INT);
                 else throw unsupported("UNSUMMARIZED_REFERENCE_OR_PRIMITIVE", method.id);
+            } else if (instruction instanceof StoreInstruction store
+                    && store.typeKind() == TypeKind.REFERENCE
+                    && store.slot() != 0
+                    && !stack.isEmpty()
+                    && stack.getLast() instanceof Slot.Atomic) {
+                throw unsupported("UNSUMMARIZED_ATOMIC_EFFECTS", method.id);
             } else if (instruction instanceof StoreInstruction store
                     && store.typeKind() == TypeKind.INT
                     && store.slot() != 0) pop(stack, Slot.Kind.INT, method);

@@ -73,7 +73,7 @@ Expand `BytecodeDporAnalysis` so acyclic models using `final` fixture fields of 
     - Push `Slot.INT` for `get` / `compareAndSet`.
   - Any other atomic receiver or method throws `unsupported("UNSUMMARIZED_ATOMIC_EFFECTS", method.id)`.
 
-## Current State
+## Pre-implementation baseline
 
 - `BytecodeDporAnalysis.java:112-113` currently rejects all programs matching `BytecodeAtomics::handles` with `"UNSUMMARIZED_ATOMIC_EFFECTS"`. `[verified]`
 - `BytecodeDporAnalysis.java:24-28` already represents per-BCI dependencies as `Access(BytecodeProgram.FieldId field, boolean write)`. `[verified]`

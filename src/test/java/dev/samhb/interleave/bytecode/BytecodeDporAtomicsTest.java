@@ -81,6 +81,11 @@ class BytecodeDporAtomicsTest {
         assertNull(dpor.bytecodeIdentity().fallbackReason());
         assertFalse(dpor.hasViolation());
         assertEquals(terminals(dfs), terminals(dpor));
+        var dporWinners = finalTriples(dpor);
+        var dfsWinners = finalTriples(dfs);
+        assertEquals(dfsWinners, dporWinners);
+        assertTrue(dporWinners.contains("1:0:1"), "Expected actor 0 CAS winner (1,0,1), got " + dporWinners);
+        assertTrue(dporWinners.contains("0:1:2"), "Expected actor 1 CAS winner (0,1,2), got " + dporWinners);
         for (var trace : dpor.completedTraces()) BytecodeRuntime.replay(program, TraceRecord.fromJson(trace.toJson()));
 
         var raceClasses = BytecodeFixtures.compile(directory.resolve("conflictRace"), 26, """
@@ -123,6 +128,22 @@ class BytecodeDporAtomicsTest {
                     public Fixture() {}
                     @Actor(id = 0) public void t0() { a.set(1); }
                 }
+                """, """
+                import java.util.concurrent.atomic.AtomicInteger;
+                @Model public class Fixture {
+                    public final AtomicInteger a = new AtomicInteger(0);
+                    public final AtomicInteger b = a;
+                    public Fixture() {}
+                    @Actor(id = 0) public void t0() { a.set(1); }
+                    @Actor(id = 1) public void t1() { b.set(2); }
+                }
+                """, """
+                import java.util.concurrent.atomic.AtomicInteger;
+                @Model public class Fixture {
+                    public final AtomicInteger a = new AtomicInteger(0);
+                    public Fixture() {}
+                    @Actor(id = 0) public void t0() { AtomicInteger local = a; local.set(1); }
+                }
                 """);
         for (int i = 0; i < cases.size(); i++) {
             var classes = BytecodeFixtures.compile(directory.resolve("fb" + i), 26, cases.get(i));
@@ -130,9 +151,7 @@ class BytecodeDporAtomicsTest {
             var run = InterleaveRunner.builder().strategy(Strategy.DPOR).build().runBytecode(program);
             assertEquals("DPOR", run.bytecodeIdentity().requestedStrategy());
             assertEquals("DFS", run.bytecodeIdentity().effectiveStrategy());
-            assertTrue(
-                    run.bytecodeIdentity().fallbackReason().startsWith("UNSUMMARIZED_ATOMIC_EFFECTS"),
-                    "Unexpected fallback reason: " + run.bytecodeIdentity().fallbackReason());
+            assertEquals("UNSUMMARIZED_ATOMIC_EFFECTS", run.bytecodeIdentity().fallbackReason(), "case " + i);
         }
     }
 
@@ -171,5 +190,32 @@ class BytecodeDporAtomicsTest {
                 result.completedTraces(), result.failingTraces(), result.deadlockedTraces(), result.incompleteTraces()))
             for (var trace : list) set.add(trace.bytecodeEvidence().terminal());
         return set;
+    }
+
+    /** Extracts distinct final (w0, w1, x) values from completed trace snapshots.
+     * @param result completed run result
+     * @return set of {@code w0:w1:x} winner signatures */
+    private static HashSet<String> finalTriples(dev.samhb.interleave.TestResult result) {
+        var triples = new HashSet<String>();
+        for (var trace : result.completedTraces()) {
+            var fields = trace.bytecodeEvidence().snapshots().getLast().fields();
+            String w0 = fields.entrySet().stream()
+                    .filter(e -> e.getKey().endsWith(".w0:I"))
+                    .map(e -> e.getValue().raw())
+                    .findFirst()
+                    .orElse("?");
+            String w1 = fields.entrySet().stream()
+                    .filter(e -> e.getKey().endsWith(".w1:I"))
+                    .map(e -> e.getValue().raw())
+                    .findFirst()
+                    .orElse("?");
+            String x = fields.entrySet().stream()
+                    .filter(e -> e.getKey().endsWith("AtomicInteger.value:I"))
+                    .map(e -> e.getValue().raw())
+                    .findFirst()
+                    .orElse("?");
+            triples.add(w0 + ":" + w1 + ":" + x);
+        }
+        return triples;
     }
 }
