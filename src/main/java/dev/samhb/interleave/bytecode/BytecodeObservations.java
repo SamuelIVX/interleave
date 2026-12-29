@@ -61,7 +61,9 @@ final class BytecodeObservations {
                 var execution = state.executions.get(actor);
                 if (execution.joining != null) {
                     var monitor = state.heap.get(execution.joining);
-                    if (monitor != null && monitor.monitorOwner >= 0 && monitor.monitorDepth >= 1) {
+                    var targetExec = monitor == null ? null : state.executions.get(monitor.threadActorId);
+                    boolean running = targetExec != null && targetExec.phase != Phase.TERMINATED;
+                    if (!running && monitor != null && monitor.monitorOwner >= 0 && monitor.monitorDepth >= 1) {
                         waits.add(new BytecodeExplorer.Wait(
                                 actor, monitor.monitorOwner, execution.joining, monitor.monitorDepth));
                     } else {

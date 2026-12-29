@@ -280,13 +280,29 @@ final class BytecodeIntrinsics {
                         if (obj.elements != null) for (Value v : obj.elements) if (v instanceof Ref r) queue.add(r);
                         if (obj.threadTarget != null) queue.add(obj.threadTarget);
                     }
-                    var runId = program.hierarchy.dispatch(
-                            targetObj.type, new BytecodeMethod.Id("java/lang/Runnable", "run", "()V"));
-                    var runMethod = runId == null ? null : program.methods.get(runId);
-                    if (runMethod == null) {
-                        throw new OpcodeExecutor.Trap("java/lang/NoSuchMethodError", null);
+                    // Unwrap Thread-as-Runnable delegation (matches JDK Thread.run() without starting inner Threads).
+                    Ref entryRef = thread.threadTarget;
+                    var seenTargets = new HashSet<Ref>();
+                    while (entryRef != null
+                            && !entryRef.equals(NULL)
+                            && seenTargets.add(entryRef)
+                            && program.hierarchy.assignable(state.heap.get(entryRef).type, "java/lang/Thread")) {
+                        entryRef = state.heap.get(entryRef).threadTarget;
                     }
-                    state.start(nextId, runMethod, List.of(thread.threadTarget));
+                    if (entryRef == null || entryRef.equals(NULL)) {
+                        var done = new Execution();
+                        done.phase = Phase.TERMINATED;
+                        state.executions.put(nextId, done);
+                    } else {
+                        var entryObj = state.heap.get(entryRef);
+                        var runId = program.hierarchy.dispatch(
+                                entryObj.type, new BytecodeMethod.Id("java/lang/Runnable", "run", "()V"));
+                        var runMethod = runId == null ? null : program.methods.get(runId);
+                        if (runMethod == null) {
+                            throw new OpcodeExecutor.Trap("java/lang/NoSuchMethodError", null);
+                        }
+                        state.start(nextId, runMethod, List.of(entryRef));
+                    }
                 }
                 return null;
             }

@@ -150,6 +150,14 @@ final class OpcodeExecutor {
                     intrinsic.monitor(),
                     true,
                     false);
+        var library = BytecodeIntrinsics.plan(program, state, frame, op);
+        if (library != null
+                && library.method().owner().equals("java/lang/Thread")
+                && Set.of("start", "join").contains(library.method().name())
+                && library.receiver() != null
+                && !library.receiver().equals(NULL)
+                && busy(state, library.receiver(), owner))
+            return new Probe(Availability.BLOCKED, location, null, library.receiver(), true, false);
         var code = op.instruction().opcode();
         Ref monitor = null;
         if (code == Opcode.MONITORENTER) {
@@ -159,7 +167,7 @@ final class OpcodeExecutor {
         }
         boolean observable = op.instruction() instanceof InvokeDynamicInstruction
                 || intrinsic != null
-                || BytecodeIntrinsics.plan(program, state, frame, op) != null
+                || library != null
                 || op.instruction() instanceof FieldInstruction
                 || op.instruction() instanceof ReturnInstruction
                 || op.instruction() instanceof NewObjectInstruction

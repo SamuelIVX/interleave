@@ -347,4 +347,94 @@ class BytecodeDynamicThreadsTest {
         assertEquals("DFS", result.bytecodeIdentity().effectiveStrategy());
         assertEquals("DYNAMIC_THREADS", result.bytecodeIdentity().fallbackReason());
     }
+
+    /** A Thread passed as a Runnable target delegates to its inner Runnable without starting the inner Thread.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test
+    void threadUsedAsRunnableTargetDelegatesWithoutStartingInnerThread(@TempDir Path directory) throws Exception {
+        var classes = BytecodeFixtures.compile(directory.resolve("threadAsRunnable"), 17, """
+            @Model public class Fixture {
+                public int out;
+                public Fixture() {}
+                @Actor(id = 0) public void actor() {
+                    Thread inner = new Thread(() -> out = 55);
+                    Thread outer = new Thread(inner);
+                    outer.start();
+                    try { outer.join(); } catch (InterruptedException ex) {}
+                }
+            }
+            """);
+        var program = BytecodeProgramLoader.load(classes, "Fixture");
+        var result = new BytecodeExplorer(program, BytecodeScheduler.Mode.BATCHED).explore(5000);
+        assertTrue(result.traversalComplete());
+        assertFalse(result.witnesses().isEmpty());
+        for (var witness : result.witnesses()) {
+            assertEquals(BytecodeExplorer.Kind.COMPLETED, witness.outcome().kind());
+            assertEquals(new BytecodeState.Int(55), witness.state().fixtureField("out"));
+        }
+    }
+
+    /** A non-overriding Thread subclass referenced as a field type loads cleanly without admitting platform Thread.run().
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test
+    void nonOverridingThreadSubclassLoadsWithoutError(@TempDir Path directory) throws Exception {
+        var classes = BytecodeFixtures.compile(directory.resolve("plainThreadSub"), 17, """
+            class PlainThread extends Thread {}
+            @Model public class Fixture {
+                public PlainThread unused;
+                public int ok;
+                public Fixture() {}
+                @Actor(id = 0) public void actor() {
+                    Thread t = new Thread(() -> ok = 9);
+                    t.start();
+                    try { t.join(); } catch (InterruptedException ex) {}
+                }
+            }
+            """);
+        var program = BytecodeProgramLoader.load(classes, "Fixture");
+        var result = new BytecodeExplorer(program, BytecodeScheduler.Mode.BATCHED).explore(5000);
+        assertTrue(result.traversalComplete());
+        for (var witness : result.witnesses()) {
+            assertEquals(BytecodeExplorer.Kind.COMPLETED, witness.outcome().kind());
+            assertEquals(new BytecodeState.Int(9), witness.state().fixtureField("ok"));
+        }
+    }
+
+    /** Calling start() or unstarted join() blocks while another actor holds the Thread's monitor.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test
+    void startAndUnstartedJoinRespectThreadMonitorContention(@TempDir Path directory) throws Exception {
+        var classes = BytecodeFixtures.compile(directory.resolve("startContention"), 17, """
+            @Model public class Fixture {
+                public final Thread t = new Thread(() -> {});
+                public int ready;
+                public int value;
+                public int observed = 1;
+                public Fixture() {}
+                @Actor(id = 0) public void holder() {
+                    synchronized (t) {
+                        ready = 1;
+                        value = 1;
+                    }
+                }
+                @Actor(id = 1) public void starter() {
+                    if (ready == 1) {
+                        t.start();
+                        observed = value;
+                    }
+                }
+            }
+            """);
+        var program = BytecodeProgramLoader.load(classes, "Fixture");
+        var result = new BytecodeExplorer(program, BytecodeScheduler.Mode.BATCHED).explore(5000);
+        assertTrue(result.traversalComplete());
+        assertFalse(result.witnesses().isEmpty());
+        for (var witness : result.witnesses()) {
+            assertEquals(BytecodeExplorer.Kind.COMPLETED, witness.outcome().kind());
+            assertEquals(new BytecodeState.Int(1), witness.state().fixtureField("observed"));
+        }
+    }
 }

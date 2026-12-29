@@ -509,7 +509,9 @@ final class BytecodeLoader {
                     if ((entry.getValue().flags().flagsMask() & (ACC_INTERFACE | ACC_ABSTRACT)) != 0
                             || !hierarchy.assignable(runtime, "java/lang/Runnable")) continue;
                     var target = hierarchy.dispatch(runtime, runnableRun);
-                    if (target != null && (hierarchy.flags(target) & (ACC_ABSTRACT | ACC_STATIC)) == 0)
+                    if (target != null
+                            && !target.owner().equals("java/lang/Thread")
+                            && (hierarchy.flags(target) & (ACC_ABSTRACT | ACC_STATIC)) == 0)
                         admitTarget(target, role, location);
                 }
             }
