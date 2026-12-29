@@ -13,11 +13,23 @@ final class BytecodeDporAnalysis {
     private static final Comparator<BytecodeMethod.Id> METHOD_ORDER = Comparator.comparing(BytecodeMethod.Id::owner)
             .thenComparing(BytecodeMethod.Id::name)
             .thenComparing(BytecodeMethod.Id::descriptor);
-    /** Proven receiver/value categories; all reference transport is restricted to the shared fixture. */
-    private enum Slot {
-        THIS,
-        INT
+    /** Proven receiver/value categories; reference transport is restricted to the shared fixture and final scalar atomics. */
+    private sealed interface Slot {
+        /** Fixture receiver or integer/boolean operand. */
+        enum Kind implements Slot {
+            THIS,
+            INT
+        }
+        /** Final fixture scalar atomic field reference (or fresh unstored allocation during setup when field is null).
+         * @param field resolved final fixture field, or null before PUTFIELD in setup */
+        record Atomic(BytecodeProgram.FieldId field) implements Slot {}
     }
+    /** Exact scalar atomic descriptors admitted by Spec 143 Stage 1 (AtomicReference stays deferred). */
+    private static final Set<String> SCALAR_ATOMICS =
+            Set.of("java/util/concurrent/atomic/AtomicInteger", "java/util/concurrent/atomic/AtomicBoolean");
+    /** Descriptor forms corresponding to SCALAR_ATOMICS. */
+    private static final Set<String> SCALAR_ATOMIC_DESCRIPTORS =
+            Set.of("Ljava/util/concurrent/atomic/AtomicInteger;", "Ljava/util/concurrent/atomic/AtomicBoolean;");
 
     /** One field effect at a real opcode position.
      * @param field resolved physical slot (all instance receivers are the fixture)
@@ -109,7 +121,13 @@ final class BytecodeDporAnalysis {
         }
         String cycle = cycles(program);
         if (cycle != null) return new Decision(program, cycle, summaries, true);
-        if (program.intrinsics.stream().anyMatch(BytecodeAtomics::handles))
+        if (program.intrinsics.stream()
+                .anyMatch(id -> id.owner().equals("java/util/concurrent/atomic/AtomicReference")))
+            return new Decision(program, "UNSUMMARIZED_ATOMIC_EFFECTS", summaries, true);
+        var fixtureFields = program.initialState().heap.get(FIXTURE).fields;
+        if (fixtureFields.entrySet().stream()
+                .anyMatch(e -> SCALAR_ATOMIC_DESCRIPTORS.contains(e.getKey().descriptor())
+                        && e.getValue().equals(NULL)))
             return new Decision(program, "UNSUMMARIZED_ATOMIC_EFFECTS", summaries, true);
         boolean observeAll = program.checks.stream().anyMatch(BytecodeProgram.Check::always);
         try {
@@ -265,50 +283,94 @@ final class BytecodeDporAnalysis {
             budget.charge(incoming.size(), method.id);
             var stack = new ArrayList<>(incoming);
             if (instruction instanceof ConstantInstruction constant && constant.constantValue() instanceof Integer)
-                stack.add(Slot.INT);
+                stack.add(Slot.Kind.INT);
             else if (instruction instanceof LoadInstruction load) {
-                if (load.typeKind() == TypeKind.REFERENCE && load.slot() == 0) stack.add(Slot.THIS);
-                else if (load.typeKind() == TypeKind.INT) stack.add(Slot.INT);
+                if (load.typeKind() == TypeKind.REFERENCE && load.slot() == 0) stack.add(Slot.Kind.THIS);
+                else if (load.typeKind() == TypeKind.INT) stack.add(Slot.Kind.INT);
                 else throw unsupported("UNSUMMARIZED_REFERENCE_OR_PRIMITIVE", method.id);
             } else if (instruction instanceof StoreInstruction store
                     && store.typeKind() == TypeKind.INT
-                    && store.slot() != 0) pop(stack, Slot.INT, method);
+                    && store.slot() != 0) pop(stack, Slot.Kind.INT, method);
             else if (instruction instanceof IncrementInstruction increment && increment.slot() != 0) {
                 /* int local only */
+            } else if (setup
+                    && instruction instanceof NewObjectInstruction allocation
+                    && SCALAR_ATOMICS.contains(allocation.className().asInternalName())) {
+                stack.add(new Slot.Atomic(null));
             } else if (instruction instanceof FieldInstruction field) {
                 var id = program.hierarchy.field(new BytecodeProgram.FieldId(
                         field.owner().asInternalName(),
                         field.name().stringValue(),
                         field.type().stringValue()));
-                if (id == null || !Set.of("I", "Z").contains(id.descriptor()))
-                    throw unsupported("UNSUMMARIZED_PUBLICATION_OR_FIELD", method.id);
+                if (id == null) throw unsupported("UNSUMMARIZED_PUBLICATION_OR_FIELD", method.id);
                 boolean write = code == Opcode.PUTFIELD || code == Opcode.PUTSTATIC;
-                if (write) pop(stack, Slot.INT, method);
-                if (code == Opcode.GETFIELD || code == Opcode.PUTFIELD) pop(stack, Slot.THIS, method);
-                if (!write) stack.add(Slot.INT);
-                effects.put(op.bci(), new Access(id, write));
+                if (SCALAR_ATOMIC_DESCRIPTORS.contains(id.descriptor())) {
+                    var info = program.fields.get(id);
+                    boolean isFinalInstance = info != null
+                            && code != Opcode.GETSTATIC
+                            && code != Opcode.PUTSTATIC
+                            && (info.flags() & ClassFile.ACC_FINAL) != 0;
+                    if (!isFinalInstance) throw unsupported("UNSUMMARIZED_ATOMIC_EFFECTS", method.id);
+                    if (write) {
+                        if (!setup) throw unsupported("UNSUMMARIZED_ATOMIC_EFFECTS", method.id);
+                        popAtomic(stack, method);
+                        pop(stack, Slot.Kind.THIS, method);
+                        effects.put(op.bci(), new Access(id, true));
+                    } else {
+                        pop(stack, Slot.Kind.THIS, method);
+                        stack.add(new Slot.Atomic(id));
+                        effects.put(op.bci(), new Access(id, false));
+                    }
+                } else if (Set.of("I", "Z").contains(id.descriptor())) {
+                    if (write) pop(stack, Slot.Kind.INT, method);
+                    if (code == Opcode.GETFIELD || code == Opcode.PUTFIELD) pop(stack, Slot.Kind.THIS, method);
+                    if (!write) stack.add(Slot.Kind.INT);
+                    effects.put(op.bci(), new Access(id, write));
+                } else throw unsupported("UNSUMMARIZED_PUBLICATION_OR_FIELD", method.id);
             } else if (instruction instanceof InvokeInstruction call) {
-                if (!setup
-                        || !call.owner().asInternalName().equals("java/lang/Object")
-                        || !call.name().equalsString("<init>")
-                        || !call.type().equalsString("()V"))
-                    throw unsupported("UNSUMMARIZED_INTRINSIC_OR_CALL", method.id);
-                pop(stack, Slot.THIS, method);
-                fuel = add(fuel, 1);
+                String cOwner = call.owner().asInternalName();
+                String cName = call.name().stringValue();
+                String cDesc = call.type().stringValue();
+                if (setup && cOwner.equals("java/lang/Object") && cName.equals("<init>") && cDesc.equals("()V")) {
+                    pop(stack, Slot.Kind.THIS, method);
+                    fuel = add(fuel, 1);
+                } else if (setup
+                        && SCALAR_ATOMICS.contains(cOwner)
+                        && cName.equals("<init>")
+                        && (cDesc.equals("()V") || cDesc.equals("(I)V") || cDesc.equals("(Z)V"))) {
+                    if (!cDesc.equals("()V")) pop(stack, Slot.Kind.INT, method);
+                    popAtomic(stack, method);
+                    fuel = add(fuel, 1);
+                } else if (SCALAR_ATOMICS.contains(cOwner) && code == Opcode.INVOKEVIRTUAL) {
+                    var resolved = new BytecodeMethod.Id(cOwner, cName, cDesc);
+                    if (!BytecodeAtomics.handles(resolved) || cName.equals("<init>"))
+                        throw unsupported("UNSUMMARIZED_ATOMIC_EFFECTS", method.id);
+                    if (cName.equals("compareAndSet")) {
+                        pop(stack, Slot.Kind.INT, method);
+                        pop(stack, Slot.Kind.INT, method);
+                    } else if (cName.equals("set")) {
+                        pop(stack, Slot.Kind.INT, method);
+                    }
+                    var receiver = popAtomic(stack, method);
+                    if (receiver.field() == null) throw unsupported("UNSUMMARIZED_ATOMIC_EFFECTS", method.id);
+                    if (!cName.equals("set")) stack.add(Slot.Kind.INT);
+                    fuel = add(fuel, 1);
+                    effects.put(op.bci(), new Access(receiver.field(), !cName.equals("get")));
+                } else throw unsupported("UNSUMMARIZED_INTRINSIC_OR_CALL", method.id);
             } else if (instruction instanceof BranchInstruction) {
                 if (code.name().startsWith("IF_ICMP")) {
-                    pop(stack, Slot.INT, method);
-                    pop(stack, Slot.INT, method);
+                    pop(stack, Slot.Kind.INT, method);
+                    pop(stack, Slot.Kind.INT, method);
                 } else if (Set.of(Opcode.IFEQ, Opcode.IFNE, Opcode.IFLT, Opcode.IFLE, Opcode.IFGT, Opcode.IFGE)
-                        .contains(code)) pop(stack, Slot.INT, method);
+                        .contains(code)) pop(stack, Slot.Kind.INT, method);
                 else if (code != Opcode.GOTO && code != Opcode.GOTO_W)
                     throw unsupported("UNSUMMARIZED_BRANCH", method.id);
             } else if (instruction instanceof LookupSwitchInstruction || instruction instanceof TableSwitchInstruction)
-                pop(stack, Slot.INT, method);
+                pop(stack, Slot.Kind.INT, method);
             else
                 switch (code) {
                     case NOP, RETURN -> {}
-                    case IRETURN -> pop(stack, Slot.INT, method);
+                    case IRETURN -> pop(stack, Slot.Kind.INT, method);
                     case DUP -> {
                         if (stack.isEmpty()) throw unsupported("UNPROVEN_STACK", method.id);
                         stack.add(stack.getLast());
@@ -318,13 +380,13 @@ final class BytecodeDporAnalysis {
                         stack.removeLast();
                     }
                     case INEG, I2B, I2C, I2S -> {
-                        pop(stack, Slot.INT, method);
-                        stack.add(Slot.INT);
+                        pop(stack, Slot.Kind.INT, method);
+                        stack.add(Slot.Kind.INT);
                     }
                     case IADD, ISUB, IMUL, IAND, IOR, IXOR, ISHL, ISHR, IUSHR -> {
-                        pop(stack, Slot.INT, method);
-                        pop(stack, Slot.INT, method);
-                        stack.add(Slot.INT);
+                        pop(stack, Slot.Kind.INT, method);
+                        pop(stack, Slot.Kind.INT, method);
+                        stack.add(Slot.Kind.INT);
                     }
                     default -> throw unsupported("UNSUMMARIZED_OPCODE:" + code.name(), method.id);
                 }
@@ -344,8 +406,18 @@ final class BytecodeDporAnalysis {
      * @param expected required category
      * @param method diagnostic declaration */
     private static void pop(List<Slot> stack, Slot expected, BytecodeMethod method) {
-        if (stack.isEmpty() || stack.removeLast() != expected)
+        if (stack.isEmpty() || !stack.removeLast().equals(expected))
             throw unsupported("UNPROVEN_RECEIVER_OR_STACK", method.id);
+    }
+
+    /** Pops a proven scalar atomic receiver slot.
+     * @param stack analysis operand categories
+     * @param method diagnostic declaration
+     * @return popped atomic slot */
+    private static Slot.Atomic popAtomic(List<Slot> stack, BytecodeMethod method) {
+        if (stack.isEmpty() || !(stack.removeLast() instanceof Slot.Atomic atomic))
+            throw unsupported("UNSUMMARIZED_ATOMIC_EFFECTS", method.id);
+        return atomic;
     }
 
     /** Saturating resource arithmetic never turns uncertainty into a small demand.
