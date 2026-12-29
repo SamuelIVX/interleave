@@ -51,6 +51,7 @@ class BytecodeWiderAtomicsTest {
         assertEquals(new BytecodeState.Int(1), state.fixtureField("newB"));
         assertEquals("first", BytecodeStrings.text(state, (BytecodeState.Ref) state.fixtureField("oldR")));
         assertEquals("second", BytecodeStrings.text(state, (BytecodeState.Ref) state.fixtureField("newR")));
+        assertTrue(state.heap.get((BytecodeState.Ref) state.fixtureField("newR")).shared);
     }
 
     /** Integer RMW helpers match exact JVM two's-complement wrap-around semantics.
@@ -107,10 +108,43 @@ class BytecodeWiderAtomicsTest {
             """);
         var program = BytecodeLoader.load(classes, "Fixture", BytecodeLimits.defaults());
         var dpor = InterleaveRunner.builder().strategy(Strategy.DPOR).build().runBytecode(program);
+        var dfs = InterleaveRunner.builder().strategy(Strategy.DFS).build().runBytecode(program);
         assertEquals("DPOR", dpor.bytecodeIdentity().effectiveStrategy());
         assertNull(dpor.bytecodeIdentity().fallbackReason());
         assertFalse(dpor.hasViolation());
         assertFalse(dpor.hasIncomplete());
+        var dporTriples = rmwTriples(dpor);
+        var dfsTriples = rmwTriples(dfs);
+        assertEquals(dfsTriples, dporTriples);
+        assertTrue(dporTriples.contains("0:1:2"), "Expected (0,1,2), got " + dporTriples);
+        assertTrue(dporTriples.contains("1:0:2"), "Expected (1,0,2), got " + dporTriples);
+    }
+
+    /** Extracts distinct final (r0, r1, i) values from completed trace snapshots.
+     * @param result completed run result
+     * @return set of {@code r0:r1:i} signatures */
+    private static java.util.HashSet<String> rmwTriples(dev.samhb.interleave.TestResult result) {
+        var triples = new java.util.HashSet<String>();
+        for (var trace : result.completedTraces()) {
+            var fields = trace.bytecodeEvidence().snapshots().getLast().fields();
+            String r0 = fields.entrySet().stream()
+                    .filter(e -> e.getKey().endsWith(".r0:I"))
+                    .map(e -> e.getValue().raw())
+                    .findFirst()
+                    .orElse("?");
+            String r1 = fields.entrySet().stream()
+                    .filter(e -> e.getKey().endsWith(".r1:I"))
+                    .map(e -> e.getValue().raw())
+                    .findFirst()
+                    .orElse("?");
+            String v = fields.entrySet().stream()
+                    .filter(e -> e.getKey().endsWith("AtomicInteger.value:I"))
+                    .map(e -> e.getValue().raw())
+                    .findFirst()
+                    .orElse("?");
+            triples.add(r0 + ":" + r1 + ":" + v);
+        }
+        return triples;
     }
 
     /** AtomicReference.getAndSet propagates prior payload origins so cloning a concurrently mutated array rejects.

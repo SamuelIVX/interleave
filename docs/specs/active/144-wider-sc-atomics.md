@@ -85,12 +85,12 @@ Extend `BytecodeAtomics` with the common sequentially consistent read-modify-wri
 
 ## Tests
 
-- `getAndSetAcrossAllThreeAtomicTypes (R1, R4, FM1)`
+- `getAndSetAcrossAllThreeAtomicTypes (R1, R4)`
 - `integerRmwHelpersMatchJvmAndWrapAround (R2, R3, FM1)`
-- `concurrentGetAndIncrementHasNoLostUpdates (R3, FM2)`
-- `atomicReferenceGetAndSetPropagatesOriginsAndPublishes (R4)`
-- `nullPureAndUnsupportedAtomicVariants (R5, R6, FM3)`
-- `scalarRmwOpsUnderDporPreserveDfsOutcomes (R7)`
+- `concurrentGetAndIncrementHasNoLostUpdates (R3, R7, FM2)`
+- `atomicReferenceGetAndSetPropagatesOrigins (R4)`
+- `nullAndCheckPurityEnforced (R5, R6)`
+- `actorAllocationAndAtomicMergeKeepAtomicFallbackReason (R7)`
 
 ## Constraints
 
