@@ -267,11 +267,11 @@ final class BytecodeIntrinsics {
                 } else {
                     var targetObj = state.heap.get(thread.threadTarget);
                     // Transitively mark target and all reachable captures as shared with the spawned child.
-                    var queue = new ArrayDeque<Ref>();
+                    var queue = new ArrayList<Ref>();
                     var seen = new HashSet<Ref>();
                     queue.add(thread.threadTarget);
-                    while (!queue.isEmpty()) {
-                        var ref = queue.removeFirst();
+                    for (int i = 0; i < queue.size(); i++) {
+                        var ref = queue.get(i);
                         if (ref == null || ref.equals(NULL) || !seen.add(ref)) continue;
                         var obj = state.heap.get(ref);
                         if (obj == null) continue;
