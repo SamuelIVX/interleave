@@ -100,6 +100,8 @@ final class BytecodeDporAnalysis {
      * @return program-bound exact admission or specific fallback */
     static Decision analyze(BytecodeProgram program) {
         var summaries = new TreeMap<BytecodeMethod.Id, Summary>(METHOD_ORDER);
+        if (program.intrinsics.stream().anyMatch(id -> id.owner().equals("java/lang/Thread")))
+            return new Decision(program, "DYNAMIC_THREADS", summaries, true);
         long work = 0;
         for (var method : program.methods.values()) {
             work = add(work, method.ops.size());

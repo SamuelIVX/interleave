@@ -510,6 +510,9 @@ final class BytecodeLibraryAnalysis {
                     for (var coll : receiver.origins()) element(coll, arg);
                 }
             }
+            if (resolved.owner().equals("java/lang/Thread") && resolved.name().equals("<init>")) {
+                for (var arg : args) if (escaped.addAll(arg.origins())) changed = true;
+            }
             if (BytecodeCollections.handles(resolved) && BytecodeCollections.isElementRead(resolved)) {
                 for (var coll : receiver.origins()) {
                     result = join(result, elements.getOrDefault(coll, ONE), budget);

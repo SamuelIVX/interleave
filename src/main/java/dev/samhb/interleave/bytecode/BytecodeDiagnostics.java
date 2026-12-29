@@ -62,6 +62,11 @@ public final class BytecodeDiagnostics {
                     "Reachable native/abstract/bridge method",
                     "Replace with a concrete Java method body; native methods are not interpreted."),
             new Entry(
+                    "BC-UNSUPPORTED-THREAD-SUBCLASS",
+                    "UNSUPPORTED",
+                    "Thread subclasses may not override start or join:",
+                    "Pass a Runnable or lambda to new Thread(Runnable) instead of overriding start() or join()."),
+            new Entry(
                     "BC-UNSUPPORTED-PLATFORM-ALLOC",
                     "UNSUPPORTED",
                     "Platform allocation is outside the exception profile",

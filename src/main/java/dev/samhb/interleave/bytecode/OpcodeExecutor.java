@@ -119,6 +119,14 @@ final class OpcodeExecutor {
                     true,
                     false);
         }
+        if (execution.joining != null) {
+            var target = state.heap.get(execution.joining);
+            var targetExec = target == null ? null : state.executions.get(target.threadActorId);
+            boolean done = targetExec == null || targetExec.phase == Phase.TERMINATED;
+            boolean ready = done && !busy(state, execution.joining, owner);
+            return new Probe(
+                    ready ? Availability.READY : Availability.BLOCKED, location, null, execution.joining, true, false);
+        }
         if (work(program, state, frame, op) > limit(program, owner) - execution.instructions)
             return new Probe(Availability.READY, location, null, null, true, true);
         if (!frame.entered) {
@@ -142,6 +150,14 @@ final class OpcodeExecutor {
                     intrinsic.monitor(),
                     true,
                     false);
+        var library = BytecodeIntrinsics.plan(program, state, frame, op);
+        if (library != null
+                && library.method().owner().equals("java/lang/Thread")
+                && Set.of("start", "join").contains(library.method().name())
+                && library.receiver() != null
+                && !library.receiver().equals(NULL)
+                && busy(state, library.receiver(), owner))
+            return new Probe(Availability.BLOCKED, location, null, library.receiver(), true, false);
         var code = op.instruction().opcode();
         Ref monitor = null;
         if (code == Opcode.MONITORENTER) {
@@ -151,7 +167,7 @@ final class OpcodeExecutor {
         }
         boolean observable = op.instruction() instanceof InvokeDynamicInstruction
                 || intrinsic != null
-                || BytecodeIntrinsics.plan(program, state, frame, op) != null
+                || library != null
                 || op.instruction() instanceof FieldInstruction
                 || op.instruction() instanceof ReturnInstruction
                 || op.instruction() instanceof NewObjectInstruction
@@ -340,6 +356,21 @@ final class OpcodeExecutor {
             execution.waitingOn = null;
             execution.waitingDepth = 0;
             execution.notified = false;
+            frame.bci = frame.method.ops.get(frame.bci).next();
+            return new Result(state, Kind.ADVANCED);
+        }
+        if (execution.joining != null) {
+            var target = state.heap.get(execution.joining);
+            var targetExec = target == null ? null : state.executions.get(target.threadActorId);
+            if (targetExec != null && targetExec.phase != Phase.TERMINATED) return new Result(state, Kind.BLOCKED);
+            if (busy(state, execution.joining, owner)) return new Result(state, Kind.BLOCKED);
+            if (execution.waitingDepth > 0) {
+                var monitor = object(state, execution.joining);
+                monitor.monitorOwner = owner;
+                monitor.monitorDepth = execution.waitingDepth;
+                execution.waitingDepth = 0;
+            }
+            execution.joining = null;
             frame.bci = frame.method.ops.get(frame.bci).next();
             return new Result(state, Kind.ADVANCED);
         }
@@ -579,7 +610,7 @@ final class OpcodeExecutor {
                 var result = BytecodeIntrinsics.execute(program, state, execution, owner, library);
                 if (execution.phase == Phase.CUTOFF_PENDING) return false;
                 for (int i = 0; i < count + (isStatic ? 0 : 1); i++) frame.pop();
-                if (execution.waitingOn != null) return false;
+                if (execution.waitingOn != null || execution.joining != null) return false;
                 if (result != null) frame.push(result);
                 return true;
             }

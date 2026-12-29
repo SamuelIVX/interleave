@@ -21,7 +21,8 @@ final class BytecodeObservations {
      * @param state committed owned state
      * @return terminal/prefix meaning and actual observer work */
     static Evaluation evaluate(BytecodeProgram program, BytecodeState state) {
-        for (int actor = 0; actor < program.actors.size(); actor++) {
+        var actorIds = state.actorIds();
+        for (int actor : actorIds) {
             var execution = state.executions.get(actor);
             if (execution.phase == Phase.FAILED || execution.phase == Phase.CUTOFF)
                 return new Evaluation(
@@ -42,8 +43,7 @@ final class BytecodeObservations {
         var always = BytecodeChecks.evaluate(program, state, true);
         if (always.failure() != null)
             return new Evaluation(failed(state, always.failure()), always.invocations(), always.instructions());
-        if (java.util.stream.IntStream.range(0, program.actors.size())
-                .allMatch(actor -> state.executions.get(actor).phase == Phase.TERMINATED)) {
+        if (actorIds.stream().allMatch(actor -> state.executions.get(actor).phase == Phase.TERMINATED)) {
             var last = BytecodeChecks.evaluate(program, state, false);
             return new Evaluation(
                     last.failure() == null
@@ -54,13 +54,26 @@ final class BytecodeObservations {
         }
         var waits = new ArrayList<BytecodeExplorer.Wait>();
         boolean runnable = false;
-        for (int actor = 0; actor < program.actors.size(); actor++) {
+        for (int actor : actorIds) {
             var probe = OpcodeExecutor.probe(program, state, actor);
             if (probe.availability() == OpcodeExecutor.Availability.READY) runnable = true;
             if (probe.availability() == OpcodeExecutor.Availability.BLOCKED) {
-                var monitor = state.heap.get(probe.monitor());
-                waits.add(
-                        new BytecodeExplorer.Wait(actor, monitor.monitorOwner, probe.monitor(), monitor.monitorDepth));
+                var execution = state.executions.get(actor);
+                if (execution.joining != null) {
+                    var monitor = state.heap.get(execution.joining);
+                    var targetExec = monitor == null ? null : state.executions.get(monitor.threadActorId);
+                    boolean running = targetExec != null && targetExec.phase != Phase.TERMINATED;
+                    if (!running && monitor != null && monitor.monitorOwner >= 0 && monitor.monitorDepth >= 1) {
+                        waits.add(new BytecodeExplorer.Wait(
+                                actor, monitor.monitorOwner, execution.joining, monitor.monitorDepth));
+                    } else {
+                        waits.add(new BytecodeExplorer.Wait(actor, -2, execution.joining, 0));
+                    }
+                } else {
+                    var monitor = state.heap.get(probe.monitor());
+                    waits.add(new BytecodeExplorer.Wait(
+                            actor, monitor.monitorOwner, probe.monitor(), monitor.monitorDepth));
+                }
             }
         }
         return new Evaluation(

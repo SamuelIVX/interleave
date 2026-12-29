@@ -49,6 +49,9 @@ final class BytecodeIntrinsics {
                 Set.of("equals(Ljava/lang/Object;)Z", "hashCode()I", "wait()V", "notify()V", "notifyAll()V")
                         .contains(signature);
             case "java/lang/Record" -> signature.equals("<init>()V");
+            case "java/lang/Thread" ->
+                Set.of("<init>()V", "<init>(Ljava/lang/Runnable;)V", "start()V", "join()V")
+                        .contains(signature);
             case "java/lang/Math" -> MATH.contains(signature);
             case "java/util/Objects" -> OBJECTS.contains(signature);
             default ->
@@ -70,6 +73,7 @@ final class BytecodeIntrinsics {
                 || id.name().equals("<init>")
                 || id.name().equals("concat")) return false;
         if (BytecodeBuilders.handles(id)) return id.name().equals("length");
+        if (id.owner().equals("java/lang/Thread")) return false;
         if (id.owner().equals("java/lang/Object")
                 && Set.of("wait", "notify", "notifyAll").contains(id.name())) return false;
         if (BytecodeCollections.handles(id))
@@ -232,6 +236,89 @@ final class BytecodeIntrinsics {
             return argument;
         }
         if (id.owner().equals("java/lang/Record")) return null;
+        if (id.owner().equals("java/lang/Thread")) {
+            var thread = OpcodeExecutor.object(state, call.receiver());
+            if (name.equals("<init>")) {
+                if (!args.isEmpty()) {
+                    var target = (Ref) args.getFirst();
+                    thread.threadTarget = target.equals(NULL) ? null : target;
+                }
+                if (thread.type.equals("java/lang/Thread")) thread.initialized = true;
+                return null;
+            }
+            if (name.equals("start")) {
+                if (thread.threadStarted) {
+                    throw new OpcodeExecutor.Trap("java/lang/IllegalThreadStateException", null);
+                }
+                int nextId = program.actors.size();
+                for (int key : state.executions.keySet()) if (key >= nextId) nextId = key + 1;
+                if (nextId >= 8) {
+                    var frame = execution.frames.getLast();
+                    execution.cutoff = new Cutoff("MAX_THREADS", frame.method.location(frame.bci), 8, 1, 0, owner);
+                    execution.phase = Phase.CUTOFF_PENDING;
+                    return null;
+                }
+                thread.threadStarted = true;
+                thread.threadActorId = nextId;
+                if (thread.threadTarget == null || thread.threadTarget.equals(NULL)) {
+                    var done = new Execution();
+                    done.phase = Phase.TERMINATED;
+                    state.executions.put(nextId, done);
+                } else {
+                    var targetObj = state.heap.get(thread.threadTarget);
+                    // Transitively mark target and all reachable captures as shared with the spawned child.
+                    var queue = new ArrayList<Ref>();
+                    var seen = new HashSet<Ref>();
+                    queue.add(thread.threadTarget);
+                    for (int i = 0; i < queue.size(); i++) {
+                        var ref = queue.get(i);
+                        if (ref == null || ref.equals(NULL) || !seen.add(ref)) continue;
+                        var obj = state.heap.get(ref);
+                        if (obj == null) continue;
+                        obj.shared = true;
+                        for (Value v : obj.fields.values()) if (v instanceof Ref r) queue.add(r);
+                        if (obj.elements != null) for (Value v : obj.elements) if (v instanceof Ref r) queue.add(r);
+                        if (obj.threadTarget != null) queue.add(obj.threadTarget);
+                    }
+                    // Unwrap Thread-as-Runnable delegation (matches JDK Thread.run() without starting inner Threads).
+                    Ref entryRef = thread.threadTarget;
+                    var seenTargets = new HashSet<Ref>();
+                    while (entryRef != null
+                            && !entryRef.equals(NULL)
+                            && seenTargets.add(entryRef)
+                            && program.hierarchy.assignable(state.heap.get(entryRef).type, "java/lang/Thread")) {
+                        entryRef = state.heap.get(entryRef).threadTarget;
+                    }
+                    if (entryRef == null || entryRef.equals(NULL)) {
+                        var done = new Execution();
+                        done.phase = Phase.TERMINATED;
+                        state.executions.put(nextId, done);
+                    } else {
+                        var entryObj = state.heap.get(entryRef);
+                        var runId = program.hierarchy.dispatch(
+                                entryObj.type, new BytecodeMethod.Id("java/lang/Runnable", "run", "()V"));
+                        var runMethod = runId == null ? null : program.methods.get(runId);
+                        if (runMethod == null) {
+                            throw new OpcodeExecutor.Trap("java/lang/NoSuchMethodError", null);
+                        }
+                        state.start(nextId, runMethod, List.of(entryRef));
+                    }
+                }
+                return null;
+            }
+            // join()V — matches JVM semantics: acquires target monitor (releasing/restoring if already held by caller).
+            if (!thread.threadStarted) return null;
+            var targetExec = state.executions.get(thread.threadActorId);
+            boolean done = targetExec == null || targetExec.phase == Phase.TERMINATED;
+            if (done && (thread.monitorOwner == -2 || thread.monitorOwner == owner)) return null;
+            if (thread.monitorOwner == owner && thread.monitorDepth > 0) {
+                execution.waitingDepth = thread.monitorDepth;
+                thread.monitorOwner = -2;
+                thread.monitorDepth = 0;
+            }
+            execution.joining = call.receiver();
+            return null;
+        }
         if (id.owner().equals("java/lang/Object")) {
             if (name.equals("equals")) return new Int(call.receiver().equals(args.getFirst()) ? 1 : 0);
             if (name.equals("hashCode")) return new Int(identityHash(call.receiver()));

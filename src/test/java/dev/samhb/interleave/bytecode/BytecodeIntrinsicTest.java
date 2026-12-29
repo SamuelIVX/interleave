@@ -313,7 +313,7 @@ class BytecodeIntrinsicTest {
                 "new StringBuilder().append(new Object());",
                 "new Integer(1);",
                 "\"a\".intern();",
-                "Object x=(Runnable)()->{};");
+                "Thread.yield();");
         for (int n = 0; n < operations.size(); n++) {
             var classes = BytecodeFixtures.compile(
                     directory.resolve("unsupported" + n),

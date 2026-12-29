@@ -35,6 +35,7 @@ Stable codes and actionable remedies for `UNSUPPORTED` and `LIMIT` diagnostics t
 | `BC-UNSUPPORTED-CLEANUP-ENTRY` | Normal control-flow entry into cleanup handler | Compile standard `try`/`finally` or `synchronized` blocks with `javac`. |
 | `BC-UNSUPPORTED-MONITOR-SLOT` | Monitor entry lacks compiler lock-slot wiring | Use `synchronized` blocks or methods emitted by `javac`. |
 | `BC-UNSUPPORTED-MONITOR-BRANCH` | Branch bypasses compiler monitor wiring | Use structured `synchronized` blocks emitted by `javac` without jumping across lock boundaries. |
+| `BC-UNSUPPORTED-THREAD-SUBCLASS` | `Thread` subclass overrides `start()` or `join()` | Pass a `Runnable` or lambda to `new Thread(Runnable)` instead of overriding `start()` or `join()` (Spec 142). |
 
 ## `LIMIT` Diagnostics
 

@@ -92,6 +92,10 @@ final class BytecodeSharing {
                             edges++;
                             pending.add(target);
                         }
+                if (object.threadTarget != null && !object.threadTarget.equals(NULL)) {
+                    edges++;
+                    pending.add(object.threadTarget);
+                }
             }
         }
         var promoted = new ArrayDeque<Ref>();
@@ -112,6 +116,7 @@ final class BytecodeSharing {
             objects++;
             var children = new ArrayList<Value>(object.fields.values());
             if (object.elements != null) children.addAll(object.elements);
+            if (object.threadTarget != null && !object.threadTarget.equals(NULL)) children.add(object.threadTarget);
             for (Value value : children)
                 if (value instanceof Ref reference && !reference.equals(NULL)) {
                     edges++;
