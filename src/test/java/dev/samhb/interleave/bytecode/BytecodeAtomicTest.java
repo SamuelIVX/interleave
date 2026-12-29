@@ -235,14 +235,14 @@ class BytecodeAtomicTest {
     @ValueSource(
             strings = {
                 "i.lazySet(1);",
-                "i.getAndIncrement();",
+                "i.getAcquire();",
                 "i.weakCompareAndSet(0,1);",
                 "i.compareAndExchange(0,1);",
                 "i.getPlain();",
                 "i.setRelease(1);",
                 "i.getOpaque();",
                 "b.weakCompareAndSetPlain(false,true);",
-                "r.getAndSet(null);",
+                "r.setRelease(null);",
                 "r.getAcquire();"
             })
     void unsupportedAtomicMethodsReject(String body, @TempDir Path directory) throws Exception {
