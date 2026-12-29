@@ -383,7 +383,7 @@ still apply. Requested/effective strategy and fallback reason are visible in all
 ## Library profile and exclusions
 
 97 defines the finite descriptor registry, modeled payloads, instruction costs and fault semantics;
-100 owns narrow atomics. Supported user callbacks are interpreted through validated dispatch, never
+100 owns narrow atomics (extended by Spec 144 Stage 1 with SC `getAndSet` and `AtomicInteger` RMW helpers). Supported user callbacks are interpreted through validated dispatch, never
 executed by host JDK library code. Integer caching is exactly -128..127; other caches are explicit.
 Volatile reads/writes have ordinary SC visible-access behavior with preserved metadata, without JMM
 claims. Spec 141 Stage 1 admits unbounded zero-argument `Object.wait()`, `notify()` (deterministic

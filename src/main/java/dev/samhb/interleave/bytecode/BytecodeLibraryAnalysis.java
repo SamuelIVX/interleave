@@ -526,6 +526,7 @@ final class BytecodeLibraryAnalysis {
                     var value = args.getLast();
                     if (escaped.addAll(value.origins())) changed = true;
                     var prior = fields.getOrDefault(slot, ONE);
+                    if (name.equals("getAndSet")) result = join(result, prior, budget);
                     var next = join(prior, value, budget);
                     if (!next.equals(prior)) {
                         fields.put(slot, next);

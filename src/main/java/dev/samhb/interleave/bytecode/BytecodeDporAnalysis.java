@@ -304,9 +304,9 @@ final class BytecodeDporAnalysis {
                     && store.slot() != 0) pop(stack, Slot.Kind.INT, method);
             else if (instruction instanceof IncrementInstruction increment && increment.slot() != 0) {
                 /* int local only */
-            } else if (setup
-                    && instruction instanceof NewObjectInstruction allocation
+            } else if (instruction instanceof NewObjectInstruction allocation
                     && SCALAR_ATOMICS.contains(allocation.className().asInternalName())) {
+                if (!setup) throw unsupported("UNSUMMARIZED_ATOMIC_EFFECTS", method.id);
                 stack.add(new Slot.Atomic(null));
             } else if (instruction instanceof FieldInstruction field) {
                 var id = program.hierarchy.field(new BytecodeProgram.FieldId(
@@ -359,7 +359,10 @@ final class BytecodeDporAnalysis {
                     if (cName.equals("compareAndSet")) {
                         pop(stack, Slot.Kind.INT, method);
                         pop(stack, Slot.Kind.INT, method);
-                    } else if (cName.equals("set")) {
+                    } else if (cName.equals("set")
+                            || cName.equals("getAndSet")
+                            || cName.equals("getAndAdd")
+                            || cName.equals("addAndGet")) {
                         pop(stack, Slot.Kind.INT, method);
                     }
                     var receiver = popAtomic(stack, method);
@@ -406,7 +409,22 @@ final class BytecodeDporAnalysis {
                 if (old == null) {
                     budget.charge(stack.size(), method.id);
                     before.put(next, List.copyOf(stack));
-                } else if (!old.equals(stack)) throw unsupported("UNPROVEN_RECEIVER_MERGE", method.id);
+                } else if (!old.equals(stack)) {
+                    boolean atomicMismatch = old.size() == stack.size();
+                    if (atomicMismatch) {
+                        boolean sawDiffAtomic = false;
+                        for (int i = 0; i < old.size(); i++) {
+                            var a = old.get(i);
+                            var b = stack.get(i);
+                            if (!a.equals(b) && (a instanceof Slot.Atomic || b instanceof Slot.Atomic)) {
+                                sawDiffAtomic = true;
+                                break;
+                            }
+                        }
+                        if (sawDiffAtomic) throw unsupported("UNSUMMARIZED_ATOMIC_EFFECTS", method.id);
+                    }
+                    throw unsupported("UNPROVEN_RECEIVER_MERGE", method.id);
+                }
             }
         }
         return new Summary(fuel, effects);

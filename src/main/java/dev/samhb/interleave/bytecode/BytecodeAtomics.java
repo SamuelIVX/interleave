@@ -30,7 +30,11 @@ final class BytecodeAtomics {
             case "<init>" -> id.descriptor().equals("()V") || id.descriptor().equals("(" + type + ")V");
             case "get" -> id.descriptor().equals("()" + type);
             case "set" -> id.descriptor().equals("(" + type + ")V");
+            case "getAndSet" -> id.descriptor().equals("(" + type + ")" + type);
             case "compareAndSet" -> id.descriptor().equals("(" + type + type + ")Z");
+            case "getAndAdd", "addAndGet" -> type.equals("I") && id.descriptor().equals("(I)I");
+            case "getAndIncrement", "incrementAndGet", "getAndDecrement", "decrementAndGet" ->
+                type.equals("I") && id.descriptor().equals("()I");
             default -> false;
         };
     }
@@ -64,6 +68,27 @@ final class BytecodeAtomics {
         var args = call.arguments();
         String name = id.name();
         if (name.equals("get")) return object.fields.get(field);
+        if (name.equals("getAndSet")) {
+            var previous = object.fields.get(field);
+            object.fields.put(field, BytecodePrimitives.narrow(field.descriptor(), args.getFirst()));
+            return previous;
+        }
+        if (name.equals("getAndAdd")
+                || name.equals("addAndGet")
+                || name.equals("getAndIncrement")
+                || name.equals("incrementAndGet")
+                || name.equals("getAndDecrement")
+                || name.equals("decrementAndGet")) {
+            int previous = ((Int) object.fields.get(field)).value();
+            int delta = switch (name) {
+                case "getAndAdd", "addAndGet" -> ((Int) args.getFirst()).value();
+                case "getAndIncrement", "incrementAndGet" -> 1;
+                default -> -1;
+            };
+            int updated = previous + delta;
+            object.fields.put(field, new Int(updated));
+            return new Int(name.startsWith("getAnd") ? previous : updated);
+        }
         if (name.equals("compareAndSet")) {
             var expected = BytecodePrimitives.narrow(field.descriptor(), args.getFirst());
             if (!object.fields.get(field).equals(expected)) return new Int(0);
