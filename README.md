@@ -12,12 +12,12 @@ Built toward an **eventual real-Java checker** — target bytecode is parsed via
 |---|---|---|---|
 | **Exact DFS & hashing** | Yes | Yes | Yes |
 | **Context-bounded search (CBS)** | Yes | Yes | Yes (with `--iterative-deepening`) |
-| **Static POR** | Yes (opt-in observations) | Yes | Not yet |
-| **DPOR** | Yes | Yes | Restricted (forward `int`/`boolean` + static fields; conservative DFS fallback otherwise) |
-| **Thread symmetry reduction** | Certified declarative JSON | Yes (exact & bitstate) | Not yet |
+| **Static POR** | Yes (opt-in observations) | Yes | Yes (`Strategy.STATIC_POR`, schema v6, conservative DFS fallback) |
+| **DPOR** | Yes | Yes | Restricted (forward `int`/`boolean`, static fields, and `final` scalar `AtomicInteger`/`AtomicBoolean`; conservative DFS fallback otherwise) |
+| **Thread symmetry reduction** | Certified declarative JSON | Yes (exact & bitstate) | Eligibility analysis only (`BytecodeSymmetry`) |
 | **Bitstate (approximate)** | Yes (`PASS` on legacy DFS/POR/DPOR; `APPROXIMATE_PASS` on CBS/declarative symmetry) | Yes (`APPROXIMATE_PASS`) | Yes (`APPROXIMATE_PASS`, one run-owned filter) |
-| **Trace replay & viewer** | Step-outcome replay (does not verify terminal verdict or disabled choices) | Source replay & viewer | Strict artifact-bound replay (SC5/SC6) |
-| **Key limits today** | 5 typed state types / sandboxed DSL | 8 threads, 64 actions/thread, bounded `while` | Fixed actors (≤8), no `<clinit>` / `wait`/`notify` / `Thread.*`, no `java.util.concurrent` outside narrow `AtomicInteger`/`AtomicBoolean`/`AtomicReference`, `javac` 17–26 only, no weak memory (JMM) |
+| **Trace replay & viewer** | Step-outcome replay (does not verify terminal verdict or disabled choices) | Source replay & viewer | Strict artifact-bound replay (SC5/SC6/SC7, schema v1–v6) |
+| **Key limits today** | 5 typed state types / sandboxed DSL | 8 threads, 64 actions/thread, bounded `while` | Bounded `≤8` total actors (static + dynamic `Thread(Runnable)`), straight-line `<clinit>`, `assert`/`enum`/`record`/`typeSwitch`/lambdas, bounded `ArrayList`/`HashMap`/`ArrayDeque`, `wait`/`notify`/`notifyAll`, SC atomics (`get`/`set`/`compareAndSet`/`getAndSet` + `AtomicInteger` RMW helpers), `javac` 17–26 only; **no weak memory (JMM)**, no timed `wait`/`join`/`sleep`/`interrupt`, no arbitrary host execution/reflection/I/O |
 
 See [docs/plans/bytecode-contract.md](docs/plans/bytecode-contract.md) for the full released bytecode profile and exclusions.
 
