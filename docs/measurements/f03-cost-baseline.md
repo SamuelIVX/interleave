@@ -142,6 +142,26 @@ JFR summary after `F04` (`BATCHED`, total sampled: `1,621,760,416 B`, `51` CPU s
 - Remaining top allocators: `CANONICAL_ENCODE` (61.3%) and `OPCODE_PROBE` (35.1%).
 - CPU samples: `107` → `51` (**-52.3%**).
 
+## Contract and responsibility audit
+
+Inventory scope: `98` Java files in `src/test/java/dev/samhb/interleave/bytecode/` (`90` `*Test.java`
+suites plus `8` shared fixtures/oracles/measurement runners).
+
+| Responsibility group | Representative suites | Contract protected | Consolidation verdict |
+|---|---|---|---|
+| Admission, verification & diagnostics | `BytecodeAdmission*`, `BytecodeInput*`, `BytecodeDeclarationTest`, `BytecodeEntryDeclarationTest`, `BytecodeFieldDeclarationTest`, `BytecodeAccessVerificationTest`, `BytecodeMonitorVerificationTest`, `BytecodeDiagnosticsTest`, `BytecodeMetadataDiscoveryTest`, `BytecodeLimitsTest` | Distinct malformed/boundary rejections, exact diagnostic identities, and per-component resource ceilings | **Retain all** (negative boundaries and diagnostic contracts differ per phase; known minor overlap in `BytecodeLimitsTest` already noted in `bytecode-follow-ups.md` does not warrant deletion) |
+| Loader, hierarchy & library analysis | `BytecodeLoader*`, `BytecodeLibrary*`, `BytecodeResolutionTest`, `BytecodeLinkageSelectionTest`, `BytecodeArtifactIdentityTest`, `BytecodePreflightContractTest`, `BytecodeClinitTest` | Allocation-flow/budget proofs (`F05`), `<clinit>` allowlist (`E1`), linkage selection, and artifact identity | **Retain all** (distinct soundness proofs and budget exhaustion gates) |
+| Compiler constructs & language subset | `BytecodeCompilerMatrixTest`, `BytecodeEnumTest`, `BytecodeRecordTest`, `BytecodeTypeSwitchTest`, `BytecodeLambdaTest`, `BytecodeConcatTest`, `BytecodeDispatchTest`, `BytecodeInterfaceDispatchTest`, `BytecodeCollectionsTest`, `BytecodePlatformTest`, `BytecodeIntrinsic*` | Target-release class-file emission (17/21/26), `F06` constructs, `F07` collections, and intrinsic contracts | **Retain all** (each targets distinct emitted bytecode or descriptor contracts) |
+| Execution, memory, concurrency & oracles | `BytecodeOpcode*`, `BytecodePrimitive*`, `BytecodeExecutionTest`, `BytecodeEventTest`, `BytecodeConcurrencyTest`, `BytecodeException*`, `BytecodeThrowableBoundaryTest`, `BytecodeResourceTest`, `BytecodeHeap*`, `BytecodePublicationTest`, `BytecodeSharingTest`, `BytecodeWaitNotifyTest`, `BytecodeDynamicThreadsTest`, `BytecodeAtomic*`, `BytecodeCasLoopTest`, `BytecodeWiderAtomicsTest`, `BytecodeBatchingOracleTest`, `BytecodeDifferentialFuzzTest`, `BytecodeGeneratedTest`, `BytecodeInstructionOracle` | Single-opcode vs. batched equivalence, root-loss/sharing history, `F08` wait/notify, `F09` dynamic threads, `F11` SC atomics, independent instruction enumeration, and differential fuzzing | **Retain all** (independent oracles must not merge into production helpers; generated/fuzz cases protect different invariants) |
+| Reduction & approximate search | `BytecodeDpor*`, `BytecodeCbs*`, `BytecodeBitstate*`, `BytecodeStaticPorTest`, `BytecodeSearchContractTest`, `BytecodeEncodingTest` | `F10` atomic DPOR summaries & fallback, CBS preemption bounds, bitstate precision caveats, and `F12` static POR / symmetry eligibility | **Retain all** (distinct strategy-product and reduction-preservation proofs) |
+| Consumers, replay & evidence transport | `BytecodeReleaseTest`, `BytecodeAtomicReleaseTest`, `BytecodeBitstateReleaseTest`, `BytecodeCbsReleaseTest`, `BytecodeDporReleaseTest`, `BytecodeHeapReleaseTest`, `BytecodeLibraryReleaseTest`, `BytecodeReplay*`, `BytecodeEvidenceBoundaryTest`, `BytecodeResultTransportTest`, `BytecodeRuntimeBoundaryTest`, `BytecodeSnapshotProjectionTest`, `BytecodeTextBoundaryTest`, `BytecodeValueBoundaryTest` | Packaged CLI/JAR compatibility, strict replay, JSON schema/evidence ownership, and visualizer-facing contracts | **Retain all** (external consumer boundaries; distinct from unit/oracle suites) |
+| Fixtures, caching & measurement runners | `BytecodeFixtures`, `BytecodeFixtureCompiler`, `BytecodeFixtureCacheTest`, `BytecodeOracleCompiler`, `BytecodeOracleCacheTest`, `BytecodeMeasurementTest`, `BytecodeHeapMeasurementTest`, `BytecodeLoaderMeasurement`, `BytecodeOracleMeasurement`, `BytecodeInputProbe`, `BytecodeWorkProbe` | Independent oracle compilation/reuse (`F01`), correctness-gated SerialGC measurement harnesses (`94B`/`95`/`F03`), and mutation-harness probes | **Retain all** (opt-in `main` runners stay out of ordinary test execution) |
+
+**Audit outcome:** No whole bytecode test suite is proven redundant. Considered and rejected: merging
+independent oracles (`BytecodeInstructionOracle`, `BytecodeBatchingOracleTest`, `BytecodeDporOracleTest`,
+`BytecodeCbsOracleTest`), dropping compiler targets from `BytecodeCompilerMatrixTest`, and pruning
+negative admission boundary tests.
+
 ## Caveats
 
 - All timings above are single-machine macOS/aarch64 micro-measurements (`~0.4–40 ms` per run);
