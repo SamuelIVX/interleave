@@ -272,22 +272,61 @@ final class OpcodeExecutor {
         }
     }
 
+    /** Rejects further steps after a different execution has already terminated in failure or cutoff.
+     * @param state state to inspect
+     * @param owner selected owner
+     * @throws IllegalStateException if another execution is {@code FAILED} or {@code CUTOFF} and {@code owner} is neither */
+    private static void requirePrefixActive(BytecodeState state, int owner) {
+        Phase selected = state.executions.get(owner).phase;
+        if (selected != Phase.FAILED && selected != Phase.CUTOFF) {
+            for (var execution : state.executions.values()) {
+                if (execution.phase == Phase.FAILED || execution.phase == Phase.CUTOFF)
+                    throw new IllegalStateException("Execution prefix already ended");
+            }
+        }
+    }
+
     /**
      * Executes one selected opcode or pending event on a copy of its parent.
      * @param program immutable validated metadata
      * @param parent committed state, never modified
      * @param owner setup or fixed actor
      * @return isolated instruction/event result; blocked attempts preserve every parent value
+     * @throws IllegalStateException if another execution is {@code FAILED} or {@code CUTOFF} and {@code owner} is neither
      */
     static Result step(BytecodeProgram program, BytecodeState parent, int owner) {
-        Phase selected = parent.executions.get(owner).phase;
-        if (selected != Phase.FAILED
-                && selected != Phase.CUTOFF
-                && parent.executions.values().stream()
-                        .anyMatch(e -> e.phase == Phase.FAILED || e.phase == Phase.CUTOFF))
-            throw new IllegalStateException("Execution prefix already ended");
+        requirePrefixActive(parent, owner);
         var choice = probe(program, parent, owner);
-        BytecodeState state = parent.copy();
+        return stepOwned(program, parent.copy(), owner, choice);
+    }
+
+    /**
+     * Executes one selected opcode or pending event directly on exclusively owned scratch state.
+     * Callers must never pass a committed, shared, predecessor, or sibling state.
+     * @param program immutable validated metadata
+     * @param state exclusively owned scratch state, mutated in place
+     * @param owner setup, observer, or fixed actor
+     * @return instruction/event result backed by {@code state}
+     * @throws IllegalStateException before mutation if another execution is {@code FAILED} or {@code CUTOFF} and {@code owner} is neither
+     */
+    static Result stepOwned(BytecodeProgram program, BytecodeState state, int owner) {
+        requirePrefixActive(state, owner);
+        return stepOwned(program, state, owner, probe(program, state, owner));
+    }
+
+    /**
+     * Executes one selected opcode or pending event directly on exclusively owned scratch state
+     * using a probe computed from the same state before mutation.
+     * Callers must never pass a committed, shared, predecessor, or sibling state.
+     * @param program immutable validated metadata
+     * @param state exclusively owned scratch state, mutated in place
+     * @param owner setup, observer, or fixed actor
+     * @param choice probe computed from {@code state} immediately prior to this step
+     * @return instruction/event result backed by {@code state}
+     * @throws IllegalStateException before mutation if another execution is {@code FAILED} or {@code CUTOFF} and {@code owner} is neither
+     */
+    static Result stepOwned(BytecodeProgram program, BytecodeState state, int owner, Probe choice) {
+        requirePrefixActive(state, owner);
         Execution execution = state.executions.get(owner);
         if (choice.availability() == Availability.BLOCKED) return new Result(state, Kind.BLOCKED);
         switch (execution.phase) {
