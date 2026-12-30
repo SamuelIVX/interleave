@@ -195,8 +195,26 @@ class BytecodeReleaseTest {
                         .getAsJsonObject()
                         .get("programKind")
                         .getAsString());
+        var staticPorOk = cli(
+                directory,
+                "--bytecode",
+                "Fixture",
+                "--class-path",
+                classes.toString(),
+                "--strategy",
+                "STATIC_POR",
+                "--json");
+        assertEquals(0, staticPorOk.getKey(), staticPorOk.getValue());
+        assertEquals(
+                "STATIC_POR",
+                com.google.gson.JsonParser.parseString(staticPorOk.getValue())
+                        .getAsJsonObject()
+                        .getAsJsonArray("benchmarks")
+                        .get(0)
+                        .getAsJsonObject()
+                        .get("requestedStrategy")
+                        .getAsString());
         for (var extra : java.util.List.of(
-                new String[] {"--strategy", "STATIC_POR"},
                 new String[] {"--store", "unknown"},
                 new String[] {"--symmetry"},
                 new String[] {"--simplify-cutoff"},
@@ -210,8 +228,7 @@ class BytecodeReleaseTest {
             assertEquals(1, bad.getKey(), bad.getValue());
             assertTrue(bad.getValue().contains("BYTECODE"), bad.getValue());
         }
-        for (var extra :
-                java.util.List.of(new String[] {"--strategy", "STATIC_POR"}, new String[] {"--store", "unknown"})) {
+        for (var extra : java.util.Collections.singletonList(new String[] {"--store", "unknown"})) {
             var args = new java.util.ArrayList<String>(java.util.List.of(
                     "--bytecode",
                     "Fixture",
@@ -220,7 +237,9 @@ class BytecodeReleaseTest {
             args.addAll(java.util.List.of(extra));
             var bad = cli(directory, args.toArray(String[]::new));
             assertEquals(1, bad.getKey(), bad.getValue());
-            assertTrue(bad.getValue().contains("BYTECODE supports DFS, DPOR or CONTEXT_BOUNDED"), bad.getValue());
+            assertTrue(
+                    bad.getValue().contains("BYTECODE supports DFS, DPOR, STATIC_POR or CONTEXT_BOUNDED"),
+                    bad.getValue());
         }
         assertEquals(1, cli(directory, "--bytecode", "Fixture").getKey());
         assertEquals(1, cli(directory, "--class-path", classes.toString()).getKey());
@@ -455,7 +474,8 @@ class BytecodeReleaseTest {
         for (var strategy : dev.samhb.interleave.Strategy.values())
             if (strategy != dev.samhb.interleave.Strategy.DFS
                     && strategy != dev.samhb.interleave.Strategy.CONTEXT_BOUNDED
-                    && strategy != dev.samhb.interleave.Strategy.DPOR)
+                    && strategy != dev.samhb.interleave.Strategy.DPOR
+                    && strategy != dev.samhb.interleave.Strategy.STATIC_POR)
                 assertThrows(
                         IllegalArgumentException.class,
                         () -> InterleaveRunner.builder()
