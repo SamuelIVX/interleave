@@ -100,16 +100,19 @@ class BytecodeStaticPorTest {
                 public Fixture() {}
                 @Actor(id = 0) public void t0() { a = 1; a = 0; }
                 @Actor(id = 1) public void t1() { b = 2; }
-                @Check(when = Check.When.ALWAYS) public boolean invariant() { return a == 0; }
+                @Check(when = Check.When.ALWAYS) public boolean invariant() { return a == 0 || b == 0; }
             }
             """);
         var program = BytecodeLoader.load(classes, "Fixture", BytecodeLimits.defaults());
         var decision = BytecodeDporAnalysis.analyze(program);
         assertTrue(decision.admitted());
         assertTrue(decision.observeAll());
+        var dfs = new BytecodeExplorer(program, BytecodeScheduler.Mode.BATCHED, null, true, null, null, 0, 0, false)
+                .explore(10000);
         var staticPor = new BytecodeExplorer(
                         program, BytecodeScheduler.Mode.BATCHED, null, true, null, decision, 0, 0, true)
                 .explore(10000);
+        assertTrue(dfs.witnesses().stream().anyMatch(w -> w.outcome().kind() == BytecodeExplorer.Kind.CHECK_FALSE));
         assertTrue(
                 staticPor.witnesses().stream().anyMatch(w -> w.outcome().kind() == BytecodeExplorer.Kind.CHECK_FALSE));
     }
@@ -181,6 +184,58 @@ class BytecodeStaticPorTest {
                 "WAIT_NOTIFY_STATE",
                 BytecodeSymmetry.analyze(BytecodeLoader.load(waitClasses, "Fixture", BytecodeLimits.defaults()))
                         .reason());
+
+        var branchClasses = BytecodeFixtures.compile(directory.resolve("symBranch"), 26, """
+            @Model public class Fixture {
+                public int x;
+                public Fixture() {}
+                @Actor(id = 0) public void a0() { if (x == 0) x = 1; }
+                @Actor(id = 1) public void a1() { if (x == 0) x = 1; }
+            }
+            """);
+        var branch = BytecodeSymmetry.analyze(BytecodeLoader.load(branchClasses, "Fixture", BytecodeLimits.defaults()));
+        assertTrue(branch.eligible());
+        assertEquals(List.of(List.of(0, 1)), branch.classes());
+
+        var monitorClasses = BytecodeFixtures.compile(directory.resolve("symMonitor"), 26, """
+            @Model public class Fixture {
+                public final Object lock = new Object();
+                public int x;
+                public Fixture() {}
+                @Actor(id = 0) public void a0() { synchronized (lock) { x = 1; } }
+                @Actor(id = 1) public void a1() { synchronized (lock) { x = 1; } }
+            }
+            """);
+        assertEquals(
+                "UNSUMMARIZED_MONITOR_OR_EXCEPTION",
+                BytecodeSymmetry.analyze(BytecodeLoader.load(monitorClasses, "Fixture", BytecodeLimits.defaults()))
+                        .reason());
+
+        var arrayClasses = BytecodeFixtures.compile(directory.resolve("symArray"), 26, """
+            @Model public class Fixture {
+                public Object arr;
+                public Fixture() {}
+                @Actor(id = 0) public void a0() { arr = new int[1]; }
+                @Actor(id = 1) public void a1() { arr = new boolean[1]; }
+            }
+            """);
+        var arraySym =
+                BytecodeSymmetry.analyze(BytecodeLoader.load(arrayClasses, "Fixture", BytecodeLimits.defaults()));
+        assertFalse(arraySym.eligible());
+        assertEquals("NO_IDENTICAL_ACTORS", arraySym.reason());
+
+        var stringClasses = BytecodeFixtures.compile(directory.resolve("symStr"), 26, """
+            @Model public class Fixture {
+                public String s;
+                public Fixture() {}
+                @Actor(id = 0) public void a0() { s = "a;PUTFIELD:Fixture.s:Ljava/lang/String;;ALOAD_0@0;LDC=b"; }
+                @Actor(id = 1) public void a1() { s = "a"; s = "b"; }
+            }
+            """);
+        var stringSym =
+                BytecodeSymmetry.analyze(BytecodeLoader.load(stringClasses, "Fixture", BytecodeLimits.defaults()));
+        assertFalse(stringSym.eligible());
+        assertEquals("NO_IDENTICAL_ACTORS", stringSym.reason());
     }
 
     /** Extracts distinct normalized outcome kinds.

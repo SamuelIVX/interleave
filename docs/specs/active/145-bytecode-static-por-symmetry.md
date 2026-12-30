@@ -2,7 +2,7 @@
 
 ## Objective
 
-Extend `interleave`'s bytecode exact-search reduction story by adding a conservative, certified **static persistent-set POR** option (`Strategy.STATIC_POR` on bytecode) that reuses `BytecodeDporAnalysis`'s proven metadata-only summaries, plus a **symmetric actor canonicalization** design for identical `@Actor` methods. Stage 1 delivers certified static POR admission/reduction with explicit fallback to `DFS` and keeps symmetry reduction opt-in and fail-closed whenever actor IDs, monitors, or wait sets break symmetry.
+Extend `interleave`'s bytecode exact-search reduction story by adding a conservative, certified **static persistent-set POR** option in `BytecodeExplorer` (reusing `BytecodeDporAnalysis`'s proven metadata-only summaries without sleep sets) plus a metadata-only **actor symmetry eligibility** analyzer (`BytecodeSymmetry`). Public `Strategy.STATIC_POR` routing through `InterleaveRunner` / `BytecodeRuntime` (and corresponding `docs/visualizer.js` schema update) is **pending** a future Stage 2.
 
 ## Scope
 
@@ -50,7 +50,7 @@ Extend `interleave`'s bytecode exact-search reduction story by adding a conserva
 - `BytecodeStaticPorTest` verifies:
   - Disjoint-field and disjoint-`final`-atomic models are admitted under `STATIC_POR`, reduce explored states relative to `DFS`, and match `DFS` terminal outcomes.
   - Conflicting field/CAS models preserve all `DFS` outcomes and catch violations identically.
-  - Unsupported models (loops, `AtomicReference`, dynamic threads) fall back to `DFS` with the exact fallback reason.
+  - Unsupported-model static-mode fallback test (`unsupportedModelsFallBackWithExactReason`): **pending** (Stage 2 when public `Strategy.STATIC_POR` routing lands).
   - `ALWAYS` check invariants catch transient violations identically to `DFS`.
 - `spotlessCheck`, strict `javadoc`, `BytecodeStaticPorTest`, `BytecodeDporAtomicsTest`, and `BytecodeDporAdmissionTest` pass on JDK 26.
 
@@ -70,7 +70,7 @@ Extend `interleave`'s bytecode exact-search reduction story by adding a conserva
 
 - `disjointFieldsAndAtomicsReduceUnderStaticPor (R1, R2, R4)`
 - `conflictingWritesAndCasPreserveAllDfsOutcomes (R2, FM2)`
-- `unsupportedModelsFallBackWithExactReason (R3, FM1)`
+- `unsupportedModelsFallBackWithExactReason (R3, FM1)` — **pending** (Stage 2 public routing)
 - `alwaysCheckPreservesTransientViolation (R5)`
 
 ## Constraints
