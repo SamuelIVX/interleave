@@ -202,11 +202,6 @@ jobs:
           CI: "true"
         run: ./scripts/smoke.sh
 
-      - name: Run quickstart smoke test
-        env:
-          CI: "true"
-        run: ./scripts/smoke.sh
-
   visualizer:
     name: Visualizer compatibility
     needs: [changes]

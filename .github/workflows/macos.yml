@@ -32,3 +32,8 @@ jobs:
 
       - name: Run check on macOS
         run: ./gradlew check --no-daemon
+
+      - name: Run quickstart smoke test
+        env:
+          CI: "true"
+        run: ./scripts/smoke.sh

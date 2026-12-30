@@ -12,11 +12,7 @@ future capability.
 
 **Baseline:** remote `main` at `86c2cbc` (through [PR #228](https://github.com/SamuelIVX/interleave/pull/228), Spec 145 Stage 1). Historical planning baseline was `16c39c6` / PR #161. Verify remote `main`, PR state and current source before resuming any row.
 
-**Sequence:** finish PR #161, then the calibration/evidence closure step and its documentation PR,
-then the follow-ups below. Authoring this plan does not dispatch calibration, merge a PR or start
-implementation. Publish each PR, report its link and stop for Sam's review/CI/merge updates.
-Sam explicitly authorized pushing this documentation-only consolidated plan directly to main;
-that exception does not change the future implementation sequence or its PR gates.
+**Sequence:** PR #161 (`F01`) is merged. Feature rows `F05`–`F11` and `F12` Stage 1 are merged through [PR #228](https://github.com/SamuelIVX/interleave/pull/228); `F02` calibration remains pending, `F03`–`F04` remain unstarted, and `F13`–`F16` dispositions are recorded below. Publish each PR, report its link and stop for Sam's review/CI/merge updates.
 
 The wider workstreams are now **queued for planning**. This supersedes older statements that they
 are unselected for future consideration, including roadmap #11, but does not silently enable them
@@ -83,9 +79,9 @@ each specification. Complete rows sequentially; a conditional optimization can c
 | Order / ID | Workstream | Entry dependency | Delivery and exit gate | Status / size / risk |
 |---|---|---|---|---|
 | 1 / F01 | Finish compiler reuse | Current PR #161 | Review, applicable CI and merge; preserve independent oracle execution and fresh caller files | **Merged** |
-| 2 / F02 | Calibration and current-status closure | F01 merged | Fresh complete references plus shard trials; evidence/status PR with honest disposition | **Merged** |
-| 3 / F03 | Cost and test-responsibility baseline | F02 calibration accepted; status-closure documentation PR merged | Reproducible measurements and contract inventory; identify justified changes without weakening coverage | **Merged** |
-| 4 / F04 | Reduce repeated state copies | F03 shows material copy/allocation cost | One focused owned-execution change, reference equivalence and measured allocation benefit | **Merged** |
+| 2 / F02 | Calibration and current-status closure | F01 merged | Fresh complete references plus shard trials; evidence/status PR with honest disposition | Pending; full-reference calibration run `48483560372` timed out at 180m (no accepted closure) |
+| 3 / F03 | Cost and test-responsibility baseline | F02 calibration accepted; status-closure documentation PR merged | Reproducible measurements and contract inventory; identify justified changes without weakening coverage | Queued measurement/audit (waiting on `F02`) |
+| 4 / F04 | Reduce repeated state copies | F03 shows material copy/allocation cost | One focused owned-execution change, reference equivalence and measured allocation benefit | Conditional implementation (not started; `OpcodeExecutor.step` still copies `parent` per call) |
 | 5 / F05 | Bound loader-analysis growth | F03; F04 disposition recorded | Constrained-process investigation, then a separate hardening spec if justified | **Merged** (PR #212; plus `E1` #210, `D2` #211, shared CI #214) |
 | 6 / F06 | Initializers, bootstraps and compiler constructs | F05 disposition; stable verification baseline | Staged admission/initialization specifications, then complete vertical behavior PRs | **Merged** — Spec 139 (`#213`, `#215`–`#217`, `#219`) |
 | 7 / F07 | Collections | F06 disposition; specify required admitted constructs | Bounded descriptor-level subset with aliases, mutation, accounting and consumers | **Merged** — Spec 140 (`#221`–`#223`) |
@@ -97,7 +93,7 @@ each specification. Complete rows sequentially; a conditional optimization can c
 | 13 / F13 | Weak-memory roadmap #11 | F12 disposition; separate scope/model decision | Explicit memory model, state/events, search, evidence and replay specifications | **Deferred** behind a memory-model decision gate (no model/bound selected yet; partial weak memory would violate honesty; SC boundary is already stated) |
 | 14 / F14 | Atomic ordering variants | F13 selects and establishes required memory semantics | Explicit acquire/release/opaque/lazy/fence/weak-CAS semantics as selected | **Closed, deferred pending `F13`** (acquire/release/opaque/fences are vacuous under SC beyond admission; `weakCompareAndSet` spurious failure *is* observable under SC and could be decided independently) |
 | 15 / F15 | Reflection, I/O and broader platform execution | Prior row dispositions; environment/trust model | Feasibility first; staged controlled capabilities only after explicit scope decisions | **Closed out of scope** for arbitrary host execution/reflection (stated adoption boundary; a future bounded, modeled data-in/data-out environment remains compatible with no-delegation guarantees) |
-| 16 / F16 | Frozen exhaustion and fuel-free cycle detection | Earlier semantic decisions recorded; bounded reference retained | Separate research arguments and counterexamples; implementation only if separately approved | **Split:** (a) fuel-free cycle detection **closed** (repeating states already terminate via the exact visited-state store; unbounded non-repeating growth is undecidable, so fuel/`MAX_STATES` are the sound approximation); (b) frozen exhaustion retained as a **separate small research note** on prefix-ending semantics |
+| 16 / F16 | Frozen exhaustion and fuel-free cycle detection | Earlier semantic decisions recorded; bounded reference retained | Separate research arguments and counterexamples; implementation only if separately approved | **Split:** (a) fuel-free cycle detection **closed** (canonical keys include each actor's monotonic `instructions` counter, so loops terminate at `INSTRUCTION_FUEL`, not by repeating keys; unbounded non-repeating state growth is undecidable, so fuel/`MAX_STATES` remain the sound approximation); (b) frozen exhaustion retained as a **separate small research note** on prefix-ending semantics |
 
 Sizes are relative planning estimates, not durations or promised PR totals. "Disposition" means
 accepted completion, justified no-change conclusion, or an explicitly approved deferral; it does not
@@ -108,9 +104,9 @@ language features need new summaries or exhaustive fallback when they arrive.
 
 ## Near-term execution briefs
 
-### F01/F02 — finish the prerequisite and close validation honestly
+### F01/F02 — prerequisite merged; calibration remains pending
 
-Finish PR #161 before launching the new calibration. Use the same required immutable revision and
+PR #161 (`F01`) is merged. Before closing `F02`, run the same required immutable revision and
 protocol across the fresh full references and both shard trials. Preserve the existing cap, full
 eligible covering tests, operators, status accounting and acceptance rules. Diagnose actual failed
 jobs before retrying or proposing a change; no automatic cap increase or reused partial reference.
