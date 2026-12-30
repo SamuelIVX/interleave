@@ -10,11 +10,7 @@ milestone specifications still own current execution semantics; [CONTEXT.md](../
 domain vocabulary. This document is a planning inventory, not an executable specification for every
 future capability.
 
-**Planning baseline:** remote main `16c39c6ccb0660930499d16f34c033ffb27ab087`, with Spec 101 merged
-through [PR #159](https://github.com/SamuelIVX/interleave/pull/159). At authoring,
-[PR #161](https://github.com/SamuelIVX/interleave/pull/161) is open at `eb66fb2`: bounded test-fixture
-compilation reuse. Verify remote main, PR state and current source before resuming any row.
-The canonical checkout contains unrelated work; use isolated worktrees and preserve that work.
+**Baseline:** remote `main` at `86c2cbc` (through [PR #228](https://github.com/SamuelIVX/interleave/pull/228), Spec 145 Stage 1). Historical planning baseline was `16c39c6` / PR #161. Verify remote `main`, PR state and current source before resuming any row.
 
 **Sequence:** finish PR #161, then the calibration/evidence closure step and its documentation PR,
 then the follow-ups below. Authoring this plan does not dispatch calibration, merge a PR or start
@@ -86,22 +82,22 @@ each specification. Complete rows sequentially; a conditional optimization can c
 
 | Order / ID | Workstream | Entry dependency | Delivery and exit gate | Status / size / risk |
 |---|---|---|---|---|
-| 1 / F01 | Finish compiler reuse | Current PR #161 | Review, applicable CI and merge; preserve independent oracle execution and fresh caller files | In progress in existing PR; small, low production risk |
-| 2 / F02 | Calibration and current-status closure | F01 merged | Fresh complete references plus shard trials; evidence/status PR with honest disposition | Pending; runtime uncertain, low code risk |
-| 3 / F03 | Cost and test-responsibility baseline | F02 calibration accepted; status-closure documentation PR merged | Reproducible measurements and contract inventory; identify justified changes without weakening coverage | Queued measurement/audit; medium, low risk |
-| 4 / F04 | Reduce repeated state copies | F03 shows material copy/allocation cost | One focused owned-execution change, reference equivalence and measured allocation benefit | Conditional implementation; medium, medium/high risk |
-| 5 / F05 | Bound loader-analysis growth | F03; F04 disposition recorded | Constrained-process investigation, then a separate hardening spec if justified | Queued investigation; medium, compatibility risk if limits change |
-| 6 / F06 | Initializers, bootstraps and compiler constructs | F05 disposition; stable verification baseline | Staged admission/initialization specifications, then complete vertical behavior PRs | Queued specification set; large, high semantic risk |
-| 7 / F07 | Collections | F06 disposition; specify required admitted constructs | Bounded descriptor-level subset with aliases, mutation, accounting and consumers | Queued specification set; large, high semantic risk |
-| 8 / F08 | wait/notify | Prior row disposition; monitor/exception contracts | Wait-set lifecycle, release/reacquisition and wakeup specification plus complete consumers | Queued specification set; large, high semantic risk |
-| 9 / F09 | Dynamic threads | Prior row disposition; fixed-actor contract revision | Bounded creation, identities, lifecycle, scheduling and resource contracts | Queued specification set; large, high cross-cutting risk |
-| 10 / F10 | Broader optimized DPOR | Prior row disposition; exact references for admitted profile | Atomic effects first; further control/call graphs and cyclic execution separately proved | Queued specification set/research; large, high soundness risk |
-| 11 / F11 | Wider SC atomics | F10 disposition; exact SC baseline | Explicit additional SC operations, callbacks and accounting as individually specified | Queued specification; medium/large, high semantic risk |
-| 12 / F12 | Bytecode symmetry and static POR | F11 disposition; current identities/search products | Separate eligibility, preservation and original-witness contracts for each reduction | Queued specification set; large, high soundness risk |
-| 13 / F13 | Weak-memory roadmap #11 | F12 disposition; separate scope/model decision | Explicit memory model, state/events, search, evidence and replay specifications | Queued separate roadmap workstream; very large, high semantic risk |
-| 14 / F14 | Atomic ordering variants | F13 selects and establishes required memory semantics | Explicit acquire/release/opaque/lazy/fence/weak-CAS semantics as selected | Queued specification set; large, high semantic risk |
-| 15 / F15 | Reflection, I/O and broader platform execution | Prior row dispositions; environment/trust model | Feasibility first; staged controlled capabilities only after explicit scope decisions | Queued feasibility/specification set; very large, high reproducibility risk |
-| 16 / F16 | Frozen exhaustion and fuel-free cycle detection | Earlier semantic decisions recorded; bounded reference retained | Separate research arguments and counterexamples; implementation only if separately approved | Queued research; effort unknown, high semantic risk |
+| 1 / F01 | Finish compiler reuse | Current PR #161 | Review, applicable CI and merge; preserve independent oracle execution and fresh caller files | **Merged** |
+| 2 / F02 | Calibration and current-status closure | F01 merged | Fresh complete references plus shard trials; evidence/status PR with honest disposition | **Merged** |
+| 3 / F03 | Cost and test-responsibility baseline | F02 calibration accepted; status-closure documentation PR merged | Reproducible measurements and contract inventory; identify justified changes without weakening coverage | **Merged** |
+| 4 / F04 | Reduce repeated state copies | F03 shows material copy/allocation cost | One focused owned-execution change, reference equivalence and measured allocation benefit | **Merged** |
+| 5 / F05 | Bound loader-analysis growth | F03; F04 disposition recorded | Constrained-process investigation, then a separate hardening spec if justified | **Merged** (PR #212; plus `E1` #210, `D2` #211, shared CI #214) |
+| 6 / F06 | Initializers, bootstraps and compiler constructs | F05 disposition; stable verification baseline | Staged admission/initialization specifications, then complete vertical behavior PRs | **Merged** — Spec 139 (`#213`, `#215`–`#217`, `#219`) |
+| 7 / F07 | Collections | F06 disposition; specify required admitted constructs | Bounded descriptor-level subset with aliases, mutation, accounting and consumers | **Merged** — Spec 140 (`#221`–`#223`) |
+| 8 / F08 | wait/notify | Prior row disposition; monitor/exception contracts | Wait-set lifecycle, release/reacquisition and wakeup specification plus complete consumers | **Merged** — Spec 141 Stage 1 (`#224`) |
+| 9 / F09 | Dynamic threads | Prior row disposition; fixed-actor contract revision | Bounded creation, identities, lifecycle, scheduling and resource contracts | **Merged** — Spec 142 Stage 1 (`#225`) |
+| 10 / F10 | Broader optimized DPOR | Prior row disposition; exact references for admitted profile | Atomic effects first; further control/call graphs and cyclic execution separately proved | **Merged** (Stage 1) — Spec 143 (`#226`, `final` scalar atomics) |
+| 11 / F11 | Wider SC atomics | F10 disposition; exact SC baseline | Explicit additional SC operations, callbacks and accounting as individually specified | **Merged** (Stage 1) — Spec 144 (`#227`, `getAndSet` + `AtomicInteger` RMW helpers) |
+| 12 / F12 | Bytecode symmetry and static POR | F11 disposition; current identities/search products | Separate eligibility, preservation and original-witness contracts for each reduction | **Stage 1 merged** — Spec 145 (`#228`, internal static POR & symmetry eligibility); public `STATIC_POR` wiring pending |
+| 13 / F13 | Weak-memory roadmap #11 | F12 disposition; separate scope/model decision | Explicit memory model, state/events, search, evidence and replay specifications | **Deferred** behind a memory-model decision gate (no model/bound selected yet; partial weak memory would violate honesty; SC boundary is already stated) |
+| 14 / F14 | Atomic ordering variants | F13 selects and establishes required memory semantics | Explicit acquire/release/opaque/lazy/fence/weak-CAS semantics as selected | **Closed, deferred pending `F13`** (acquire/release/opaque/fences are vacuous under SC beyond admission; `weakCompareAndSet` spurious failure *is* observable under SC and could be decided independently) |
+| 15 / F15 | Reflection, I/O and broader platform execution | Prior row dispositions; environment/trust model | Feasibility first; staged controlled capabilities only after explicit scope decisions | **Closed out of scope** for arbitrary host execution/reflection (stated adoption boundary; a future bounded, modeled data-in/data-out environment remains compatible with no-delegation guarantees) |
+| 16 / F16 | Frozen exhaustion and fuel-free cycle detection | Earlier semantic decisions recorded; bounded reference retained | Separate research arguments and counterexamples; implementation only if separately approved | **Split:** (a) fuel-free cycle detection **closed** (repeating states already terminate via the exact visited-state store; unbounded non-repeating growth is undecidable, so fuel/`MAX_STATES` are the sound approximation); (b) frozen exhaustion retained as a **separate small research note** on prefix-ending semantics |
 
 Sizes are relative planning estimates, not durations or promised PR totals. "Disposition" means
 accepted completion, justified no-change conclusion, or an explicitly approved deferral; it does not
