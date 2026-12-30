@@ -15,27 +15,41 @@
 
 1. In [OpcodeExecutor.java](../../src/main/java/dev/samhb/interleave/bytecode/OpcodeExecutor.java),
    `requirePrefixActive` throws `IllegalStateException("Execution prefix already ended")` if any
-   execution is in `Phase.FAILED` or `Phase.CUTOFF` and a different owner attempts to step.
-2. When an actor exhausts `INSTRUCTION_FUEL`, it transitions to `Phase.CUTOFF_PENDING` and then
-   `Phase.CUTOFF`, freezing the prefix immediately.
-3. Because cutoff wins over further interleavings of *other* actors, the search honestly reports
-   `INCOMPLETE` / `CUTOFF` with the exact `reason`, `location`, `limit`, `required`, `remaining`,
-   and `budgetOwner`.
+   execution is in terminal `Phase.FAILED` or `Phase.CUTOFF` and a different owner attempts to step.
+2. When an actor exhausts `INSTRUCTION_FUEL`, it first transitions to `Phase.CUTOFF_PENDING` and the
+   scheduler yields ([BytecodeScheduler.java](../../src/main/java/dev/samhb/interleave/bytecode/BytecodeScheduler.java)).
+   While cutoff is pending, another runnable actor can still execute before a later scheduling
+   selection delivers terminal `Phase.CUTOFF`, as permitted by
+   [bytecode-contract.md](bytecode-contract.md).
+3. Prefix freezing begins only at **terminal `Phase.CUTOFF` delivery** — after that transition,
+   no other actor steps on that prefix. The search honestly reports `INCOMPLETE` / `CUTOFF` with the
+   exact `reason`, `location`, `limit`, `required`, `remaining`, and `budgetOwner`.
 4. Pending cleanup fault context is retained (see Spec 94C), so a fault observed during monitor
    cleanup is never silently dropped or misclassified as a clean completion.
 
-## Tradeoff analyzed
+## Tradeoff and counterexample
 
-- **Freeze immediately on first cutoff (current):** sound and minimal. No post-cutoff states are
-  explored, avoiding state explosion from running remaining actors after the modeled execution has
-  already left the bounded fuel envelope.
-- **Continue other actors after one actor freezes (alternative):** could discover violations in
-  independent actors *past* the cutoff, but breaks the single-prefix termination invariant in
-  `requirePrefixActive`, complicates `FINAL` check semantics (a frozen actor never finished), and
-  risks presenting partial-prefix violations as if the whole program ran normally.
+- **Freeze at terminal `CUTOFF` delivery (current):** sound and minimal. Once `CUTOFF` is delivered,
+  no post-cutoff states are explored, avoiding state explosion and preserving the single-prefix
+  termination invariant in `requirePrefixActive`.
+- **Continue other actors after terminal `CUTOFF` (alternative):** breaks the single-prefix
+  termination invariant and can alter check outcomes past the bounded envelope.
+
+Concrete schedule counterexample:
+- Shared state: `int x = 0; boolean ready = false;`
+- Actor 0: loops until exhausting `INSTRUCTION_FUEL` before setting `ready = true`.
+- Actor 1: `if (ready) { return; } x = 1;`
+- `@Check(when = Check.When.FINAL)` (or `ALWAYS`): `x == 0`
+- **Current behavior (freeze at terminal `CUTOFF`):** Actor 0 hits `CUTOFF_PENDING`, then terminal
+  `CUTOFF` is delivered before Actor 1 executes `x = 1`. The prefix ends honestly as
+  `INCOMPLETE` / `CUTOFF` with `x == 0` intact; `FINAL` checks do not run on an abnormal prefix.
+- **If Actor 1 continued past terminal `CUTOFF`:** Actor 1 runs `x = 1`, tripping the `ALWAYS`
+  check `x == 0` (or producing a misleading post-cutoff state where `ready` is still `false` solely
+  because Actor 0 was artificially stopped by fuel, not by a real schedule of the program).
 
 ## Conclusion
 
-Keep the current **freeze-immediately** `CUTOFF` semantics. It is sound, honest about
-incompleteness, and keeps replay/evidence unambiguous. Reopen only if a specific use case needs
-per-actor partial-run diagnostics distinct from whole-prefix `CUTOFF`.
+Keep the current **freeze-at-terminal-`CUTOFF`-delivery** semantics (allowing runnable actors to
+interleave only while cutoff is `CUTOFF_PENDING`). It is sound, honest about incompleteness, and
+keeps replay/evidence unambiguous. Reopen only if a specific use case needs per-actor partial-run
+diagnostics distinct from whole-prefix `CUTOFF`.
