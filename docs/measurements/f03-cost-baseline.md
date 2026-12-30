@@ -35,6 +35,67 @@ In addition to the four checked-in fixtures above, two targeted workloads were p
 - `arith-batch`: two actors executing 6-iteration local arithmetic loops before updating `x`.
 - `check-heavy`: two actors mutating a 16-element `int[]` with an `@Check(when=Check.When.ALWAYS)` observer scanning the array.
 
+### Reproduction procedure and targeted fixture sources
+
+1. Baseline `profileBytecode` / `profileBytecodeHeap` (JDK 26):
+   ```sh
+   ./gradlew --max-workers=1 -PpitestThreads=1 profileBytecode profileBytecodeHeap -PprofileFork=f03-baseline
+   ```
+2. Allocation & JFR probe: run an external package-private harness on `build/classes/java/main:build/classes/java/test:build/resources/test` plus `junit-jupiter-api` / `opentest4j` (for `BytecodeFixtures`) with `-Xmx512m -Xms512m`, measuring `com.sun.management.ThreadMXBean.getCurrentThreadAllocatedBytes()` (3 warmups, 5 repetitions, median reported) and recording `jdk.jfr.Configuration.getConfiguration("profile")` over `120` iterations of the four checked-in fixtures and `80` iterations of the two targeted workloads in `BATCHED` mode. Classify `jdk.ObjectAllocationSample` (weighted by `weight`) and `jdk.ExecutionSample` by first matching stack frame (`BytecodeState.copy`/`ObjectValue.copy`/`Execution.copy`/`Frame.copy` → `STATE_COPY`, `canonical` → `CANONICAL_ENCODE`, `OpcodeExecutor.probe` → `OPCODE_PROBE`, `OpcodeExecutor.step`/`stepOwned` → `OPCODE_STEP_OTHER`, etc.).
+
+Targeted `arith-batch` fixture source:
+```java
+@Model public class Fixture {
+    public int x;
+    public Fixture() {}
+    @Actor(id=0) public void actor0() {
+        int a = 1;
+        for (int i = 0; i < 6; i++) {
+            a = a * 3 + i;
+            a = a ^ (i + 5);
+            a = a + (i * 2);
+        }
+        x = x + a;
+    }
+    @Actor(id=1) public void actor1() {
+        int b = 2;
+        for (int i = 0; i < 6; i++) {
+            b = b * 5 + i;
+            b = b ^ (i + 7);
+            b = b + (i * 3);
+        }
+        x = x + b;
+    }
+}
+```
+
+Targeted `check-heavy` fixture source:
+```java
+@Model public class Fixture {
+    public int[] data = new int[16];
+    public int sum;
+    public Fixture() {}
+    @Actor(id=0) public void actor0() {
+        data[0] = 1;
+        data[1] = 2;
+        sum = data[0] + data[1];
+    }
+    @Actor(id=1) public void actor1() {
+        data[2] = 3;
+        data[3] = 4;
+        sum = sum + data[2];
+    }
+    @Check(when=Check.When.ALWAYS)
+    public boolean checkAll() {
+        int total = 0;
+        for (int i = 0; i < data.length; i++) {
+            total += data[i];
+        }
+        return total >= 0;
+    }
+}
+```
+
 JFR allocation buckets (`BATCHED`, total sampled: `7,736,839,880 B`, `107` CPU samples):
 
 | Bucket | Allocation (B) | Share | CPU samples | Share |
