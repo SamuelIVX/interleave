@@ -213,6 +213,8 @@ final class BytecodeExplorer {
 
     /** Optional proved bytecode reduction, never a source future-list adapter. */
     private final BytecodeDporAnalysis.Decision dpor;
+    /** When true, uses persistent-set pruning from {@link #dpor} without dynamic sleep sets. */
+    private final boolean staticPor;
     /** Optional exact context bound; null preserves ordinary DFS membership. */
     private final Integer maxPreemptions;
     /** Immutable validated artifact. */
@@ -325,10 +327,34 @@ final class BytecodeExplorer {
             BytecodeDporAnalysis.Decision dpor,
             int bits,
             int hashes) {
+        this(program, mode, maxTime, captureEvidence, maxPreemptions, dpor, bits, hashes, false);
+    }
+
+    /** Selects an owned exact/approximate store with optional static persistent-set POR.
+     * @param program frozen artifact
+     * @param mode scheduling granularity
+     * @param maxTime external deadline
+     * @param captureEvidence retain concrete snapshots
+     * @param maxPreemptions optional CBS bound
+     * @param dpor admitted reduction certificate
+     * @param bits zero for exact, otherwise filter capacity
+     * @param hashes zero for exact, otherwise positive probes
+     * @param staticPor skip dynamic sleep sets while keeping persistent-set pruning */
+    BytecodeExplorer(
+            BytecodeProgram program,
+            BytecodeScheduler.Mode mode,
+            java.time.Duration maxTime,
+            boolean captureEvidence,
+            Integer maxPreemptions,
+            BytecodeDporAnalysis.Decision dpor,
+            int bits,
+            int hashes,
+            boolean staticPor) {
         membership = new BytecodeMembership(bits, hashes);
         if (dpor != null && (!dpor.admitted() || dpor.program() != program || maxPreemptions != null))
             throw new IllegalArgumentException("Invalid DPOR certificate binding");
         this.dpor = dpor;
+        this.staticPor = staticPor && dpor != null;
         if (maxPreemptions != null && maxPreemptions < 0)
             throw new IllegalArgumentException("Negative preemption bound");
         this.maxPreemptions = maxPreemptions;
@@ -390,7 +416,7 @@ final class BytecodeExplorer {
             int actor = frame.choices.get(frame.next++);
             BytecodeScheduler.Transition transition;
             Set<BytecodeDporAnalysis.Action> nextSleep = null;
-            if (dpor != null) {
+            if (dpor != null && !staticPor) {
                 nextSleep = new HashSet<>();
                 var action = BytecodeDporAnalysis.action(frame.state, actor);
                 if (frame.sleep.contains(action)) continue;
@@ -474,16 +500,20 @@ final class BytecodeExplorer {
         Integer sleepMask = null;
         if (dpor != null) {
             if (!BytecodeDporAnalysis.runtimeSafe(dpor, state)
-                    || sleep.stream().anyMatch(a -> !a.equals(BytecodeDporAnalysis.action(state, a.actor())))) {
+                    || (!staticPor
+                            && sleep.stream()
+                                    .anyMatch(a -> !a.equals(BytecodeDporAnalysis.action(state, a.actor()))))) {
                 path = withSnapshot(state, path, canonical);
                 interrupt(state, path, "DPOR_CERTIFICATE_CONTRADICTION");
                 return null;
             }
-            // Full state contains each action's complete continuation; the membership mask identifies
-            // exactly which unchanged continuations sleep. No ordinal/source Step stands in for it.
-            int mask = 0;
-            for (var action : sleep) mask |= 1 << action.actor();
-            sleepMask = mask;
+            if (!staticPor) {
+                // Full state contains each action's complete continuation; the membership mask identifies
+                // exactly which unchanged continuations sleep. No ordinal/source Step stands in for it.
+                int mask = 0;
+                for (var action : sleep) mask |= 1 << action.actor();
+                sleepMask = mask;
+            }
         }
         key = membership.encode(canonical, maxPreemptions, lastActor, cost, sleepMask);
         if (membership.contains(key)) return null;
