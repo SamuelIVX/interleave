@@ -25,14 +25,16 @@ final class BytecodeReplay {
         cancelled();
         var data = record.bytecodeEvidence();
         if (data == null
-                || (data.version() != 3 && data.version() != 4 && data.version() != 5)
+                || (data.version() != 3 && data.version() != 4 && data.version() != 5 && data.version() != 6)
                 || record.evidence() != null
                 || !BytecodeRuntime.identity(
                                 program,
                                 data.identity().maxPreemptions(),
-                                data.identity().requestedStrategy().equals("DPOR")
+                                Set.of("DPOR", "STATIC_POR")
+                                                .contains(data.identity().requestedStrategy())
                                         ? BytecodeDporAnalysis.analyze(program)
-                                        : null)
+                                        : null,
+                                data.identity().requestedStrategy().equals("STATIC_POR"))
                         .equals(data.identity())
                 || !program.artifactDigest().equals(record.programHash()))
             throw corrupt("Bytecode artifact/model/declaration/profile/limits/mode mismatch");

@@ -23,7 +23,7 @@ public record BytecodeEvidence(
         implements Serializable {
     /** Freezes aligned evidence and rejects incompatible schemas or a nonterminal original record. */
     public BytecodeEvidence {
-        if (version < 1 || version > 5) throw new IllegalArgumentException("Unsupported bytecode evidence version");
+        if (version < 1 || version > 6) throw new IllegalArgumentException("Unsupported bytecode evidence version");
         Objects.requireNonNull(identity);
         Objects.requireNonNull(terminal);
         if (version >= 3
@@ -39,13 +39,15 @@ public record BytecodeEvidence(
         }
         if ((version == 5) != identity.requestedStrategy().equals("DPOR"))
             throw new IllegalArgumentException("DPOR requires bytecode evidence schema5");
+        if ((version == 6) != identity.requestedStrategy().equals("STATIC_POR"))
+            throw new IllegalArgumentException("STATIC_POR requires bytecode evidence schema6");
         if ((version == 4) != (identity.maxPreemptions() != null))
             throw new IllegalArgumentException("CBS requires bytecode evidence schema4");
         for (var end : replayObservation == null ? List.of(terminal) : List.of(terminal, replayObservation)) {
             if ("DPOR_CERTIFICATE_CONTRADICTION".equals(end.interruption())
-                    && (!identity.requestedStrategy().equals("DPOR")
-                            || !identity.effectiveStrategy().equals("DPOR")))
-                throw new IllegalArgumentException("Analysis abort requires admitted DPOR");
+                    && !(Set.of("DPOR", "STATIC_POR").contains(identity.requestedStrategy())
+                            && identity.effectiveStrategy().equals(identity.requestedStrategy())))
+                throw new IllegalArgumentException("Analysis abort requires admitted DPOR or STATIC_POR");
             if (end.cutoff() != null
                     && end.cutoff().reason().equals("PREEMPTION_BOUND")
                     && (identity.maxPreemptions() == null
@@ -176,9 +178,9 @@ public record BytecodeEvidence(
             for (int index = 0; index < actors.size(); index++)
                 if (actors.get(index).id() != index)
                     throw new IllegalArgumentException("Actor identities must be dense");
-            boolean dpor = requestedStrategy.equals("DPOR");
-            boolean traversal = dpor
-                    ? (effectiveStrategy.equals("DPOR") && fallbackReason == null)
+            boolean certified = requestedStrategy.equals("DPOR") || requestedStrategy.equals("STATIC_POR");
+            boolean traversal = certified
+                    ? (effectiveStrategy.equals(requestedStrategy) && fallbackReason == null)
                             || (effectiveStrategy.equals("DFS") && fallbackReason != null && !fallbackReason.isBlank())
                     : Set.of("DFS", "CONTEXT_BOUNDED").contains(requestedStrategy)
                             && requestedStrategy.equals(effectiveStrategy)

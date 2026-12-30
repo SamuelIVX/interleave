@@ -199,9 +199,9 @@ function normalizeBytecode(raw){
   const location = x => method(x) && integer(x.bci);
   const identity = x => {
     if(!object(x) || !digest(x.artifactDigest) || !['BYTECODE-SC-1','BYTECODE-SC-2','BYTECODE-SC-3','BYTECODE-SC-4','BYTECODE-SC-5','BYTECODE-SC-6','BYTECODE-SC-7'].includes(x.profileVersion) || !text(x.modelClass) || x.mode!=='BATCHED' ||
-      !['DFS','DPOR','CONTEXT_BOUNDED'].includes(x.requestedStrategy) || !Array.isArray(x.actors) ||
+      !['DFS','DPOR','STATIC_POR','CONTEXT_BOUNDED'].includes(x.requestedStrategy) || !Array.isArray(x.actors) ||
       x.actors.length<1 || x.actors.length>8 || !Array.isArray(x.checks) || x.checks.length>65536) fail();
-    if(x.requestedStrategy==='DPOR' ? !((x.effectiveStrategy==='DPOR' && x.fallbackReason==null) || (x.effectiveStrategy==='DFS' && text(x.fallbackReason) && x.fallbackReason.trim().length>0)) : x.effectiveStrategy!==x.requestedStrategy || x.fallbackReason!=null)fail();
+    if(['DPOR','STATIC_POR'].includes(x.requestedStrategy) ? !((x.effectiveStrategy===x.requestedStrategy && x.fallbackReason==null) || (x.effectiveStrategy==='DFS' && text(x.fallbackReason) && x.fallbackReason.trim().length>0)) : x.effectiveStrategy!==x.requestedStrategy || x.fallbackReason!=null)fail();
     if(x.requestedStrategy==='CONTEXT_BOUNDED' ? !integer(x.maxPreemptions) || x.maxPreemptions>2147483647 : x.maxPreemptions!=null)fail();
     x.actors.forEach((a,i)=>{if(!object(a) || a.id!==i || !method(a.method) || a.method.descriptor!=='()V')fail();});
     x.checks.forEach(c=>{if(!object(c) || !method(c.method) || c.method.descriptor!=='()Z' || !['ALWAYS','FINAL'].includes(c.when))fail();});
@@ -251,12 +251,13 @@ function normalizeBytecode(raw){
   const trace = t => {
     if(!object(t) || t.programKind!=='BYTECODE' || ['sourceDigest','executedSteps','failure','cutoff'].some(k=>Object.hasOwn(t,k)))fail();
     const d=t.bytecodeEvidence;
-    if(!object(d) || ![1,2,3,4,5].includes(d.version))fail();identity(d.identity);
+    if(!object(d) || ![1,2,3,4,5,6].includes(d.version))fail();identity(d.identity);
+    if((d.version===6)!==(d.identity.requestedStrategy==='STATIC_POR'))fail();
     if((d.version===5)!==(d.identity.requestedStrategy==='DPOR'))fail();
     if((d.version===4)!==(d.identity.requestedStrategy==='CONTEXT_BOUNDED'))fail();
     if(d.version>=3 ? !['BYTECODE-SC-5','BYTECODE-SC-6','BYTECODE-SC-7'].includes(d.identity.profileVersion) : d.version===2 ? !['BYTECODE-SC-3','BYTECODE-SC-4'].includes(d.identity.profileVersion) : !['BYTECODE-SC-1','BYTECODE-SC-2'].includes(d.identity.profileVersion))fail();
     for(const end of [d.terminal,d.replayObservation].filter(x=>x!=null)){
-      if(end.interruption==='DPOR_CERTIFICATE_CONTRADICTION' && (d.identity.requestedStrategy!=='DPOR' || d.identity.effectiveStrategy!=='DPOR'))fail();
+      if(end.interruption==='DPOR_CERTIFICATE_CONTRADICTION' && (!['DPOR','STATIC_POR'].includes(d.identity.requestedStrategy) || d.identity.effectiveStrategy!==d.identity.requestedStrategy))fail();
       if(end.cutoff?.reason==='PREEMPTION_BOUND' && (d.version!==4 || end.cutoff.limit!==d.identity.maxPreemptions || end.cutoff.required!==1 || end.cutoff.remaining!==0 || end.cutoff.budgetOwner!==end.actor))fail();
       if(d.version>=2){
         if(end.cutoff && (end.cutoff.budgetOwner==null || end.cutoff.budgetOwner===-4 || end.cutoff.budgetOwner>=d.identity.actors.length))fail();
@@ -288,7 +289,7 @@ function normalizeBytecode(raw){
   if(Array.isArray(raw.threads)){
     const t=trace(raw);return {trace:t,meta:{programKind:'BYTECODE',verdict:t.outcome,bug:t.bytecodeEvidence.identity.modelClass,storeType:'UNRECORDED',strategy:t.bytecodeEvidence.identity.effectiveStrategy,preemptionsUsed:t.bytecodeEvidence.identity.maxPreemptions}};
   }
-  if(raw.programKind!=='BYTECODE' || !['EXACT','BITSTATE'].includes(raw.storeType) || !['DFS','DPOR','CONTEXT_BOUNDED'].includes(raw.strategy) || raw.requestedStrategy!==raw.strategy || raw.symmetryReduction===true || typeof raw.limitExceeded!=='boolean' || typeof raw.hasViolation!=='boolean')fail();
+  if(raw.programKind!=='BYTECODE' || !['EXACT','BITSTATE'].includes(raw.storeType) || !['DFS','DPOR','STATIC_POR','CONTEXT_BOUNDED'].includes(raw.strategy) || raw.requestedStrategy!==raw.strategy || raw.symmetryReduction===true || typeof raw.limitExceeded!=='boolean' || typeof raw.hasViolation!=='boolean')fail();
   identity(raw.bytecodeIdentity);if(raw.bytecodeIdentity.requestedStrategy!==raw.strategy || raw.bytecodeIdentity.effectiveStrategy!==raw.effectiveStrategy || (raw.bytecodeIdentity.fallbackReason ?? null)!==(raw.fallbackReason ?? null))fail();
   if(Object.hasOwn(raw,'preemptionsUsed') && raw.preemptionsUsed!==(raw.bytecodeIdentity.maxPreemptions ?? null))fail();
   if(raw.bytecodeStorage!=null){

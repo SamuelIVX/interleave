@@ -138,18 +138,22 @@ public final class BytecodeRuntime {
             Measurements measurements) {
         Objects.requireNonNull(program);
         if (maxStates < 0 || maxPreemptions < 0) throw new IllegalArgumentException("Negative search bound");
-        if (strategy != Strategy.DFS && strategy != Strategy.CONTEXT_BOUNDED && strategy != Strategy.DPOR
+        if (strategy != Strategy.DFS
+                        && strategy != Strategy.CONTEXT_BOUNDED
+                        && strategy != Strategy.DPOR
+                        && strategy != Strategy.STATIC_POR
                 || strategy != Strategy.CONTEXT_BOUNDED
                         && (iterativeDeepening
                                 || maxPreemptions
                                         != dev.samhb.interleave.cb.ContextBoundedExplorer.DEFAULT_MAX_PREEMPTIONS))
-            throw new IllegalArgumentException("Bytecode requires DFS, DPOR or CBS");
+            throw new IllegalArgumentException("Bytecode requires DFS, DPOR, STATIC_POR or CBS");
         long started = measurements.nanos.getAsLong(),
                 before = measurements.usedHeap(),
                 startedMillis = measurements.millis.getAsLong();
         Long millis = maxTime == null ? null : maxTime.toMillis();
         long totalStates = 0;
-        var admission = strategy == Strategy.DPOR ? BytecodeDporAnalysis.analyze(program) : null;
+        boolean staticPor = strategy == Strategy.STATIC_POR;
+        var admission = (strategy == Strategy.DPOR || staticPor) ? BytecodeDporAnalysis.analyze(program) : null;
         // These are concrete terminal findings, never a visited/context membership shadow.
         var observedIncomplete = new LinkedHashMap<BytecodeExplorer.Outcome, BytecodeExplorer.Witness>();
         BytecodeExplorer.Result result;
@@ -166,7 +170,8 @@ public final class BytecodeRuntime {
                     selectedBound,
                     admission != null && admission.admitted() ? admission : null,
                     bits,
-                    hashes);
+                    hashes,
+                    staticPor);
             result = explorer.explore(maxStates == 0 ? Long.MAX_VALUE : Math.max(0, maxStates - totalStates));
             totalStates += result.metrics().states();
             occupiedBits = explorer.occupiedBits();
@@ -206,7 +211,7 @@ public final class BytecodeRuntime {
             if (retained.stream().noneMatch(current -> current.outcome().equals(witness.outcome())))
                 retained.add(witness);
         for (var witness : retained) {
-            var trace = record(program, witness, identity(program, selectedBound, admission));
+            var trace = record(program, witness, identity(program, selectedBound, admission, staticPor));
             switch (trace.outcome()) {
                 case VIOLATION -> failed.add(trace);
                 case DEADLOCK -> deadlocked.add(trace);
@@ -232,7 +237,7 @@ public final class BytecodeRuntime {
                         !result.traversalComplete())
                 .withRunMetadata(false, resource, bits > 0)
                 .withBytecodeStorage(new TestResult.BytecodeStorage(
-                        identity(program, selectedBound, admission), bits, hashes, occupiedBits));
+                        identity(program, selectedBound, admission, staticPor), bits, hashes, occupiedBits));
     }
 
     /** Calculates the external allowance left before starting one iteration.
@@ -279,12 +284,26 @@ public final class BytecodeRuntime {
      * @return exact public search identity */
     static BytecodeEvidence.Identity identity(
             BytecodeProgram program, Integer bound, BytecodeDporAnalysis.Decision admission) {
+        return identity(program, bound, admission, false);
+    }
+
+    /** Binds requested/effective traversal (including STATIC_POR) to the deterministic admission result.
+     * @param program immutable artifact
+     * @param bound actual CBS iteration bound
+     * @param admission DPOR/STATIC_POR decision, absent for other strategies
+     * @param staticPor whether requested strategy is STATIC_POR
+     * @return exact public search identity */
+    static BytecodeEvidence.Identity identity(
+            BytecodeProgram program, Integer bound, BytecodeDporAnalysis.Decision admission, boolean staticPor) {
         var actors = new ArrayList<BytecodeEvidence.Actor>();
         for (int actor = 0; actor < program.actors.size(); actor++)
             actors.add(new BytecodeEvidence.Actor(actor, method(program.actors.get(actor))));
         var checks = program.checks.stream()
                 .map(check -> new BytecodeEvidence.Check(method(check.method()), check.always() ? "ALWAYS" : "FINAL"))
                 .toList();
+        String requested =
+                staticPor ? "STATIC_POR" : admission != null ? "DPOR" : bound == null ? "DFS" : "CONTEXT_BOUNDED";
+        String effective = admission != null ? (admission.admitted() ? requested : "DFS") : requested;
         return new BytecodeEvidence.Identity(
                 program.artifactDigest(),
                 program.profileVersion(),
@@ -293,8 +312,8 @@ public final class BytecodeRuntime {
                 checks,
                 program.limits(),
                 "BATCHED",
-                admission != null ? "DPOR" : bound == null ? "DFS" : "CONTEXT_BOUNDED",
-                admission != null ? admission.admitted() ? "DPOR" : "DFS" : bound == null ? "DFS" : "CONTEXT_BOUNDED",
+                requested,
+                effective,
                 admission == null ? null : admission.reason(),
                 bound);
     }
@@ -311,7 +330,9 @@ public final class BytecodeRuntime {
                 .toList();
         var terminal = terminal(witness.outcome());
         var evidence = new BytecodeEvidence(
-                identity.requestedStrategy().equals("DPOR") ? 5 : identity.maxPreemptions() == null ? 3 : 4,
+                identity.requestedStrategy().equals("STATIC_POR")
+                        ? 6
+                        : identity.requestedStrategy().equals("DPOR") ? 5 : identity.maxPreemptions() == null ? 3 : 4,
                 identity,
                 transitions,
                 witness.snapshots(),

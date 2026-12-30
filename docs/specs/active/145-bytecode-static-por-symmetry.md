@@ -2,7 +2,7 @@
 
 ## Objective
 
-Extend `interleave`'s bytecode exact-search reduction story by adding a conservative, certified **static persistent-set POR** option in `BytecodeExplorer` (reusing `BytecodeDporAnalysis`'s proven metadata-only summaries without sleep sets) plus a metadata-only **actor symmetry eligibility** analyzer (`BytecodeSymmetry`). Public `Strategy.STATIC_POR` routing through `InterleaveRunner` / `BytecodeRuntime` (and corresponding `docs/visualizer.js` schema update) is **pending** a future Stage 2.
+Extend `interleave`'s bytecode exact-search reduction story by adding a conservative, certified **static persistent-set POR** option in `BytecodeExplorer` (reusing `BytecodeDporAnalysis`'s proven metadata-only summaries without sleep sets), a metadata-only **actor symmetry eligibility** analyzer (`BytecodeSymmetry`), and (Stage 2) public `Strategy.STATIC_POR` routing through `InterleaveRunner`, `BytecodeRuntime`, `BytecodeReplay`, `BytecodeEvidence` (schema `version == 6`), `cli/Main`, and `docs/visualizer.js`.
 
 ## Scope
 
@@ -50,7 +50,8 @@ Extend `interleave`'s bytecode exact-search reduction story by adding a conserva
 - `BytecodeStaticPorTest` verifies:
   - Disjoint-field and disjoint-`final`-atomic models are admitted under `STATIC_POR`, reduce explored states relative to `DFS`, and match `DFS` terminal outcomes.
   - Conflicting field/CAS models preserve all `DFS` outcomes and catch violations identically.
-  - Unsupported-model static-mode fallback test (`unsupportedModelsFallBackWithExactReason`): **pending** (Stage 2 when public `Strategy.STATIC_POR` routing lands).
+  - `unsupportedModelsFallBackWithExactReason` verifies loops, `AtomicReference`, and dynamic threads fall back to `DFS` with exact reasons and schema `version == 6`.
+  - `publicStaticPorReducesSerializesAndReplays` verifies public `Strategy.STATIC_POR` reduction, JSON round-trip, and strict replay.
   - `ALWAYS` check invariants catch transient violations identically to `DFS`.
 - `spotlessCheck`, strict `javadoc`, `BytecodeStaticPorTest`, `BytecodeDporAtomicsTest`, and `BytecodeDporAdmissionTest` pass on JDK 26.
 
@@ -70,7 +71,8 @@ Extend `interleave`'s bytecode exact-search reduction story by adding a conserva
 
 - `disjointFieldsAndAtomicsReduceUnderStaticPor (R1, R2, R4)`
 - `conflictingWritesAndCasPreserveAllDfsOutcomes (R2, FM2)`
-- `unsupportedModelsFallBackWithExactReason (R3, FM1)` — **pending** (Stage 2 public routing)
+- `publicStaticPorReducesSerializesAndReplays (R1, R2, R4)`
+- `unsupportedModelsFallBackWithExactReason (R3, FM1)`
 - `alwaysCheckPreservesTransientViolation (R5)`
 
 ## Constraints

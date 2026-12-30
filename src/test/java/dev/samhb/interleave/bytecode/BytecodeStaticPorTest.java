@@ -238,6 +238,72 @@ class BytecodeStaticPorTest {
         assertEquals("NO_IDENTICAL_ACTORS", stringSym.reason());
     }
 
+    /** Public Strategy.STATIC_POR routes through InterleaveRunner, emits schema version 6,
+     * reduces disjoint models, round-trips JSON, and replays strictly.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test
+    void publicStaticPorReducesSerializesAndReplays(@TempDir Path directory) throws Exception {
+        var classes = BytecodeFixtures.compile(directory.resolve("pubStaticPor"), 26, """
+            import java.util.concurrent.atomic.AtomicInteger;
+            @Model public class Fixture {
+                public final AtomicInteger a = new AtomicInteger(0);
+                public final AtomicInteger b = new AtomicInteger(0);
+                public Fixture() {}
+                @Actor(id = 0) public void t0() { a.set(1); a.set(2); }
+                @Actor(id = 1) public void t1() { b.set(3); }
+                @Check(when = Check.When.FINAL) public boolean ok() { return a.get() == 2 && b.get() == 3; }
+            }
+            """);
+        var program = BytecodeLoader.load(classes, "Fixture", BytecodeLimits.defaults());
+        var dfs = dev.samhb.interleave.InterleaveRunner.builder()
+                .strategy(dev.samhb.interleave.Strategy.DFS)
+                .build()
+                .runBytecode(program);
+        var run = dev.samhb.interleave.InterleaveRunner.builder()
+                .strategy(dev.samhb.interleave.Strategy.STATIC_POR)
+                .build()
+                .runBytecode(program);
+        assertEquals("STATIC_POR", run.bytecodeIdentity().requestedStrategy());
+        assertEquals("STATIC_POR", run.bytecodeIdentity().effectiveStrategy());
+        assertNull(run.bytecodeIdentity().fallbackReason());
+        assertFalse(run.hasViolation());
+        assertTrue(run.statesExplored() < dfs.statesExplored());
+        assertFalse(run.completedTraces().isEmpty());
+        var trace = run.completedTraces().getFirst();
+        assertEquals(6, trace.bytecodeEvidence().version());
+        BytecodeRuntime.replay(program, dev.samhb.interleave.TraceRecord.fromJson(trace.toJson()));
+    }
+
+    /** Unsupported models requested with Strategy.STATIC_POR fall back honestly to DFS with exact reason.
+     * @param directory compiler workspace
+     * @throws Exception for fixture failures */
+    @Test
+    void unsupportedModelsFallBackWithExactReason(@TempDir Path directory) throws Exception {
+        var cases = List.of(
+                "CYCLIC_OR_BACKWARD_CONTROL_FLOW",
+                "@Model public class Fixture { public int x; public Fixture() {} @Actor(id=0) public void a() { for (int i=0;i<2;i++) x++; } }",
+                "UNSUMMARIZED_ATOMIC_EFFECTS",
+                "import java.util.concurrent.atomic.AtomicReference; @Model public class Fixture { public final AtomicReference<Object> r = new AtomicReference<>(); public Fixture() {} @Actor(id=0) public void a() { r.set(null); } }",
+                "DYNAMIC_THREADS",
+                "@Model public class Fixture { public Fixture() {} @Actor(id=0) public void a() { new Thread(() -> {}).start(); } }");
+        for (int i = 0; i < cases.size(); i += 2) {
+            var classes = BytecodeFixtures.compile(directory.resolve("pubStaticFb" + i), 26, cases.get(i + 1));
+            var program = BytecodeLoader.load(classes, "Fixture", BytecodeLimits.defaults());
+            var run = dev.samhb.interleave.InterleaveRunner.builder()
+                    .strategy(dev.samhb.interleave.Strategy.STATIC_POR)
+                    .build()
+                    .runBytecode(program);
+            assertEquals("STATIC_POR", run.bytecodeIdentity().requestedStrategy());
+            assertEquals("DFS", run.bytecodeIdentity().effectiveStrategy());
+            assertEquals(cases.get(i), run.bytecodeIdentity().fallbackReason(), "case " + i);
+            for (var trace : run.completedTraces()) {
+                assertEquals(6, trace.bytecodeEvidence().version());
+                BytecodeRuntime.replay(program, dev.samhb.interleave.TraceRecord.fromJson(trace.toJson()));
+            }
+        }
+    }
+
     /** Extracts distinct normalized outcome kinds.
      * @param result exploration result
      * @return outcome kind set */
