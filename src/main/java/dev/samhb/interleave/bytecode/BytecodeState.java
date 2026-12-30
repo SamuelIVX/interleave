@@ -425,7 +425,7 @@ final class BytecodeState {
      */
     byte[] canonicalBytes() {
         try {
-            var bytes = new ByteArrayOutputStream();
+            var bytes = new ByteArrayOutputStream(512);
             var out = new DataOutputStream(bytes);
             out.writeInt(5);
             out.writeInt(heap.size());

@@ -87,8 +87,14 @@ final class OpcodeExecutor {
      */
     static Probe probe(BytecodeProgram program, BytecodeState state, int owner) {
         var execution = state.executions.get(owner);
-        if (state.executions.values().stream().anyMatch(e -> e.phase == Phase.FAILED || e.phase == Phase.CUTOFF)
-                || execution.phase == Phase.TERMINATED)
+        boolean prefixEnded = false;
+        for (var e : state.executions.values()) {
+            if (e.phase == Phase.FAILED || e.phase == Phase.CUTOFF) {
+                prefixEnded = true;
+                break;
+            }
+        }
+        if (prefixEnded || execution.phase == Phase.TERMINATED)
             return new Probe(Availability.DONE, execution.eventLocation, null, null, true, false);
         if (execution.phase != Phase.RUNNING) {
             var location = execution.frames.isEmpty()
@@ -153,7 +159,8 @@ final class OpcodeExecutor {
         var library = BytecodeIntrinsics.plan(program, state, frame, op);
         if (library != null
                 && library.method().owner().equals("java/lang/Thread")
-                && Set.of("start", "join").contains(library.method().name())
+                && ("start".equals(library.method().name())
+                        || "join".equals(library.method().name()))
                 && library.receiver() != null
                 && !library.receiver().equals(NULL)
                 && busy(state, library.receiver(), owner))
