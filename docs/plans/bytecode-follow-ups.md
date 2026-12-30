@@ -10,9 +10,9 @@ milestone specifications still own current execution semantics; [CONTEXT.md](../
 domain vocabulary. This document is a planning inventory, not an executable specification for every
 future capability.
 
-**Baseline:** remote `main` at `86c2cbc` (through [PR #228](https://github.com/SamuelIVX/interleave/pull/228), Spec 145 Stage 1). Historical planning baseline was `16c39c6` / PR #161. Verify remote `main`, PR state and current source before resuming any row.
+**Baseline:** remote `main` at `0682c8f` (`v0.2.0` tag; through [PR #230](https://github.com/SamuelIVX/interleave/pull/230), Spec 145 Stage 2). Historical planning baseline was `16c39c6` / PR #161. Verify remote `main`, PR state and current source before resuming any row.
 
-**Sequence:** PR #161 (`F01`) is merged. Feature rows `F05`–`F11` and `F12` Stage 1 are merged through [PR #228](https://github.com/SamuelIVX/interleave/pull/228); `F02` calibration remains pending, `F03`–`F04` remain unstarted, and `F13`–`F16` dispositions are recorded below. Publish each PR, report its link and stop for Sam's review/CI/merge updates.
+**Sequence:** PR #161 (`F01`) is merged. Feature rows `F05`–`F12` are merged through [PR #230](https://github.com/SamuelIVX/interleave/pull/230) (`v0.2.0`). `F02` calibration remains pending; `F03` baseline is measured and `F04` copy-once scratch is implemented in this PR. `F13`–`F16` dispositions are recorded below. Publish each PR, report its link and stop for Sam's review/CI/merge updates.
 
 The wider workstreams are now **queued for planning**. This supersedes older statements that they
 are unselected for future consideration, including roadmap #11, but does not silently enable them
@@ -79,9 +79,9 @@ each specification. Complete rows sequentially; a conditional optimization can c
 | Order / ID | Workstream | Entry dependency | Delivery and exit gate | Status / size / risk |
 |---|---|---|---|---|
 | 1 / F01 | Finish compiler reuse | Current PR #161 | Review, applicable CI and merge; preserve independent oracle execution and fresh caller files | **Merged** |
-| 2 / F02 | Calibration and current-status closure | F01 merged | Fresh complete references plus shard trials; evidence/status PR with honest disposition | Pending; full-reference calibration run `48483560372` timed out at 180m (no accepted closure) |
-| 3 / F03 | Cost and test-responsibility baseline | F02 calibration accepted; status-closure documentation PR merged | Reproducible measurements and contract inventory; identify justified changes without weakening coverage | Queued measurement/audit (waiting on `F02`) |
-| 4 / F04 | Reduce repeated state copies | F03 shows material copy/allocation cost | One focused owned-execution change, reference equivalence and measured allocation benefit | Conditional implementation (not started; `OpcodeExecutor.step` still copies `parent` per call) |
+| 2 / F02 | Calibration and current-status closure | F01 merged | Fresh complete references plus shard trials; evidence/status PR with honest disposition | Pending; pre-101 run `45942608351` passed, while post-101 full-reference runs `47980590442` and `48483560372` timed out at 180m (no accepted closure) |
+| 3 / F03 | Cost and test-responsibility baseline | F02 calibration accepted; status-closure documentation PR merged | Reproducible measurements and contract inventory; identify justified changes without weakening coverage | **Cost measured** (local JDK 26 baseline at `0682c8f`; see [f03-cost-baseline.md](../measurements/f03-cost-baseline.md)); contract/responsibility audit **pending** |
+| 4 / F04 | Reduce repeated state copies | F03 shows material copy/allocation cost | One focused owned-execution change, reference equivalence and measured allocation benefit | **Implemented** (this PR: `OpcodeExecutor.stepOwned` + copy-once in `BytecodeScheduler.advance` & `BytecodeChecks.evaluate` + stream-free `requirePrefixActive`; -79.0% JFR sampled allocations) |
 | 5 / F05 | Bound loader-analysis growth | F03; F04 disposition recorded | Constrained-process investigation, then a separate hardening spec if justified | **Merged** (PR #212; plus `E1` #210, `D2` #211, shared CI #214) |
 | 6 / F06 | Initializers, bootstraps and compiler constructs | F05 disposition; stable verification baseline | Staged admission/initialization specifications, then complete vertical behavior PRs | **Merged** — Spec 139 (`#213`, `#215`–`#217`, `#219`) |
 | 7 / F07 | Collections | F06 disposition; specify required admitted constructs | Bounded descriptor-level subset with aliases, mutation, accounting and consumers | **Merged** — Spec 140 (`#221`–`#223`) |
@@ -89,7 +89,7 @@ each specification. Complete rows sequentially; a conditional optimization can c
 | 9 / F09 | Dynamic threads | Prior row disposition; fixed-actor contract revision | Bounded creation, identities, lifecycle, scheduling and resource contracts | **Merged** — Spec 142 Stage 1 (`#225`) |
 | 10 / F10 | Broader optimized DPOR | Prior row disposition; exact references for admitted profile | Atomic effects first; further control/call graphs and cyclic execution separately proved | **Merged** (Stage 1) — Spec 143 (`#226`, `final` scalar atomics) |
 | 11 / F11 | Wider SC atomics | F10 disposition; exact SC baseline | Explicit additional SC operations, callbacks and accounting as individually specified | **Merged** (Stage 1) — Spec 144 (`#227`, `getAndSet` + `AtomicInteger` RMW helpers) |
-| 12 / F12 | Bytecode symmetry and static POR | F11 disposition; current identities/search products | Separate eligibility, preservation and original-witness contracts for each reduction | **Stage 1 merged** — Spec 145 (`#228`, internal static POR & symmetry eligibility); public `STATIC_POR` wiring pending |
+| 12 / F12 | Bytecode symmetry and static POR | F11 disposition; current identities/search products | Separate eligibility, preservation and original-witness contracts for each reduction | **Merged** — Spec 145 (`#228`, `#230`, `v0.2.0`; public `Strategy.STATIC_POR` & symmetry eligibility) |
 | 13 / F13 | Weak-memory roadmap #11 | F12 disposition; separate scope/model decision | Explicit memory model, state/events, search, evidence and replay specifications | **Deferred** behind a memory-model decision gate (no model/bound selected yet; partial weak memory would violate honesty; SC boundary is already stated) |
 | 14 / F14 | Atomic ordering variants | F13 selects and establishes required memory semantics | Explicit acquire/release/opaque/lazy/fence/weak-CAS semantics as selected | **Closed, deferred pending `F13`** (acquire/release/opaque/fences are vacuous under SC beyond admission; `weakCompareAndSet` spurious failure *is* observable under SC and could be decided independently) |
 | 15 / F15 | Reflection, I/O and broader platform execution | Prior row dispositions; environment/trust model | Feasibility first; staged controlled capabilities only after explicit scope decisions | **Closed out of scope** for arbitrary host execution/reflection (stated adoption boundary; a future bounded, modeled data-in/data-out environment remains compatible with no-delegation guarantees) |
@@ -141,24 +141,15 @@ maintenance value. Saved timing XML is a lead; establish fresh measurements befo
 
 ### F04 — copy once for an owned batch/check, if justified
 
-Source inspection confirms `OpcodeExecutor.step` calls `BytecodeState.copy`, while
-`BytecodeScheduler.advance` invokes it per opcode and `BytecodeChecks.evaluate` invokes it repeatedly
-after already creating private observer scratch. The repeated copying exists; its performance share
-has not been measured.
-
-Retain the copy-isolating single-step reference interface. Extract one internal operation on exclusively
-owned scratch; copy once per batch and once per observer invocation. Initially retain the setup path.
-Capture pre-operation phase/fuel values before mutation: the scheduler's current `before` execution
-object is safe because it belongs to the previous copy. Never mutate retained predecessor/sibling
-states, published snapshots or oracle inputs. Discard partial scratch on cancellation. No persistent
-collections or object-level copy-on-write in this first change.
-
-Compare old/reference and optimized paths on canonical boundary bytes, event locations, instruction
-charges, resource/identity/sharedness state and normalized outcomes. Cover exact-limit return,
-cutoff competing with violation, faults, nested/reentrant cleanup, intrinsic phases, observer isolation,
-sibling exploration and cancellation. Strict replay and consumer output must agree. Show measured
-allocation benefit with variability; investigate regressions before enabling the change. Re-establish
-mutation-harness progress assertions if execution structure changes.
+**Implemented (this PR).** Historically, `OpcodeExecutor.step` called `BytecodeState.copy` on every
+opcode inside `BytecodeScheduler.advance` batches and `BytecodeChecks.evaluate` private observer
+scratch. Fresh `F03` profiling ([f03-cost-baseline.md](../measurements/f03-cost-baseline.md)) measured
+`STATE_COPY` at 72.8% of JFR sampled allocations (`5.63 GB` / `7.74 GB`). Both callers now use
+`OpcodeExecutor.stepOwned` (copying once per batch/observer invocation, with `BytecodeScheduler.advance`
+capturing pre-operation `phase` and `instructions` before mutation and `requirePrefixActive` using a
+plain loop instead of a `Stream`), while `OpcodeExecutor.step` remains the copy-isolating reference
+seam. Total JFR sampled allocations fell 79.0% (`7.74 GB` → `1.62 GB`); `BytecodeWorkBudgetTest`
+now recognizes both `step` and `stepOwned` checkpoints.
 
 ### F05 — investigate abstract-analysis growth before choosing limits
 

@@ -87,7 +87,7 @@ final class BytecodeScheduler {
             var result = OpcodeExecutor.step(program, parent, actor);
             return new Transition(result.state(), result.kind(), List.of(), 0, BytecodeSharing.Work.NONE);
         }
-        var state = parent;
+        var state = parent.copy();
         var executed = new ArrayList<Executed>();
         boolean observable = false;
         int instructions = 0;
@@ -99,6 +99,8 @@ final class BytecodeScheduler {
             var probe = OpcodeExecutor.probe(program, state, actor);
             if (probe.availability() != OpcodeExecutor.Availability.READY || (observable && probe.observable())) break;
             var before = state.executions.get(actor);
+            var beforePhase = before.phase;
+            int beforeInstructions = before.instructions;
             boolean publication = false;
             if (probe.opcode() == Opcode.PUTFIELD || probe.opcode() == Opcode.PUTSTATIC) {
                 var frame = before.frames.getLast();
@@ -112,16 +114,16 @@ final class BytecodeScheduler {
                     || probe.opcode() == Opcode.ANEWARRAY
                     || probe.opcode() == Opcode.MULTIANEWARRAY;
             int heapBefore = state.heap.size();
-            var result = OpcodeExecutor.step(program, state, actor);
+            var result = OpcodeExecutor.stepOwned(program, state, actor, probe);
             var next = result.state();
-            int charged = next.executions.get(actor).instructions - before.instructions;
-            String event = before.phase == BytecodeState.Phase.INTRINSIC_BODY
+            int charged = next.executions.get(actor).instructions - beforeInstructions;
+            String event = beforePhase == BytecodeState.Phase.INTRINSIC_BODY
                     ? "INTRINSIC_BODY"
                     : charged > 0
                             ? "OPCODE"
                             : probe.exhausted()
                                     ? "FUEL_CUTOFF"
-                                    : switch (before.phase) {
+                                    : switch (beforePhase) {
                                         case INTRINSIC_BODY -> "INTRINSIC_BODY";
                                         case INTRINSIC_EXIT -> "MONITOR_EXIT";
                                         case RUNNING -> "MONITOR_ENTER";

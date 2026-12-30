@@ -81,7 +81,7 @@ final class BytecodeChecks {
                                 instructions);
                     break;
                 }
-                scratch = OpcodeExecutor.step(program, scratch, OBSERVER).state();
+                scratch = OpcodeExecutor.stepOwned(program, scratch, OBSERVER).state();
             }
         }
         return new Evaluation(null, invocations, instructions);

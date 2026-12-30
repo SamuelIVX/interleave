@@ -67,7 +67,8 @@ class BytecodeWorkBudgetTest {
                                     && call.owner()
                                             .asInternalName()
                                             .equals("dev/samhb/interleave/bytecode/OpcodeExecutor")
-                                    && call.name().equalsString("step")) {
+                                    && (call.name().equalsString("step")
+                                            || call.name().equalsString("stepOwned"))) {
                                 checkpoints[0]++;
                                 var thread = java.lang.constant.ClassDesc.of("java.lang.Thread");
                                 code.invokestatic(thread, "currentThread", java.lang.constant.MethodTypeDesc.of(thread))
