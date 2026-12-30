@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] — 2026-12-30
+
+### Performance
+- **Copy-once scratch execution (`F04`, #231):** retained `OpcodeExecutor.step` as the copy-isolating reference seam and added `OpcodeExecutor.stepOwned` for exclusively owned scratch state. `BytecodeScheduler.advance` now copies once per batch (capturing pre-step `phase`/`instructions` and reusing `probe`), `BytecodeChecks.evaluate` steps directly on its private per-check `scratch`, and `requirePrefixActive` replaces its `Stream` with a plain loop (`7.74 GB → 1.62 GB`, **-79.0%** JFR sampled allocations).
+- **Probe & canonical-encoding allocation trimming (#232):** replaced the `Stream` and `Set.of("start", "join")` allocations in `OpcodeExecutor.probe` with plain checks and pre-sized `ByteArrayOutputStream(512)` in `BytecodeState.canonicalBytes` with zero change to canonical bytes (`1.62 GB → 0.835 GB`, **-48.5%** further / **-89.2%** cumulative vs. `0.2.0`).
+
+### Documentation
+- **Fresh `F03` cost baseline & 90-suite responsibility audit (`#231`, `b91d2b4`):** recorded reproducible JDK 26 SerialGC, `ThreadMXBean`, and JFR baselines plus a 7-group contract inventory (`docs/measurements/f03-cost-baseline.md`).
+- **Queue closeout (`c336ef8`, `#232`):** closed `F02` as superseded by the adopted 4-shard CI acceptance (preserving historical `45942608351`, `47980590442`, and `48483560372` records), and added decision/research notes for `F14` (`weakCompareAndSet` under SC, `docs/plans/f14-weak-cas-decision.md`) and `F16b` (frozen-exhaustion `CUTOFF_PENDING` vs. terminal `CUTOFF` semantics, `docs/plans/f16b-frozen-exhaustion-note.md`).
+
+### Fixed
+- Repaired two archived spec links in `docs/README.md` (`138`, `139` → `specs/archive/07-bytecode-expansion/`, `#231`).
+
 ## [0.2.0] — 2026-12-30
 
 ### Added

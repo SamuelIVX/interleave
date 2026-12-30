@@ -142,6 +142,16 @@ JFR summary after `F04` (`BATCHED`, total sampled: `1,621,760,416 B`, `51` CPU s
 - Remaining top allocators: `CANONICAL_ENCODE` (61.3%) and `OPCODE_PROBE` (35.1%).
 - CPU samples: `107` → `51` (**-52.3%**).
 
+### Post-PR #232 follow-up (`a1fd130`)
+
+Removing the `Stream` and `Set.of("start", "join")` allocations in `OpcodeExecutor.probe` and
+pre-sizing `ByteArrayOutputStream(512)` in `BytecodeState.canonicalBytes` reduced total JFR sampled
+allocations further from `1.62 GB` to **`0.835 GB`** (**-48.5%** on top of `F04` / **-89.2%**
+cumulative vs. `0682c8f`): `OPCODE_PROBE` fell `569.3 MB → 15.7 MB` (**-97.2%**),
+`CANONICAL_ENCODE` fell `993.5 MB → 436.3 MB` (**-56.1%**), `check-heavy` (`BATCHED`) fell
+`13.34 MB → 7.74 MB`, `arith-batch` (`BATCHED`) fell `1.27 MB → 0.92 MB`, and CPU samples fell
+`51 → 45` (**-57.9%** cumulative).
+
 ## Contract and responsibility audit
 
 Inventory scope: `98` Java files in `src/test/java/dev/samhb/interleave/bytecode/` (`90` `*Test.java`

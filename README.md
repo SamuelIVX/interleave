@@ -53,7 +53,7 @@ Built-in corpus: `peterson`, `broken-peterson`, `broken-peterson-v2`, `deadlock`
 ### 3. Check compiled Java bytecode
 
 ```bash
-javac --release 17 -g -cp build/libs/interleave-0.2.0.jar -d build/bytecode-examples examples/bytecode/LostUpdate.java examples/bytecode/TwoLockDeadlock.java
+javac --release 17 -g -cp build/libs/interleave-0.2.1.jar -d build/bytecode-examples examples/bytecode/LostUpdate.java examples/bytecode/TwoLockDeadlock.java
 ./gradlew --max-workers=1 -PpitestThreads=1 run --args="--bytecode examples.bytecode.LostUpdate --class-path build/bytecode-examples --strategy DFS --store exact --json"
 ./gradlew --max-workers=1 -PpitestThreads=1 run --args="--bytecode examples.bytecode.TwoLockDeadlock --class-path build/bytecode-examples --strategy DFS --store exact"
 ```
