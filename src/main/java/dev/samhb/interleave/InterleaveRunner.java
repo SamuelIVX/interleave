@@ -93,14 +93,17 @@ public final class InterleaveRunner implements Serializable {
      * @throws NullPointerException for a null program
      * @throws ArithmeticException if the selected duration cannot be represented in milliseconds */
     public TestResult runBytecode(dev.samhb.interleave.bytecode.BytecodeProgram program) {
-        if ((strategy != Strategy.DFS && strategy != Strategy.CONTEXT_BOUNDED && strategy != Strategy.DPOR)
+        if ((strategy != Strategy.DFS
+                        && strategy != Strategy.CONTEXT_BOUNDED
+                        && strategy != Strategy.DPOR
+                        && strategy != Strategy.STATIC_POR)
                 || invariant != null
                 || stateStoreExplicit
                 || symmetryReduction
                 || symmetryBackendExplicit
                 || symmetryBits > 0)
             throw new IllegalArgumentException(
-                    "Bytecode requires DFS/CBS/DPOR, declared checks and owned storage; generic callbacks and symmetry are unsupported");
+                    "Bytecode requires DFS/CBS/DPOR/STATIC_POR, declared checks and owned storage; generic callbacks and symmetry are unsupported");
         return dev.samhb.interleave.bytecode.BytecodeRuntime.run(
                 java.util.Objects.requireNonNull(program),
                 maxStates,

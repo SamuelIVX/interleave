@@ -82,10 +82,10 @@ public final class Main {
                         "BYTECODE requires --bytecode <binary-name> and --class-path <directory>");
             String strategy = values.getOrDefault("--strategy", "DFS").toUpperCase(java.util.Locale.ROOT);
             String store = values.getOrDefault("--store", "exact").toUpperCase(java.util.Locale.ROOT);
-            if (!Set.of("DFS", "DPOR", "CONTEXT_BOUNDED").contains(strategy)
+            if (!Set.of("DFS", "DPOR", "STATIC_POR", "CONTEXT_BOUNDED").contains(strategy)
                     || !Set.of("EXACT", "BITSTATE").contains(store))
                 throw new IllegalArgumentException(
-                        "BYTECODE supports DFS, DPOR or CONTEXT_BOUNDED with exact|bitstate storage");
+                        "BYTECODE supports DFS, DPOR, STATIC_POR or CONTEXT_BOUNDED with exact|bitstate storage");
             int bits = 1_000_003, hashes = 4;
             try {
                 if (values.containsKey("--bitstate-size")) bits = Integer.parseInt(values.get("--bitstate-size"));
@@ -699,7 +699,7 @@ public final class Main {
         out.println("       interleave --file <path> [flags]");
         out.println("       interleave --source <path.ilv> [flags]");
         out.println(
-                "       interleave --bytecode <binary-name> --class-path <directory> [--json] [--strategy DFS|DPOR|CONTEXT_BOUNDED] [--store exact] [--max-preemptions N] [--iterative-deepening]");
+                "       interleave --bytecode <binary-name> --class-path <directory> [--json] [--strategy DFS|DPOR|STATIC_POR|CONTEXT_BOUNDED] [--store exact] [--max-preemptions N] [--iterative-deepening]");
         out.println(
                 "       BYTECODE: bounded SC objects/arrays/closed dispatch; no user handlers or host-JVM fallback");
         out.println("       interleave --all [flags]");

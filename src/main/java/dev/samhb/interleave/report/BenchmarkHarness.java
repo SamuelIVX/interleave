@@ -206,15 +206,15 @@ public final class BenchmarkHarness {
         var strategies = strategyFilter == null ? Set.of("DFS") : strategyFilter;
         if ((storeFilter != null && storeFilter.isEmpty())
                 || strategies.isEmpty()
-                || !Set.of("DFS", "DPOR", CONTEXT_BOUNDED).containsAll(strategies)
+                || !Set.of("DFS", "DPOR", "STATIC_POR", CONTEXT_BOUNDED).containsAll(strategies)
                 || symmetryReduction
                 || (!strategies.contains(CONTEXT_BOUNDED)
                         && (iterativeDeepening || maxPreemptions != DEFAULT_MAX_PREEMPTIONS)))
             throw new IllegalArgumentException(
-                    "BYTECODE requires DFS/CBS/DPOR with owned EXACT/BITSTATE storage without symmetry");
+                    "BYTECODE requires DFS/CBS/DPOR/STATIC_POR with owned EXACT/BITSTATE storage without symmetry");
         var rows = new ArrayList<BenchmarkResult>();
         var stores = storeFilter == null ? Set.of(StoreType.EXACT) : storeFilter;
-        for (var strategy : List.of("DFS", "DPOR", CONTEXT_BOUNDED))
+        for (var strategy : List.of("DFS", "DPOR", "STATIC_POR", CONTEXT_BOUNDED))
             if (strategies.contains(strategy))
                 for (var store : StoreType.values())
                     if (stores.contains(store)) {

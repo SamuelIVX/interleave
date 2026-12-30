@@ -408,6 +408,20 @@ if(process.env.BYTECODE_DIR){
     {actor:0,owner:-1,monitor:'obj#1',depth:0},
     {actor:0,owner:-3,monitor:'obj#1',depth:0}
   ]) assert.throws(()=>normalize(makeDeadlock(bad)));
+
+  // Schema version 6 STATIC_POR traces are accepted when admitted or fallen back cleanly to DFS.
+  const staticPor=makeDeadlock({actor:0,owner:-2,monitor:'obj#1',depth:0});
+  staticPor.bytecodeEvidence.version=6;
+  staticPor.bytecodeEvidence.identity.requestedStrategy='STATIC_POR';
+  staticPor.bytecodeEvidence.identity.effectiveStrategy='STATIC_POR';
+  assert.doesNotThrow(()=>normalize(staticPor));
+  const staticPorFallback=structuredClone(staticPor);
+  staticPorFallback.bytecodeEvidence.identity.effectiveStrategy='DFS';
+  staticPorFallback.bytecodeEvidence.identity.fallbackReason='DYNAMIC_THREADS';
+  assert.doesNotThrow(()=>normalize(staticPorFallback));
+  const staticPorBadVersion=structuredClone(staticPor);
+  staticPorBadVersion.bytecodeEvidence.version=5;
+  assert.throws(()=>normalize(staticPorBadVersion),/BYTECODE/);
 }
 
 console.log(fails === 0 ? '\nall checks passed' : `\n${fails} FAILED`);
